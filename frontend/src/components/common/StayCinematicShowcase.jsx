@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getStayPricing, getOtherStayPrices } from '../../utils/priceUtils';
 import { haptic } from '../../utils/haptics';
 import { bookingsAPI } from '../../services/api';
+import { computeStayRating } from '../../utils/ratingUtils';
 import {
   getUpcoming12Months,
   getUpcoming30Days,
@@ -140,11 +141,7 @@ export function StayCinematicShowcase({
   const otherPrices = getOtherStayPrices(currentStay, pricing.primaryPrice);
 
   // Ratings calculation
-  const hasUserReviews = Array.isArray(currentStay?.reviews) && currentStay.reviews.length > 0;
-  const computedRating = hasUserReviews
-    ? (currentStay.reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / currentStay.reviews.length).toFixed(1)
-    : null;
-  const isNewStay = !computedRating;
+  const { formatted: computedRating, isNew: isNewStay } = computeStayRating(currentStay);
 
   // Total rooms count computation
   const totalRoomsCount = useMemo(() => {
@@ -855,18 +852,19 @@ export function StayCinematicShowcase({
           {/* Spacer for left poster bottom half */}
           <div className="w-48 sm:w-60 md:w-68 shrink-0 pointer-events-none" />
 
-          {/* Right: Host Name, Joined Date & Avg Response Pills */}
+          {/* Right: Host Name, Joined Date & Avg Response Pills (simple natural pills) */}
           <div className="flex-1 min-w-0 flex flex-col gap-2.5">
             {(() => {
-              const glassPillBase =
-                'inline-flex items-center gap-2 px-4 py-1.5 sm:px-5 sm:py-2 rounded-full backdrop-blur-md border shadow-[0_4px_14px_rgba(15,23,42,0.05),inset_0_1px_1px_rgba(255,255,255,0.85)] font-bold text-base sm:text-lg md:text-xl truncate max-w-full';
+              const naturalPillBase =
+                'inline-flex items-center gap-2 px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border font-bold text-base sm:text-lg md:text-xl truncate max-w-full shadow-2xs';
 
               return (
                 <>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`${glassPillBase} bg-sky-500/15 border-sky-400/35 text-slate-900`}>
+                    <span className={`${naturalPillBase} bg-slate-100 border-slate-300 text-slate-900`}>
                       <svg
-                        className="w-4 h-4 shrink-0 text-sky-600"
+                        aria-hidden="true"
+                        className="w-4 h-4 shrink-0 text-slate-600"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -879,9 +877,10 @@ export function StayCinematicShowcase({
                       </svg>
                       <span className="truncate">{hostDisplayName}</span>
                     </span>
-                    <span className={`${glassPillBase} bg-indigo-500/15 border-indigo-400/35 text-slate-800`}>
+                    <span className={`${naturalPillBase} bg-slate-100 border-slate-300 text-slate-900`}>
                       <svg
-                        className="w-4 h-4 shrink-0 text-indigo-600"
+                        aria-hidden="true"
+                        className="w-4 h-4 shrink-0 text-slate-600"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -898,15 +897,10 @@ export function StayCinematicShowcase({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={
-                        formattedResponseTime.isMeasured
-                          ? `${glassPillBase} bg-emerald-500/15 border-emerald-400/35 text-emerald-900`
-                          : `${glassPillBase} bg-amber-500/15 border-amber-400/35 text-slate-800`
-                      }
-                    >
+                    <span className={`${naturalPillBase} bg-amber-100 border-amber-300 text-slate-900`}>
                       <svg
-                        className={`w-4 h-4 shrink-0 ${formattedResponseTime.isMeasured ? 'text-emerald-600' : 'text-amber-600'}`}
+                        aria-hidden="true"
+                        className="w-4 h-4 shrink-0 text-amber-700"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -926,16 +920,16 @@ export function StayCinematicShowcase({
           </div>
         </div>
 
-        {/* Clear Margin Container ensuring Explore Stay button is completely below the poster box */}
+        {/* Clear Margin Container ensuring Details button is completely below the poster box */}
         <div className="pt-6 sm:pt-8 flex flex-col gap-5 sm:gap-6">
-        {/* ── Minimal Premium Green CTA Button (Full Rounded Border, Text Only) ── */}
+        {/* ── Minimal Premium Black CTA Button (Full Rounded Border, Text Only) ── */}
         <button
           type="button"
           onClick={() => onStayClick && onStayClick(currentStay)}
-          className="group relative overflow-hidden w-fit mx-auto py-3.5 sm:py-4 px-8 sm:px-10 rounded-full bg-sky-500/80 hover:bg-sky-500 active:bg-sky-600 backdrop-blur-md text-white font-black text-base sm:text-xl md:text-2xl tracking-wide shadow-lg shadow-sky-500/25 border-2 border-sky-300/60 flex items-center justify-center transition-all cursor-pointer active:scale-95 select-none mt-1"
+          className="group relative overflow-hidden w-fit mx-auto py-3.5 sm:py-4 px-8 sm:px-10 rounded-full bg-black hover:bg-zinc-900 active:bg-zinc-800 text-white font-black text-base sm:text-xl md:text-2xl tracking-wide shadow-lg shadow-black/25 border-2 border-black flex items-center justify-center transition-all cursor-pointer active:scale-95 select-none mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
         >
           <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light" />
-          <span className="relative z-10">Explore Stay</span>
+          <span className="relative z-10">Details</span>
         </button>
 
         {/* ── Other Room Configurations (Table Format: Room Type, Price per cycle, % Full) ── */}

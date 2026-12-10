@@ -38,7 +38,6 @@ function condenseToastMessage(raw) {
     [/contiguous\s*without\s*gaps/i, 'Dates must be contiguous'],
     [/letters\s*only|no\s*numbers\s*or\s*special/i, 'Name: letters only'],
     [/10-digit\s*mobile/i, 'Enter 10-digit mobile'],
-    [/12-digit\s*(aadhar|id)/i, 'Enter 12-digit Aadhar'],
     [/12-digit\s*(upi|utr|rrn)/i, 'Enter 12-digit UTR'],
     [/16:9\s*aspect\s*ratio/i, 'Photos must be 16:9 ratio'],
     [/receipt\s*image\s*must\s*be\s*under\s*5\s*mb/i, 'Receipt must be under 5 MB'],

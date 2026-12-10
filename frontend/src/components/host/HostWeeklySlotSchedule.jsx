@@ -12,6 +12,7 @@ import {
 import { HostScheduleCalendar } from './schedule/HostScheduleCalendar';
 import { HostOccupantsList } from './schedule/HostOccupantsList';
 import { HostBookingForm } from './schedule/HostBookingForm';
+import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 
 const ResidentIdPassModal = lazy(() =>
@@ -34,13 +35,14 @@ export default function HostWeeklySlotSchedule({
  selectedBookedGuest = null,
  onClearBookedGuest = () => {},
  isRoomSavedToDb = true,
+ isLoadingGuests = false,
  onGoBackToVisited = null,
 }) {
  const [selectedSlotIndices, setSelectedSlotIndices] = useState([]);
  const [hostUserName, setHostUserName] = useState('');
  const [hostUserPhone, setHostUserPhone] = useState('');
  const [hostUserEmail, setHostUserEmail] = useState('');
- const [hostUserAadhar, setHostUserAadhar] = useState('');
+ const [hostUserAadharPhoto, setHostUserAadharPhoto] = useState('');
  const [hostPaidAmount, setHostPaidAmount] = useState('');
  const [hostPersonCount, setHostPersonCount] = useState(1);
  const [hostGender, setHostGender] = useState('Male');
@@ -64,7 +66,6 @@ export default function HostWeeklySlotSchedule({
  const [modalName, setModalName] = useState('');
  const [modalPhone, setModalPhone] = useState('');
  const [modalEmail, setModalEmail] = useState('');
- const [modalAadhar, setModalAadhar] = useState('');
  const [modalPaidAmount, setModalPaidAmount] = useState('');
  const [modalGender, setModalGender] = useState('Male');
  const [isSavingModalOccupant, setIsSavingModalOccupant] = useState(false);
@@ -101,17 +102,6 @@ export default function HostWeeklySlotSchedule({
  const handleModalPhoneChange = (e) => {
  const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
  setModalPhone(digitsOnly);
- };
-
- const formatAadharNumber = (raw) => {
- if (!raw) return '';
- const digits = String(raw).replace(/\D/g, '').slice(0, 12);
- if (!digits) return String(raw).trim();
- return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
- };
-
- const handleModalAadharChange = (e) => {
- setModalAadhar(formatAadharNumber(e.target.value));
  };
 
  useEffect(() => {
@@ -191,7 +181,7 @@ export default function HostWeeklySlotSchedule({
  setHostUserName('');
  setHostUserPhone('');
  setHostUserEmail('');
- setHostUserAadhar('');
+ setHostUserAadharPhoto('');
  setHostPersonCount(1);
  setHostGender('Male');
  }
@@ -208,13 +198,13 @@ export default function HostWeeklySlotSchedule({
  const cleanName = requestedUserBooking.userName || requestedUserBooking.fullName || requestedUserBooking.guestName || '';
  const cleanPhone = String(requestedUserBooking.phone || requestedUserBooking.guestPhone || requestedUserBooking.userPhone || '').replace(/\D/g, '').slice(-10);
  const cleanEmail = requestedUserBooking.email || requestedUserBooking.guestEmail || requestedUserBooking.userEmail || '';
- const cleanAadhar = requestedUserBooking.guestAadhar || requestedUserBooking.aadhar || requestedUserBooking.aadharNumber || requestedUserBooking.aadharId || '';
+ const cleanAadharPhoto = requestedUserBooking.aadharPhoto || requestedUserBooking.guestAadharPhoto || '';
 
  // eslint-disable-next-line react-hooks/set-state-in-effect
  setHostUserName(cleanName);
  setHostUserPhone(cleanPhone);
  setHostUserEmail(cleanEmail);
- setHostUserAadhar(formatAadharNumber(cleanAadhar));
+ setHostUserAadharPhoto(cleanAadharPhoto);
  if (requestedUserBooking.totalAmount !== undefined && requestedUserBooking.totalAmount !== null) {
  setHostPaidAmount(String(requestedUserBooking.totalAmount));
  }
@@ -346,9 +336,8 @@ export default function HostWeeklySlotSchedule({
  email: g.userEmail || g.email || g.guestEmail || '',
  userPhone: g.userPhone || g.phone || g.guestPhone || '',
  phone: g.userPhone || g.phone || g.guestPhone || '',
- aadhar: g.guestAadhar || g.aadharNumber || g.aadhar || g.aadharId || '',
- guestAadhar: g.guestAadhar || g.aadharNumber || g.aadhar || g.aadharId || '',
- aadharNumber: g.aadharNumber || g.guestAadhar || g.aadhar || g.aadharId || '',
+ aadharPhoto: g.aadharPhoto || g.guestAadharPhoto || '',
+ guestAadharPhoto: g.guestAadharPhoto || g.aadharPhoto || '',
  status: g.status || 'CONFIRMED',
  checkIn: g.checkIn || '',
  checkOut: g.checkOut || '',
@@ -451,9 +440,8 @@ export default function HostWeeklySlotSchedule({
  name: g.userName || g.fullName || g.guestName || 'Guest User',
  email: mail,
  phone: phone,
- aadhar: g.guestAadhar || g.aadhar || g.aadharNumber || g.aadharId || '',
- guestAadhar: g.guestAadhar || g.aadharNumber || g.aadhar || g.aadharId || '',
- aadharNumber: g.aadharNumber || g.guestAadhar || g.aadhar || g.aadharId || '',
+ aadharPhoto: g.aadharPhoto || g.guestAadharPhoto || '',
+ guestAadharPhoto: g.guestAadharPhoto || g.aadharPhoto || '',
  personCount: Number(g.personCount) || 1,
  gender: g.gender || '',
  bookedDates: dates,
@@ -754,12 +742,6 @@ export default function HostWeeklySlotSchedule({
  return false;
  }
 
- const cleanAadhar = hostUserAadhar.trim().replace(/\D/g, '');
- if (!cleanAadhar || cleanAadhar.length !== 12) {
- showToast('Enter valid 12-digit Aadhaar', 'error');
- return false;
- }
-
  const isDuplicatePhone = roomOccupantsList.some((occ) => {
  const p = (occ.phone || occ.userPhone || '').replace(/\D/g, '');
  const isSamePhone = p && p.slice(-10) === cleanPhone.slice(-10);
@@ -785,7 +767,6 @@ export default function HostWeeklySlotSchedule({
  try {
  const chosenMonths = sortedSelected.map((idx) => upcomingMonths[idx]?.monthKey).filter(Boolean);
  const cleanEmail = hostUserEmail.trim().toLowerCase() || `${cleanName.toLowerCase().replace(/\s+/g, '')}${cleanPhone.slice(-4)}@stayhub.local`;
- const formattedAadhar = formatAadharNumber(cleanAadhar);
 
  // 1. Update existing booking if activeRequestedBooking, else create offline booking
  try {
@@ -801,7 +782,6 @@ export default function HostWeeklySlotSchedule({
  fullName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadharNumber: formattedAadhar,
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  approvedAt: new Date().toISOString(),
@@ -819,7 +799,7 @@ export default function HostWeeklySlotSchedule({
  guestName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadhar: formattedAadhar,
+ aadharPhoto: hostUserAadharPhoto || '',
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  bookedDates: chosenMonths,
@@ -848,7 +828,7 @@ export default function HostWeeklySlotSchedule({
  setHostUserName('');
  setHostUserPhone('');
  setHostUserEmail('');
- setHostUserAadhar('');
+ setHostUserAadharPhoto('');
  setHostPaidAmount('');
  setHostPersonCount(1);
  setActiveRightPanelTab('occupants');
@@ -877,7 +857,6 @@ export default function HostWeeklySlotSchedule({
  try {
  const chosenDates = sortedSelected.map((idx) => upcomingWeek[idx]?.fullISO).filter(Boolean);
  const cleanEmail = hostUserEmail.trim().toLowerCase() || `${cleanName.toLowerCase().replace(/\s+/g, '')}${cleanPhone.slice(-4)}@stayhub.local`;
- const formattedAadhar = formatAadharNumber(cleanAadhar);
 
  // 1. Update existing booking if activeRequestedBooking, else create offline booking
  try {
@@ -893,7 +872,6 @@ export default function HostWeeklySlotSchedule({
  fullName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadharNumber: formattedAadhar,
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  approvedAt: new Date().toISOString(),
@@ -911,7 +889,7 @@ export default function HostWeeklySlotSchedule({
  guestName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadhar: formattedAadhar,
+ aadharPhoto: hostUserAadharPhoto || '',
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  bookedDates: chosenDates,
@@ -940,7 +918,7 @@ export default function HostWeeklySlotSchedule({
  setHostUserName('');
  setHostUserPhone('');
  setHostUserEmail('');
- setHostUserAadhar('');
+ setHostUserAadharPhoto('');
  setHostPaidAmount('');
  setHostPersonCount(1);
  setActiveRightPanelTab('occupants');
@@ -974,7 +952,6 @@ export default function HostWeeklySlotSchedule({
  const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
  const roomNum = selectedRoomCard?.roomNumber || occupant.roomNumber || '';
  const rawRoom = String(roomNum).replace(/[^0-9]/g, '');
- const cleanAadhar = String(occupant.aadhar || occupant.aadharNumber || occupant.guestAadhar || '').replace(/\D/g, '');
 
  // 1. Optimistically remove from local state so slots and occupants list are freed up immediately (0ms)
  if (typeof setGuests === 'function') {
@@ -984,8 +961,7 @@ export default function HostWeeklySlotSchedule({
  const isMatch = Boolean(
  (occupantId && gId && (gId === occupantId || String(gId) === String(occupantId))) ||
  (occupant.bookingReferenceId && g.bookingReferenceId === occupant.bookingReferenceId) ||
- (cleanPhone && rawRoom && String(g.userPhone || g.phone || g.guestPhone || '').replace(/\D/g, '').slice(-10) === cleanPhone && String(g.roomNumber || '').replace(/[^0-9]/g, '') === rawRoom) ||
- (cleanAadhar && String(g.aadhar || g.aadharNumber || g.guestAadhar || '').replace(/\D/g, '') === cleanAadhar)
+ (cleanPhone && rawRoom && String(g.userPhone || g.phone || g.guestPhone || '').replace(/\D/g, '').slice(-10) === cleanPhone && String(g.roomNumber || '').replace(/[^0-9]/g, '') === rawRoom)
  );
  return isMatch ? { ...g, status: 'CHECKED_OUT' } : g;
  })
@@ -1076,32 +1052,6 @@ export default function HostWeeklySlotSchedule({
  ...(matchedGuest || {}),
  ...occupant,
  checkInCode: (occupant.bookingSource === 'OFFLINE_HOST' || occupant.isOffline || occupant.paymentMethod === 'OFFLINE' || matchedGuest?.bookingSource === 'OFFLINE_HOST' || matchedGuest?.paymentMethod === 'OFFLINE') ? '' : (occupant.checkInCode || matchedGuest?.checkInCode || ''),
- aadhar:
- occupant.aadhar ||
- occupant.aadharNumber ||
- occupant.guestAadhar ||
- occupant.aadharId ||
- matchedGuest?.aadhar ||
- matchedGuest?.guestAadhar ||
- matchedGuest?.aadharNumber ||
- matchedGuest?.aadharId ||
- '',
- aadharNumber:
- occupant.aadharNumber ||
- occupant.guestAadhar ||
- occupant.aadhar ||
- matchedGuest?.aadharNumber ||
- matchedGuest?.guestAadhar ||
- matchedGuest?.aadhar ||
- '',
- guestAadhar:
- occupant.guestAadhar ||
- occupant.aadharNumber ||
- occupant.aadhar ||
- matchedGuest?.guestAadhar ||
- matchedGuest?.aadharNumber ||
- matchedGuest?.aadhar ||
- '',
  aadharPhoto:
  occupant.aadharPhoto ||
  occupant.guestAadharPhoto ||
@@ -1133,11 +1083,6 @@ export default function HostWeeklySlotSchedule({
  ? fullOccupant.email
  : fullOccupant.userEmail || ''
  );
- setModalAadhar(
- formatAadharNumber(
- fullOccupant.aadhar || fullOccupant.aadharNumber || fullOccupant.guestAadhar || fullOccupant.aadharId || ''
- )
- );
  setModalPaidAmount(fullOccupant.totalAmount !== undefined ? String(fullOccupant.totalAmount) : '0');
  setModalGender(fullOccupant.gender || 'Male');
  };
@@ -1161,15 +1106,6 @@ export default function HostWeeklySlotSchedule({
  selectedOccupantForModal.email && !selectedOccupantForModal.email.includes('@stayhub.local')
  ? selectedOccupantForModal.email
  : selectedOccupantForModal.userEmail || ''
- );
- setModalAadhar(
- formatAadharNumber(
- selectedOccupantForModal.aadhar ||
- selectedOccupantForModal.aadharNumber ||
- selectedOccupantForModal.guestAadhar ||
- selectedOccupantForModal.aadharId ||
- ''
- )
  );
  setModalPaidAmount(selectedOccupantForModal.totalAmount !== undefined ? String(selectedOccupantForModal.totalAmount) : '0');
  setModalGender(selectedOccupantForModal.gender || 'Male');
@@ -1202,8 +1138,6 @@ export default function HostWeeklySlotSchedule({
  return;
  }
 
- const cleanAadhar = modalAadhar ? modalAadhar.trim().replace(/\D/g, '').slice(0, 12) : '';
- const formattedAadhar = cleanAadhar ? cleanAadhar.replace(/(\d{4})(?=\d)/g, '$1 ') : '';
  const parsedModalAmount = parseInt(String(modalPaidAmount).replace(/\D/g, ''), 10) || 0;
  const cleanModalPhone = (selectedOccupantForModal.phone || selectedOccupantForModal.userPhone || '').replace(/\D/g, '').slice(-10);
 
@@ -1253,10 +1187,6 @@ export default function HostWeeklySlotSchedule({
  email: cleanEmail,
  userEmail: cleanEmail,
  guestEmail: cleanEmail,
- guestAadhar: formattedAadhar,
- aadhar: formattedAadhar,
- aadharNumber: formattedAadhar,
- aadharId: formattedAadhar,
  gender: modalGender,
  totalAmount: parsedModalAmount,
  status: matchingGuest?.status || 'CONFIRMED',
@@ -1272,10 +1202,6 @@ export default function HostWeeklySlotSchedule({
  userPhone: cleanPhone,
  email: cleanEmail,
  userEmail: cleanEmail,
- guestAadhar: formattedAadhar,
- aadhar: formattedAadhar,
- aadharNumber: formattedAadhar,
- aadharId: formattedAadhar,
  gender: modalGender,
  totalAmount: parsedModalAmount,
  }));
@@ -1309,8 +1235,6 @@ export default function HostWeeklySlotSchedule({
  const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
  const roomNum = selectedRoomCard?.roomNumber || occupant.roomNumber || '';
  const rawRoom = String(roomNum).replace(/[^0-9]/g, '');
-
- const cleanAadhar = String(occupant.aadhar || occupant.aadharNumber || occupant.guestAadhar || '').replace(/\D/g, '');
  const occName = String(occupant.name || occupant.userName || occupant.guestName || '').trim().toLowerCase();
 
  // 1. Optimistically remove from local state so slots are freed up immediately
@@ -1323,10 +1247,6 @@ export default function HostWeeklySlotSchedule({
  const gPhone = String(g.userPhone || g.phone || g.guestPhone || '').replace(/\D/g, '').slice(-10);
  const gRoom = String(g.roomNumber || '').replace(/[^0-9]/g, '');
  if (cleanPhone && rawRoom && gPhone === cleanPhone && gRoom === rawRoom) return false;
- if (cleanAadhar) {
- const gAadhar = String(g.aadhar || g.aadharNumber || g.guestAadhar || '').replace(/\D/g, '');
- if (gAadhar && gAadhar === cleanAadhar) return false;
- }
  if (occName && (cleanPhone ? gPhone === cleanPhone : true) && (rawRoom ? gRoom === rawRoom : true)) {
  const gName = String(g.userName || g.name || g.guestName || '').trim().toLowerCase();
  if (gName && gName === occName) return false;
@@ -1547,6 +1467,8 @@ export default function HostWeeklySlotSchedule({
  guests={guests}
  isOccupantModalOpen={Boolean(selectedOccupantForModal)}
  isRoomSavedToDb={isRoomSavedToDb}
+ isLoadingGuests={isLoadingGuests}
+ onRefreshBookings={onRefreshBookings}
  selectedBookedGuest={activeBookedGuest}
  onClearBookedGuest={onClearBookedGuest}
  onOpenAddGuestModal={() => setIsAddGuestModalOpen(true)}
@@ -1586,9 +1508,8 @@ export default function HostWeeklySlotSchedule({
  roomCapacity={roomCapacity}
  hostUserEmail={hostUserEmail}
  setHostUserEmail={setHostUserEmail}
- hostUserAadhar={hostUserAadhar}
- setHostUserAadhar={setHostUserAadhar}
- formatAadharNumber={formatAadharNumber}
+ hostUserAadharPhoto={hostUserAadharPhoto}
+ setHostUserAadharPhoto={setHostUserAadharPhoto}
  hostPaidAmount={hostPaidAmount}
  setHostPaidAmount={setHostPaidAmount}
  isUpdatingSlot={isUpdatingSlot}
@@ -1603,7 +1524,7 @@ export default function HostWeeklySlotSchedule({
  setHostUserName('');
  setHostUserPhone('');
  setHostUserEmail('');
- setHostUserAadhar('');
+ setHostUserAadharPhoto('');
  setHostPaidAmount('');
  setHostPersonCount(1);
  setHostGender('Male');
@@ -1633,6 +1554,7 @@ export default function HostWeeklySlotSchedule({
  handleRemoveOccupant={handleRemoveOccupant}
  handleOpenOccupantModal={handleOpenOccupantModal}
  handleApproveCheckout={handleApproveCheckout}
+ isLoading={isLoadingGuests}
  onAddGuestClick={() => setActiveRightPanelTab('guest')}
  onGoBackToVisited={onGoBackToVisited}
  />
@@ -1666,9 +1588,8 @@ export default function HostWeeklySlotSchedule({
  roomCapacity={roomCapacity}
  hostUserEmail={hostUserEmail}
  setHostUserEmail={setHostUserEmail}
- hostUserAadhar={hostUserAadhar}
- setHostUserAadhar={setHostUserAadhar}
- formatAadharNumber={formatAadharNumber}
+ hostUserAadharPhoto={hostUserAadharPhoto}
+ setHostUserAadharPhoto={setHostUserAadharPhoto}
  hostPaidAmount={hostPaidAmount}
  setHostPaidAmount={setHostPaidAmount}
  isUpdatingSlot={isUpdatingSlot}
@@ -1686,7 +1607,7 @@ export default function HostWeeklySlotSchedule({
  setHostUserName('');
  setHostUserPhone('');
  setHostUserEmail('');
- setHostUserAadhar('');
+ setHostUserAadharPhoto('');
  setHostPaidAmount('');
  setHostPersonCount(1);
  setHostGender('Male');
@@ -1696,7 +1617,7 @@ export default function HostWeeklySlotSchedule({
  )}
 
  {selectedOccupantForModal && (
- <Suspense fallback={null}>
+ <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -1710,8 +1631,6 @@ export default function HostWeeklySlotSchedule({
  setModalPaidAmount={setModalPaidAmount}
  modalEmail={modalEmail}
  setModalEmail={setModalEmail}
- modalAadhar={modalAadhar}
- handleModalAadharChange={handleModalAadharChange}
  isMonthly={isMonthly}
  modalGender={modalGender}
  setModalGender={setModalGender}
@@ -1719,7 +1638,6 @@ export default function HostWeeklySlotSchedule({
  isSavingModalOccupant={isSavingModalOccupant}
  roomDisplay={roomDisplay}
  roomTypeDisplay={roomTypeDisplay}
- formatAadharNumber={formatAadharNumber}
  modalStayInfo={modalStayInfo}
  confirmModalDelete={confirmModalDelete}
  setConfirmModalDelete={setConfirmModalDelete}

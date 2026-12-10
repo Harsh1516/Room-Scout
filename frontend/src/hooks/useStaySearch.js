@@ -1,4 +1,5 @@
 import { calculateDistanceKm, resolveStayCoordinates } from '../utils/geoUtils';
+import { computeStayRating } from '../utils/ratingUtils';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { staysAPI } from '../services/api';
 import { getSocket } from '../services/socket';
@@ -325,7 +326,8 @@ export function useStaySearch() {
  const matchesPrice = matchesMinPrice && matchesMaxPrice;
 
  // 5. Rating match
- const matchesRating = (stay.rating || 0) >= filters.minRating;
+ const stayRatingVal = computeStayRating(stay).rating;
+ const matchesRating = (Number(filters.minRating) || 0) <= 0 || stayRatingVal >= filters.minRating;
 
  // 6. Amenities match (checks both facilities and tags)
  const matchesAmenities =
@@ -368,7 +370,9 @@ export function useStaySearch() {
  if (filters.sortOrder === 'price-asc') {
  return priceA - priceB;
  } else if (filters.sortOrder === 'rating-desc') {
- return Number(b.rating || 0) - Number(a.rating || 0);
+ const statsB = computeStayRating(b);
+ const statsA = computeStayRating(a);
+ return (statsB.numeric - statsA.numeric) || (statsB.reviewsCount - statsA.reviewsCount);
  } else if (filters.sortOrder === 'title-asc') {
  return (a.title || '').localeCompare(b.title || '');
  } else if (filters.sortOrder === 'recent') {

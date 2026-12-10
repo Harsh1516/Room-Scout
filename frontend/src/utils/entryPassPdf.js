@@ -20,24 +20,6 @@ function formatDateSafe(val) {
 }
 
 /**
- * Masks Aadhar for secure display while keeping last 4 digits visible.
- */
-function formatAadharSafe(raw) {
- if (!raw) return 'Check Upon Arrival';
- const clean = String(raw).replace(/\D/g, '');
- if (clean.length === 12) {
- return `XXXX XXXX ${clean.slice(-4)}`;
- }
- if (clean.length === 4) {
- return `XXXX XXXX ${clean}`;
- }
- if (String(raw).includes('X') || String(raw).includes('-')) {
- return String(raw).trim();
- }
- return String(raw);
-}
-
-/**
  * Draws an authentic high-security vector barcode and credential tag.
  */
 function drawSecurityBarcode(doc, x, y, width, height, seedStr) {
@@ -115,9 +97,8 @@ export function generateEntryPassPdf({ booking = {}, stay = {}, host = {}, check
  const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
  const formattedPhone = cleanPhone ? `+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)}` : 'N/A';
  const guestEmail = booking.email || booking.guestEmail || 'N/A';
- const aadharDisplay = formatAadharSafe(
- booking.aadharNumber || booking.guestAadhar || booking.aadharId || booking.aadhar
- );
+ const hasAadharPhoto = Boolean(booking.aadharPhoto || booking.guestAadharPhoto);
+ const idProofDisplay = hasAadharPhoto ? 'Aadhaar Photo Uploaded' : 'Check Photo ID Upon Arrival';
 
  const stayTitle = stay.title || stay.propertyName || booking.stayTitle || 'Stay In Verified Stay';
  const stayAddress =
@@ -449,11 +430,11 @@ export function generateEntryPassPdf({ booking = {}, stay = {}, host = {}, check
  doc.setFont('helvetica', 'bold');
  doc.setFontSize(7.5);
  doc.setTextColor(...C_TEXT_MUTED);
- doc.text('AADHAAR / GOVT. PHOTO ID', 108, y + 14);
+ doc.text('GOVT. PHOTO ID PROOF', 108, y + 14);
  doc.setFont('helvetica', 'bold');
  doc.setFontSize(9);
  doc.setTextColor(...C_TEXT_DARK);
- doc.text(aadharDisplay, 108, y + 19);
+ doc.text(idProofDisplay, 108, y + 19);
 
  doc.setFont('helvetica', 'bold');
  doc.setFontSize(7.5);

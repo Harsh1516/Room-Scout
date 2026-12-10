@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 
 function getOccupantStayMonths(occ) {
  if (!occ) return '1 Month';
@@ -71,6 +72,7 @@ export function MonthOccupantsListModal({
  onSelectOccupant,
  onBookOpenSlot,
  isOccupantModalOpen = false,
+ isLoading = false,
 }) {
  const [currentPage, setCurrentPage] = useState(1);
 
@@ -127,7 +129,7 @@ export function MonthOccupantsListModal({
  {cleanRoomName || 'Room'}{roomTypeDisplay ? ` (${roomTypeDisplay})` : ''}
  </span>
  <span className="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
- {occupants.length} {occupants.length === 1 ? 'Guest' : 'Guests'}
+ {isLoading ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
  </span>
  </div>
  </div>
@@ -135,7 +137,9 @@ export function MonthOccupantsListModal({
 
  {/* Occupants List Body — no max-height, no scroll */}
  <div className="p-4 sm:p-5 pb-5 sm:pb-6 space-y-2.5">
- {occupants.length === 0 ? (
+ {isLoading ? (
+ <DotGridWaveLoader fullScreen={false} className="min-h-[220px]" />
+ ) : occupants.length === 0 ? (
  <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400 space-y-1">
  <div>No occupants booked for this room yet.</div>
  </div>
@@ -236,7 +240,7 @@ export function MonthOccupantsListModal({
  </div>
 
  {/* Footer: Book Bed button */}
- {!monthData?.hideBookFooter && remainingSlots > 0 && typeof onBookOpenSlot === 'function' && (
+ {!isLoading && !monthData?.hideBookFooter && remainingSlots > 0 && typeof onBookOpenSlot === 'function' && (
  <div className="px-5 py-3.5 border-t border-slate-100 bg-white flex items-center justify-end">
  <button
  type="button"

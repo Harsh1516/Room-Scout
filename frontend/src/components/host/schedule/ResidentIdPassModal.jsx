@@ -1,8 +1,14 @@
-import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { ExternalLink, Image as ImageIcon } from 'lucide-react';
 import { computeDuration, formatBookedMonths, formatEntryPassCode, formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 import { getBookingPaymentLedger } from '../../../utils/bookingExtension';
-import { bookingsAPI } from '../../../services/api';
+import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
+import {
+  isOnlineRecord,
+  resolveBookingLookupId,
+  resolveDirectAadharPhoto,
+  useAadharPhotoViewer,
+} from '../../../utils/aadharPhotoUtils';
 
 export function ResidentIdPassModal({
  selectedOccupantForModal,
@@ -17,8 +23,6 @@ export function ResidentIdPassModal({
  setModalPaidAmount,
  modalEmail,
  setModalEmail,
- modalAadhar,
- handleModalAadharChange,
  isMonthly,
  modalGender,
  setModalGender,
@@ -26,7 +30,6 @@ export function ResidentIdPassModal({
  isSavingModalOccupant,
  roomDisplay,
  roomTypeDisplay,
- formatAadharNumber,
  modalStayInfo,
  confirmModalDelete,
  setConfirmModalDelete,
@@ -34,68 +37,24 @@ export function ResidentIdPassModal({
  handleRemoveOccupant,
  handleStartEditFromModal,
 }) {
- const [previewAadharPhoto, setPreviewAadharPhoto] = useState('');
- const [fetchedPhotosById, setFetchedPhotosById] = useState({});
- const [isLoadingAadharPhoto, setIsLoadingAadharPhoto] = useState(false);
- const [aadharPhotoError, setAadharPhotoError] = useState('');
-
- const occForLookup = selectedOccupantForModal || {};
- const bookingLookupId =
- occForLookup._id ||
- occForLookup.bookingId ||
- occForLookup.bookingReferenceId ||
- occForLookup.id ||
- '';
- const directAadharPhoto =
- occForLookup.aadharPhoto ||
- occForLookup.guestAadharPhoto ||
- occForLookup.booking?.aadharPhoto ||
- occForLookup.booking?.guestAadharPhoto ||
- '';
- const isOnlineOccupant = Boolean(
- (occForLookup.isOnline === true ||
- occForLookup.bookingSource === 'ONLINE' ||
- occForLookup.bookingSource === 'ONLINE_USER' ||
- (occForLookup.source === 'booking' && occForLookup.bookingSource !== 'OFFLINE_HOST')) &&
- occForLookup.bookingSource !== 'OFFLINE_HOST' &&
- occForLookup.source !== 'offline' &&
- occForLookup.isOnline !== false
- );
-
- useEffect(() => {
- if (!selectedOccupantForModal || !isOnlineOccupant || directAadharPhoto || !bookingLookupId) return;
- if (fetchedPhotosById[bookingLookupId] !== undefined) return;
- let cancelled = false;
- bookingsAPI
- .getBookingById(bookingLookupId)
- .then((res) => {
- if (cancelled) return;
- const url =
- res?.booking?.aadharPhoto ||
- res?.booking?.guestAadharPhoto ||
- res?.aadharPhoto ||
- '';
- setFetchedPhotosById((prev) => ({ ...prev, [bookingLookupId]: url }));
- })
- .catch(() => {});
- return () => {
- cancelled = true;
- };
- }, [selectedOccupantForModal, isOnlineOccupant, directAadharPhoto, bookingLookupId, fetchedPhotosById]);
+ const {
+ previewUrl,
+ errorMessage,
+ loadingId,
+ openForRecord,
+ close: closeAadharLightbox,
+ } = useAadharPhotoViewer();
 
  if (!selectedOccupantForModal) return null;
 
+ const occForLookup = selectedOccupantForModal || {};
+ const bookingLookupId = resolveBookingLookupId(occForLookup);
+ const directAadharPhoto = resolveDirectAadharPhoto(occForLookup);
+ const isOnline = isOnlineRecord(occForLookup);
+ const isLoadingAadharPhoto = Boolean(loadingId && String(loadingId) === String(bookingLookupId));
+
  const rawStatus = String(selectedOccupantForModal.status || '').toUpperCase();
  const rawPaymentStatus = String(selectedOccupantForModal.paymentStatus || '').toUpperCase();
- const isOnline = Boolean(
- (selectedOccupantForModal.isOnline === true ||
- selectedOccupantForModal.bookingSource === 'ONLINE' ||
- selectedOccupantForModal.bookingSource === 'ONLINE_USER' ||
- (selectedOccupantForModal.source === 'booking' && selectedOccupantForModal.bookingSource !== 'OFFLINE_HOST')) &&
- selectedOccupantForModal.bookingSource !== 'OFFLINE_HOST' &&
- selectedOccupantForModal.source !== 'offline' &&
- selectedOccupantForModal.isOnline !== false
- );
 
  const isCheckedOut = rawStatus === 'CHECKED_OUT' || rawStatus === 'COMPLETED';
  const isCheckedIn = !isCheckedOut && (rawStatus === 'CHECKED_IN' || (!isOnline && rawStatus === 'CONFIRMED'));
@@ -218,42 +177,6 @@ export function ResidentIdPassModal({
  </span>
  );
  }
-
- const aadharPhotoUrl = directAadharPhoto || (bookingLookupId ? fetchedPhotosById[bookingLookupId] || '' : '');
-
- const handleViewAadharPic = async () => {
- setAadharPhotoError('');
- if (aadharPhotoUrl) {
- setPreviewAadharPhoto(aadharPhotoUrl);
- return;
- }
- if (!bookingLookupId) {
- setAadharPhotoError('No Aadhar photo uploaded by this user.');
- setPreviewAadharPhoto('__MISSING__');
- return;
- }
- setIsLoadingAadharPhoto(true);
- try {
- const res = await bookingsAPI.getBookingById(bookingLookupId);
- const url =
- res?.booking?.aadharPhoto ||
- res?.booking?.guestAadharPhoto ||
- res?.aadharPhoto ||
- '';
- setFetchedPhotosById((prev) => ({ ...prev, [bookingLookupId]: url }));
- if (url) {
- setPreviewAadharPhoto(url);
- } else {
- setAadharPhotoError('No Aadhar photo was uploaded for this booking.');
- setPreviewAadharPhoto('__MISSING__');
- }
- } catch {
- setAadharPhotoError('Unable to load Aadhar photo right now.');
- setPreviewAadharPhoto('__MISSING__');
- } finally {
- setIsLoadingAadharPhoto(false);
- }
- };
 
  const bookedSummaryText = (() => {
  const occ = selectedOccupantForModal;
@@ -417,18 +340,6 @@ export function ResidentIdPassModal({
  />
  </div>
 
- <div>
- <label className="block text-xs sm:text-[13px] font-medium text-slate-700 mb-1.5">Aadhar ID (12 digits) *</label>
- <input
- type="text"
- required
- maxLength={14}
- value={modalAadhar}
- onChange={handleModalAadharChange}
- className="w-full min-h-[52px] px-4 rounded-xl bg-slate-100/90 border border-slate-200/90 text-base font-medium text-[#1f1b16] focus:outline-none focus:bg-white focus:border-slate-800 transition-colors shadow-2xs"
- />
- </div>
-
  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
  <button
  type="button"
@@ -480,39 +391,29 @@ export function ResidentIdPassModal({
 
  <div>
  <span className="text-[11.5px] sm:text-xs font-medium text-slate-400 block">
- Aadhar ID
+ Aadhar Proof
  </span>
  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
- <span className="font-medium text-[#1f1b16] text-[13px] sm:text-[14px]">
- {formatAadharNumber(selectedOccupantForModal.aadhar) || 'N/A'}
- </span>
- {(aadharPhotoUrl || isOnline) && (
+ {(directAadharPhoto || isOnline) ? (
  <button
  type="button"
  disabled={isLoadingAadharPhoto}
- onClick={handleViewAadharPic}
- className="inline-flex items-center gap-1 px-2 py-[2px] rounded-full bg-white/95 hover:bg-[#1f1b16] text-slate-700 hover:text-white border border-slate-200/90 hover:border-[#1f1b16] shadow-[0_1px_2px_rgba(15,23,42,0.06)] text-[10.5px] font-semibold tracking-wide transition-all duration-150 cursor-pointer active:scale-95 shrink-0 disabled:opacity-50"
- title="View uploaded Aadhar photo"
+ onClick={() => openForRecord(selectedOccupantForModal)}
+ className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+ title="Open uploaded Aadhar photo"
  >
  {isLoadingAadharPhoto ? (
- <span className="w-2.5 h-2.5 border-[1.5px] border-slate-300 border-t-slate-700 rounded-full animate-spin shrink-0" />
+ <span className="w-3 h-3 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
  ) : (
- <svg
- className="w-2.5 h-2.5 shrink-0"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="1.9"
- strokeLinecap="round"
- strokeLinejoin="round"
- >
- <rect x="3" y="3" width="18" height="18" rx="2.5" ry="2.5" />
- <circle cx="8.5" cy="8.5" r="1.4" />
- <polyline points="21 15 16 10 5 21" />
- </svg>
+ <ImageIcon className="w-3.5 h-3.5 shrink-0" />
  )}
- <span>Pic</span>
+ <span>View Aadhar Photo</span>
+ <ExternalLink className="w-3 h-3 shrink-0" />
  </button>
+ ) : (
+ <span className="font-medium text-slate-500 text-[12.5px] sm:text-[13px]">
+ No photo uploaded
+ </span>
  )}
  </div>
  </div>
@@ -706,40 +607,11 @@ export function ResidentIdPassModal({
  )}
  </div>
 
- {/* Fullscreen Aadhar Card Photo Lightbox */}
- {previewAadharPhoto && (
- <div
- onClick={() => setPreviewAadharPhoto('')}
- className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-6 cursor-pointer"
- >
- <button
- type="button"
- onClick={() => setPreviewAadharPhoto('')}
- aria-label="Close Aadhar photo preview"
- className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center justify-center cursor-pointer transition-all"
- >
- <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
- <line x1="18" y1="6" x2="6" y2="18" />
- <line x1="6" y1="6" x2="18" y2="18" />
- </svg>
- </button>
- {previewAadharPhoto === '__MISSING__' ? (
- <div
- onClick={(e) => e.stopPropagation()}
- className="px-6 py-5 rounded-2xl bg-white text-slate-800 text-sm font-medium shadow-2xl border border-slate-200 cursor-default"
- >
- {aadharPhotoError || 'No Aadhar photo uploaded.'}
- </div>
- ) : (
- <img
- src={previewAadharPhoto}
- alt="Guest Aadhar Card Full View"
- onClick={(e) => e.stopPropagation()}
- className="max-h-[82vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl border border-white/20 bg-white cursor-default"
+ <AadharPhotoLightbox
+ previewUrl={previewUrl}
+ errorMessage={errorMessage}
+ onClose={closeAadharLightbox}
  />
- )}
- </div>
- )}
  </div>,
  document.body
  );

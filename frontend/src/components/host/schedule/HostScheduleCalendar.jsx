@@ -2,6 +2,7 @@ import React, { useState, useMemo, lazy, Suspense, useRef, useLayoutEffect } fro
 import { motion, AnimatePresence } from 'framer-motion';
 import { getOccupantsForRoomInMonth } from '../../../utils/dateUtils';
 import { PersonOccupancyGrid } from '../../common/PersonOccupancyGrid';
+import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 
 const MonthOccupantsListModal = lazy(() =>
  import('./MonthOccupantsListModal').then((m) => ({ default: m.MonthOccupantsListModal }))
@@ -137,11 +138,29 @@ export function HostScheduleCalendar({
  hideMonthCardExtras = false,
  hideBookedGuestBanner = false,
  onOpenAddGuestModal = null,
+ onRefreshBookings = null,
+ isLoadingGuests = false,
  forceLight = false,
 }) {
  const [activeMonthModalKey, setActiveMonthModalKey] = useState(null);
  const [activeDateModalISO, setActiveDateModalISO] = useState(null);
  const [isRoomOccupantsModalOpen, setIsRoomOccupantsModalOpen] = useState(false);
+ const [isLoadingOccupants, setIsLoadingOccupants] = useState(false);
+ const occupantFetchSeqRef = useRef(0);
+
+ const openOccupantWindow = (openModalFn) => {
+  openModalFn();
+  if (typeof onRefreshBookings !== 'function') return;
+  const reqId = ++occupantFetchSeqRef.current;
+  setIsLoadingOccupants(true);
+  Promise.resolve(onRefreshBookings())
+   .catch(() => {})
+   .finally(() => {
+    if (occupantFetchSeqRef.current === reqId) {
+     setIsLoadingOccupants(false);
+    }
+   });
+ };
 
 	const cleanRoomNum = useMemo(() => {
 		const raw = selectedRoomCard?.roomNumber || (typeof roomDisplay === 'string' ? roomDisplay : '');
@@ -335,34 +354,23 @@ export function HostScheduleCalendar({
  return {
  ...(guestFromAll || {}),
  ...(matched || {}),
- checkInCode: (matched?.bookingSource === 'OFFLINE_HOST' || matched?.paymentMethod === 'OFFLINE' || guestFromAll?.bookingSource === 'OFFLINE_HOST' || guestSummary.bookingSource === 'OFFLINE_HOST' || guestSummary.isOffline) ? '' : (matched?.checkInCode || guestFromAll?.checkInCode || guestSummary.checkInCode || ''),
- aadhar:
- matched?.aadhar ||
- matched?.aadharNumber ||
- matched?.guestAadhar ||
- guestFromAll?.guestAadhar ||
- guestFromAll?.aadharNumber ||
- guestFromAll?.aadhar ||
- guestSummary.aadhar ||
- '',
- aadharNumber:
- matched?.aadharNumber ||
- matched?.guestAadhar ||
- matched?.aadhar ||
- guestFromAll?.aadharNumber ||
- guestFromAll?.guestAadhar ||
- guestFromAll?.aadhar ||
- guestSummary.aadharNumber ||
- '',
- guestAadhar:
- matched?.guestAadhar ||
- matched?.aadharNumber ||
- matched?.aadhar ||
- guestFromAll?.guestAadhar ||
- guestFromAll?.aadharNumber ||
- guestFromAll?.aadhar ||
- guestSummary.guestAadhar ||
- '',
+        checkInCode: (matched?.bookingSource === 'OFFLINE_HOST' || matched?.paymentMethod === 'OFFLINE' || guestFromAll?.bookingSource === 'OFFLINE_HOST' || guestSummary.bookingSource === 'OFFLINE_HOST' || guestSummary.isOffline) ? '' : (matched?.checkInCode || guestFromAll?.checkInCode || guestSummary.checkInCode || ''),
+        aadharPhoto:
+          matched?.aadharPhoto ||
+          matched?.guestAadharPhoto ||
+          guestFromAll?.aadharPhoto ||
+          guestFromAll?.guestAadharPhoto ||
+          guestSummary.aadharPhoto ||
+          guestSummary.guestAadharPhoto ||
+          '',
+        guestAadharPhoto:
+          matched?.guestAadharPhoto ||
+          matched?.aadharPhoto ||
+          guestFromAll?.guestAadharPhoto ||
+          guestFromAll?.aadharPhoto ||
+          guestSummary.guestAadharPhoto ||
+          guestSummary.aadharPhoto ||
+          '',
  bookingReferenceId:
  matched?.bookingReferenceId || guestFromAll?.bookingReferenceId || guestSummary.bookingReferenceId || '',
  name:
@@ -398,7 +406,8 @@ export function HostScheduleCalendar({
  name: guestSummary.userName || guestSummary.fullName || guestSummary.name || guestSummary.guestName || 'Occupant',
  phone: guestSummary.phone || guestSummary.userPhone || guestSummary.guestPhone || '',
  email: guestSummary.email || guestSummary.userEmail || guestSummary.guestEmail || '',
- aadhar: guestSummary.aadhar || guestSummary.aadharNumber || guestSummary.guestAadhar || guestSummary.aadharId || '',
+ aadharPhoto: guestSummary.aadharPhoto || guestSummary.guestAadharPhoto || '',
+ guestAadharPhoto: guestSummary.guestAadharPhoto || guestSummary.aadharPhoto || '',
  personCount: Number(guestSummary.personCount) || 1,
  gender: guestSummary.gender || '',
  bookedDates: guestSummary.bookedDates || [],
@@ -539,7 +548,7 @@ export function HostScheduleCalendar({
 					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 						<button
 							type="button"
-							onClick={() => setIsRoomOccupantsModalOpen(true)}
+							onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
 							className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full font-medium text-xs sm:text-[13.5px] shadow-sm border transition-all active:scale-95 cursor-pointer shrink-0 ${
 								forceLight
 									? 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -888,7 +897,7 @@ export function HostScheduleCalendar({
  disabled={(!isFullyBooked && (!isPropertyApproved || !isRoomSavedToDb)) || (isUserRequestSelection && !isFullyBooked && !isPartiallyBooked)}
  onClick={() => {
  if (isFullyBooked) {
- setActiveMonthModalKey(m.monthKey);
+ openOccupantWindow(() => setActiveMonthModalKey(m.monthKey));
  } else if (!isUserRequestSelection) {
  handleToggleSlotMonth(m.index);
  }
@@ -1215,7 +1224,7 @@ export function HostScheduleCalendar({
  disabled={!isBooked && (!isPropertyApproved || !isRoomSavedToDb || isUserRequestSelection)}
  onClick={() => {
  if (isBooked) {
- setActiveDateModalISO(slot.fullISO);
+ openOccupantWindow(() => setActiveDateModalISO(slot.fullISO));
  } else if (!isUserRequestSelection) {
  handleToggleSlotDay(slot.index);
  }
@@ -1266,13 +1275,16 @@ export function HostScheduleCalendar({
 
  {/* Occupants List Modal (Loaded on-demand when either a month card or date is selected) */}
  {Boolean(activeOccupantsModalData) && (
- <Suspense fallback={null}>
+ <Suspense fallback={<DotGridWaveLoader />}>
  <MonthOccupantsListModal
  monthData={activeOccupantsModalData}
  roomDisplay={roomDisplay}
  roomTypeDisplay={roomTypeDisplay}
  isOccupantModalOpen={isOccupantModalOpen}
+ isLoading={isLoadingOccupants || isLoadingGuests}
  onClose={() => {
+ occupantFetchSeqRef.current += 1;
+ setIsLoadingOccupants(false);
  setIsRoomOccupantsModalOpen(false);
  setActiveMonthModalKey(null);
  setActiveDateModalISO(null);

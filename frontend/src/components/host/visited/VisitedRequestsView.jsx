@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { isOnlineGuest } from '../../../utils/guestFilters';
 import { RoomCategoryCarousel } from './RoomCategoryCarousel';
+import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
+import { useAadharPhotoViewer } from '../../../utils/aadharPhotoUtils';
 
 export function VisitedRequestsView({
  subTab = 'requests',
@@ -46,10 +48,15 @@ export function VisitedRequestsView({
  onMarkCheckIn = () => {},
  onMarkCheckOut = () => {},
  onVerifyPayment,
- formatIdNumber,
- formatModalDate,
  scope = 'all',
 }) {
+ const {
+ previewUrl: aadharPreviewUrl,
+ errorMessage: aadharErrorMsg,
+ loadingId: aadharLoadingId,
+ openForRecord: openAadharPhoto,
+ close: closeAadharLightbox,
+ } = useAadharPhotoViewer();
  const [currentPage, setCurrentPage] = useState(0);
  const [sectionFilter, setSectionFilter] = useState('ONLINE'); // 'ONLINE' | 'OFFLINE'
  const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'TODAY'
@@ -851,8 +858,8 @@ export function VisitedRequestsView({
                     onMarkCheckIn={onMarkCheckIn}
                     onMarkCheckOut={handleCheckOutWithClear}
                     onVerifyPayment={onVerifyPayment}
-                    formatIdNumber={formatIdNumber}
-                    formatModalDate={formatModalDate}
+                    onOpenAadharPhoto={openAadharPhoto}
+                    aadharLoadingId={aadharLoadingId}
                     isSlotSelected={isGuestSlotActive(g)}
                     hostProperty={hostProperty}
                   />
@@ -886,6 +893,12 @@ export function VisitedRequestsView({
         allGuests={allGuests.length > 0 ? allGuests : (allRequests.length > 0 ? allRequests : displayedGuests)}
         subTab={subTab}
         onClose={() => setSlotModalGuest(null)}
+      />
+
+      <AadharPhotoLightbox
+        previewUrl={aadharPreviewUrl}
+        errorMessage={aadharErrorMsg}
+        onClose={closeAadharLightbox}
       />
  </div>
  );

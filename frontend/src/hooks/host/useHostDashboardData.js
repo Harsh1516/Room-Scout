@@ -2,6 +2,7 @@ import { getSocket } from '../../services/socket';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { adminAPI, staysAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
+import { computeStayRating } from '../../utils/ratingUtils';
 
 export const DEFAULT_HOST_PROPERTY = {
  propertyName: '',
@@ -520,7 +521,12 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  rules: hasActualProperty ? (Array.isArray(foundHost.rules) ? foundHost.rules : []) : [],
  status: foundHost.status || user?.status || 'Pending Approval',
  isApproved: isApproved,
- rating: hasActualProperty && foundHost.rating ? Number(foundHost.rating) : null,
+ rating: (() => {
+ const stats = computeStayRating(foundHost);
+ return hasActualProperty && stats.hasReviews ? stats.rating : null;
+ })(),
+ reviewsCount: hasActualProperty ? computeStayRating(foundHost).reviewsCount : 0,
+ reviews: hasActualProperty && Array.isArray(foundHost.reviews) ? foundHost.reviews : [],
  roomRates: normalizedRates,
  rooms: finalRooms,
  totalRooms: finalRooms.length,

@@ -33,9 +33,6 @@ export function UserGuestConfirmationCard({
   personCount = 1,
   setPersonCount = () => {},
   maxAllowedPersons = 1,
-  roomCapacity = 1,
-  guestAadhar = '',
-  setGuestAadhar = () => {},
   guestAadharPhoto = '',
   setGuestAadharPhoto = () => {},
   submitting = false,
@@ -348,7 +345,6 @@ export function UserGuestConfirmationCard({
   const isPendingBooking = Boolean(reservationDetails?.isPending);
   const displayGuestName = isPendingBooking ? (pendingBooking?.fullName || pendingBooking?.guestName || guestName) : guestName;
   const displayGuestPhone = isPendingBooking ? (pendingBooking?.phone || pendingBooking?.guestPhone || guestPhone) : guestPhone;
-  const displayGuestAadhar = isPendingBooking ? (pendingBooking?.aadharNumber || pendingBooking?.guestAadhar || guestAadhar) : guestAadhar;
   const displayGuestAadharPhoto = isPendingBooking ? (pendingBooking?.aadharPhoto || pendingBooking?.guestAadharPhoto || guestAadharPhoto) : guestAadharPhoto;
   const displayPersonCount = isPendingBooking ? (Number(pendingBooking?.personCount) || personCount) : personCount;
   const aadharPhotoInputRef = useRef(null);
@@ -387,7 +383,6 @@ export function UserGuestConfirmationCard({
     if (!isNameFieldReadOnly) setGuestName('');
     if (!isPhoneFieldReadOnly) setGuestPhone('');
     if (!isPendingBooking) {
-      setGuestAadhar?.('');
       setGuestAadharPhoto?.('');
       setPersonCount?.(1);
     }
@@ -402,27 +397,20 @@ export function UserGuestConfirmationCard({
           : 'border border-slate-200/80 shadow-xl'
       }`}
     >
-      {/* Header matching HostBookingForm */}
-      <div className="px-4 pt-3 pb-2 border-b relative z-10 bg-white border-slate-100 text-[#1f1b16]">
-        <div className="flex flex-col gap-1.5 w-full">
-          {/* Row 1: Centered "Guest Details" Title */}
-          <div className="flex items-center justify-center w-full">
-            <h3 className="font-medium tracking-tight text-[16px] sm:text-[17px] text-center leading-none text-[#1f1b16]">
-              {isPendingBooking ? 'Booking Request' : 'Guest Details'}
-            </h3>
-          </div>
-
-          {/* Row 2: Room info centered */}
-          <div className="flex items-center justify-center gap-2 w-full pt-1.5 border-t text-xs leading-tight font-semibold border-slate-100 text-slate-500 text-center">
-            <span className="font-medium text-[10.5px] text-slate-600 truncate">
-              {cleanRoomTitle} • {selectedRoom?.type || 'Online Request'}
-            </span>
-          </div>
-        </div>
+      {/* Header matching Wishlist heading configuration */}
+      <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 relative z-10 bg-white">
+        <h2 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
+          {isPendingBooking ? 'Booking Request' : 'Guest Details'}
+        </h2>
       </div>
 
       {/* Body matching HostBookingForm */}
       <div className="px-4 pb-4 pt-2.5 flex flex-col gap-2 relative z-10 bg-white overflow-y-auto">
+        <div className="flex items-center justify-center w-full text-xs leading-tight font-semibold text-slate-500 text-center">
+          <span className="font-medium text-[11px] text-slate-600 truncate">
+            {cleanRoomTitle} • {selectedRoom?.type || 'Online Request'}
+          </span>
+        </div>
         {/* Pending Status Banner or Hint Box */}
         {reservationDetails?.isPending ? (
           <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200/80 flex items-center justify-between gap-2 shadow-2xs">
@@ -569,35 +557,7 @@ export function UserGuestConfirmationCard({
             </div>
           </div>
 
-          {/* Field 4: Aadhar ID */}
-          <div
-            className={`relative flex items-center min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
-              isPendingBooking
-                ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
-                : 'bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white border border-slate-200/90 focus-within:border-slate-800 focus-within:ring-2 focus-within:ring-slate-900/5'
-            }`}
-          >
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9\s]*"
-              readOnly={isPendingBooking}
-              maxLength={14}
-              value={displayGuestAadhar}
-              onChange={(e) => {
-                if (isPendingBooking) return;
-                const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
-                const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-                setGuestAadhar?.(formatted);
-              }}
-              placeholder="12-digit Aadhar number"
-              className={`w-full bg-transparent text-xs sm:text-[13px] font-medium placeholder:font-normal placeholder:text-[11px] sm:placeholder:text-[12px] focus:outline-none tracking-wide text-[#1f1b16] placeholder:text-slate-400 ${
-                isPendingBooking ? 'cursor-not-allowed text-slate-600' : ''
-              }`}
-            />
-          </div>
-
-          {/* Field 4b: Aadhar Card Photo Upload */}
+          {/* Field 4: Aadhar Card Photo Upload (Compulsory) */}
           <div>
             <input
               ref={aadharPhotoInputRef}

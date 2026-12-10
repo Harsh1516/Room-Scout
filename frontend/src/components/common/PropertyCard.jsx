@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { useWishlist } from '../../context/WishlistContext';
 import { getStayPricing } from '../../utils/priceUtils';
 import { getOptimizedImageUrl } from '../../utils/imageOptimizer';
+import { computeStayRating } from '../../utils/ratingUtils';
 
 /**
  * PropertyCard Component
@@ -58,11 +59,7 @@ export const PropertyCard = memo(function PropertyCard({
 
  const propertyType = stay.type || stay.propertyType || stay.category || 'PG';
 
- const hasUserReviews = Array.isArray(stay.reviews) && stay.reviews.length > 0;
- const computedRating = hasUserReviews
- ? (stay.reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / stay.reviews.length).toFixed(1)
- : null;
- const isNewStay = !computedRating;
+ const { formatted: computedRating, isNew: isNewStay } = computeStayRating(stay);
  const ratingText = isNewStay ? 'NEW' : ` ${computedRating}`;
 
  const displayImage =

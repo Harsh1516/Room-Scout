@@ -48,12 +48,6 @@ function normalizeBookingStatus(raw) {
   return 'PENDING';
 }
 
-function resolveAadhar(payload = {}) {
-  return String(
-    payload.aadharNumber || payload.guestAadhar || payload.aadharId || payload.aadhar || ''
-  ).replace(/\D/g, '');
-}
-
 // In-memory concurrency mutex to serialize simultaneous booking attempts on the exact same room
 const activeRoomLocks = new Map();
 
@@ -564,7 +558,6 @@ export const createBooking = async (req, res, next) => {
       email: (body.email || body.guestEmail || req.user?.email || '').toLowerCase().trim(),
       phone: String(body.phone || body.guestPhone || '').replace(/\D/g, '').slice(-10),
       gender: body.gender || body.guestGender || 'Other',
-      aadharNumber: resolveAadhar(body),
       aadharPhoto: uploadedAadharPhoto,
       roomNumber,
       roomType: body.roomType || targetRoom?.type || 'Standard',
@@ -751,8 +744,8 @@ export const createOfflineBooking = async (req, res, next) => {
       guestPhone,
       email,
       guestEmail,
-      aadhar,
-      guestAadhar,
+      aadharPhoto,
+      guestAadharPhoto,
       personCount,
       gender,
       bookedDates,
@@ -871,6 +864,19 @@ export const createOfflineBooking = async (req, res, next) => {
       ? Number(totalAmount)
       : computedBaseAmount;
 
+    let uploadedOfflineAadharPhoto = '';
+    const rawOfflineAadharPhoto = String(aadharPhoto || guestAadharPhoto || '').trim();
+    if (rawOfflineAadharPhoto) {
+      try {
+        uploadedOfflineAadharPhoto = await uploadSecureImage(rawOfflineAadharPhoto, 'stayin/aadhar');
+      } catch (imgErr) {
+        return res.status(400).json({
+          success: false,
+          message: imgErr.message || 'Invalid Aadhar card photo format.',
+        });
+      }
+    }
+
     // 1. Create Master Reservation in Booking Collection
     const newBooking = await Booking.create({
       stayId: stay._id,
@@ -885,7 +891,7 @@ export const createOfflineBooking = async (req, res, next) => {
       fullName: cleanGuestName,
       phone: cleanPhone,
       email: (email || guestEmail || '').trim().toLowerCase(),
-      aadharNumber: (aadhar || guestAadhar || '').trim(),
+      aadharPhoto: uploadedOfflineAadharPhoto,
       personCount: safePersons,
       gender: gender || 'Other',
       checkIn: startDate,
@@ -1081,7 +1087,6 @@ export const getHostBookings = async (req, res, next) => {
       ...b,
       bookingId: b._id.toString(),
       userName: b.fullName,
-      guestAadhar: b.aadharNumber,
       guestAadharPhoto: b.aadharPhoto || '',
     }));
 
@@ -1387,7 +1392,6 @@ export const updateBookingStatus = async (req, res, next) => {
           'fullName',
           'phone',
           'email',
-          'aadharNumber',
           'personCount',
           'gender',
           'paymentDeadline',
@@ -1548,9 +1552,6 @@ export const updateBookingStatus = async (req, res, next) => {
       if (req.body.guestName) updateFields.fullName = req.body.guestName;
       if (req.body.guestPhone) updateFields.phone = req.body.guestPhone;
       if (req.body.guestEmail) updateFields.email = req.body.guestEmail;
-      if (req.body.guestAadhar || req.body.aadhar) {
-        updateFields.aadharNumber = req.body.guestAadhar || req.body.aadhar;
-      }
     }
 
     updatedBooking = await Booking.findByIdAndUpdate(booking._id, { $set: updateFields }, { new: true });

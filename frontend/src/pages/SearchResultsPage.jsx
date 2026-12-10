@@ -127,45 +127,41 @@ export function SearchResultsPage({
       </div>
  
 
- {/* ── 3. Dedicated Interactive Map Explorer Window Modal ── */}
+ {/* ── 3. Dedicated Interactive Map Explorer Window Modal (Matches Wishlist Window Styling) ── */}
  <AnimatePresence>
  {isMapModalOpen && (
- <div className="fixed inset-0 z-50 bg-[#1f1b16]/70 flex items-center justify-center p-3 sm:p-4">
+ <div className="fixed inset-0 z-[9999] overflow-hidden overscroll-contain flex items-center justify-center p-3 sm:p-4">
  <motion.div
+ key="map-backdrop"
  initial={{ opacity: 0 }}
  animate={{ opacity: 1 }}
  exit={{ opacity: 0 }}
- transition={{ duration: 0.2 }}
+ transition={{ duration: 0.25, ease: 'easeOut' }}
  onClick={() => setIsMapModalOpen(false)}
- className="fixed inset-0 cursor-pointer"
+ className="absolute inset-0 bg-[#121418]/60 backdrop-blur-xs cursor-pointer"
  />
 
  <motion.div
- initial={{ opacity: 0, scale: 0.95, y: 16 }}
+ key="map-drawer-panel"
+ role="dialog"
+ aria-modal="true"
+ aria-labelledby="map-explorer-title"
+ initial={{ opacity: 0, scale: 0.96, y: 16 }}
  animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.95, y: 16 }}
- transition={{ type: 'spring', damping: 25, stiffness: 300 }}
- className="relative w-full max-w-xl sm:max-w-2xl bg-[#fbf7f4] text-[#2e1b10] rounded-2xl shadow-2xl overflow-hidden border border-[#e2d2c5] z-10"
+ exit={{ opacity: 0, scale: 0.96, y: 16 }}
+ transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+ className="relative z-10 w-full max-w-xl sm:max-w-2xl flex flex-col bg-white text-[#1f1b16] border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-28px)] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
  >
  {/* Map Window Header */}
- <div className="relative px-4 py-3 border-b border-[#ebdcd0] flex items-center justify-center bg-[#f4ece5]">
- <h2 className="text-base font-bold text-[#2e1b10] text-center">
+ <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 bg-white shrink-0">
+ <h2 id="map-explorer-title" className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
  Map Explorer
  </h2>
-
- <button
- type="button"
- onClick={() => setIsMapModalOpen(false)}
- className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#7d5740] hover:text-[#2e1b10] hover:bg-[#ebdcd0] transition-colors text-base font-bold cursor-pointer"
- title="Close Map Window"
- >
- ✕
- </button>
  </div>
 
- {/* Map Window Body with exact same 2x height dimension */}
- <div className="p-3.5 space-y-3">
- <div className="relative w-full h-[460px] sm:h-[500px] rounded-2xl overflow-hidden border border-[#e2d2c5] shadow-inner bg-[#f0e4db]">
+ {/* Map Window Body (Compact Height) */}
+ <div className="p-3.5 space-y-3 bg-white">
+ <div className="relative w-full h-[350px] sm:h-[400px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-inner bg-slate-100">
  <Suspense fallback={<MapSkeletonLoader />}>
  <SearchInteractiveMap
  stays={allFilteredStays.length > 0 ? allFilteredStays : stays}
@@ -181,15 +177,15 @@ export function SearchResultsPage({
  </div>
 
  {/* Map Window Footer */}
- <div className="p-3 px-4 border-t border-[#ebdcd0] bg-[#f4ece5]/90 flex items-center justify-between">
- <div className="text-sm font-medium text-slate-700">
- Showing <span className="font-semibold text-[#824a25]">{stays.length}</span> properties on map
+ <div className="px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
+ <div className="text-sm font-medium text-slate-600">
+ Showing <span className="font-semibold text-[#1f1b16]">{stays.length}</span> properties on map
  </div>
 
  <button
  type="button"
  onClick={() => setIsMapModalOpen(false)}
- className="min-h-[44px] px-5 py-2 rounded-xl bg-[#1f1b16] text-white font-bold text-sm hover:bg-[#0f766e] transition-colors cursor-pointer active:scale-95 inline-flex items-center justify-center"
+ className="min-h-[44px] px-5 py-2 rounded-full bg-[#1f1b16] text-white font-bold text-xs sm:text-sm hover:bg-[#0f766e] transition-colors cursor-pointer active:scale-95 inline-flex items-center justify-center"
  >
  Close
  </button>
@@ -257,11 +253,11 @@ export function SearchResultsPage({
     <button
       type="button"
       onClick={() => setIsFilterModalOpen((prev) => !prev)}
-      className="fixed bottom-6 left-4 sm:left-6 z-40 w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-white/65 bg-white/50 hover:bg-white/70 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.14)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105 flex items-center justify-center"
+      className="fixed bottom-6 left-4 sm:left-6 z-40 w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-white/25 bg-black/50 hover:bg-black/70 text-white shadow-[0_8px_30px_rgba(0,0,0,0.22)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
       title="Filter Stays"
       aria-label="Open Filters"
     >
-      <svg className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <svg aria-hidden="true" className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
         <line x1="4" y1="21" x2="4" y2="14" />
         <line x1="4" y1="10" x2="4" y2="3" />
         <line x1="12" y1="21" x2="12" y2="12" />
@@ -306,20 +302,10 @@ export function SearchResultsPage({
             className="pointer-events-auto w-80 sm:w-92 max-w-[calc(100vw-24px)] flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-120px)] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
           >
             {/* Header */}
-            <div className="relative flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
+            <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
               <h2 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
                 Filters
               </h2>
-              <button
-                type="button"
-                onClick={() => setIsFilterModalOpen(false)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                aria-label="Close filters"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
             </div>
 
             {/* Body */}
@@ -504,20 +490,20 @@ export function SearchResultsPage({
     )}
   </AnimatePresence>
 
-  {/* ── 2X CENTERED FLOATING "SEE MAP" BUTTON WITH FULL ROUNDED GRAY BORDER ── */}
+  {/* ── 2X CENTERED FLOATING "SEE MAP" BUTTON WITH FULL ROUNDED BORDER ── */}
  {stays.length > 0 && (
         <button
           type="button"
           onClick={() => setIsMapModalOpen(true)}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-14 sm:h-16 inline-flex items-center justify-center gap-3 px-8 sm:px-10 rounded-full border border-white/65 bg-white/50 hover:bg-white/70 text-slate-900 text-base sm:text-lg font-black shadow-[0_8px_30px_rgba(0,0,0,0.14)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-14 sm:h-16 inline-flex items-center justify-center gap-3 px-8 sm:px-10 rounded-full border border-white/25 bg-black/50 hover:bg-black/70 text-white text-base sm:text-lg font-black shadow-[0_8px_30px_rgba(0,0,0,0.22)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           title="Open Map View"
         >
-          <svg className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3 6.5L9 3.5L15 6.5L21 3.5V17.5L15 20.5L9 17.5L3 20.5V6.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="currentColor" fillOpacity="0.12" />
-            <path d="M9 3.5V17.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.7" />
-            <path d="M15 6.5V20.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.7" />
-            <circle cx="12" cy="11.5" r="2.2" fill="#059669" />
-            <circle cx="12" cy="11.5" r="4" stroke="#059669" strokeWidth="1.2" strokeOpacity="0.55" />
+          <svg aria-hidden="true" className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 6.5L9 3.5L15 6.5L21 3.5V17.5L15 20.5L9 17.5L3 20.5V6.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="currentColor" fillOpacity="0.14" />
+            <path d="M9 3.5V17.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.75" />
+            <path d="M15 6.5V20.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.75" />
+            <circle cx="12" cy="11.5" r="2.2" fill="#34d399" />
+            <circle cx="12" cy="11.5" r="4" stroke="#34d399" strokeWidth="1.2" strokeOpacity="0.65" />
           </svg>
           <span>See Map</span>
         </button>

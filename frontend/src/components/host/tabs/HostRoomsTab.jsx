@@ -41,6 +41,7 @@ export function HostRoomsTab({
 	selectedBookedGuest,
 	setSelectedBookedGuest,
 	activeCategory,
+	isLoadingGuests = false,
 	onGoBackToVisited,
 }) {
 	const roomsList = (Array.isArray(hostProperty?.rooms) ? hostProperty.rooms : []).map((rm, idx) => ({
@@ -160,6 +161,7 @@ export function HostRoomsTab({
 										onClearRequestedBooking={handleDismissOrRejectBooking}
 										selectedBookedGuest={selectedBookedGuest}
 										onClearBookedGuest={() => setSelectedBookedGuest(null)}
+										isLoadingGuests={isLoadingGuests}
 										onGoBackToVisited={onGoBackToVisited}
 										mobileView={null}
 									/>

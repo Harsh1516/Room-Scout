@@ -9,6 +9,7 @@ import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/auth
 import { uploadSecureImage } from '../utils/imageSecurity.js';
 import { sendPropertySubmissionToAdminEmail } from '../services/emailService.js';
 import { emitToAdmin, emitToGlobal } from '../services/socketService.js';
+import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -180,8 +181,12 @@ export const getAllStays = async (req, res, next) => {
       if (minPrice && !isNaN(minPrice)) mongoFilter.price.$gte = Number(minPrice);
       if (maxPrice && !isNaN(maxPrice)) mongoFilter.price.$lte = Number(maxPrice);
     }
-    if (minRating && !isNaN(minRating)) {
-      mongoFilter.rating = { $gte: Number(minRating) };
+    const isPaginated = paginate === 'true' || Boolean(page) || Boolean(limit);
+    const parsedMinRating = minRating && !isNaN(minRating) ? Number(minRating) : 0;
+    if (isPaginated && parsedMinRating > 0) {
+      mongoFilter.rating = { $gte: parsedMinRating };
+      mongoFilter.reviewsCount = { $gt: 0 };
+      mongoFilter['reviews.0'] = { $exists: true };
     }
     if (query && typeof query === 'string') {
       const qRegex = { $regex: new RegExp(escapeRegex(query.trim()), 'i') };
@@ -206,7 +211,7 @@ export const getAllStays = async (req, res, next) => {
     let sortOption = { createdAt: -1 };
     if (sort === 'price-asc') sortOption = { price: 1 };
     else if (sort === 'price-desc') sortOption = { price: -1 };
-    else if (sort === 'rating-desc') sortOption = { rating: -1 };
+    else if (sort === 'rating-desc') sortOption = { rating: -1, reviewsCount: -1 };
     else if (sort === 'title-asc') sortOption = { title: 1 };
 
     const staysQuery = Stay.find(mongoFilter)
@@ -214,14 +219,14 @@ export const getAllStays = async (req, res, next) => {
       .sort(sortOption)
       .lean();
 
-    const isPaginated = paginate === 'true' || Boolean(page) || Boolean(limit);
     if (isPaginated) {
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
       const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 12));
       const total = await Stay.countDocuments(mongoFilter);
       const totalPages = Math.ceil(total / limitNum) || 1;
 
-      const paginatedStays = await staysQuery.skip((pageNum - 1) * limitNum).limit(limitNum);
+      const rawPaginated = await staysQuery.skip((pageNum - 1) * limitNum).limit(limitNum);
+      const paginatedStays = rawPaginated.map(withDynamicStayRating);
       await attachHostAvgResponseTimes(paginatedStays);
 
       return res.json({
@@ -236,7 +241,14 @@ export const getAllStays = async (req, res, next) => {
       });
     }
 
-    const stays = await staysQuery;
+    const rawStays = await staysQuery;
+    let stays = rawStays.map(withDynamicStayRating);
+    if (parsedMinRating > 0) {
+      stays = stays.filter((s) => s.reviewsCount > 0 && s.rating >= parsedMinRating);
+    }
+    if (sort === 'rating-desc') {
+      stays.sort((a, b) => (b.rating - a.rating) || (b.reviewsCount - a.reviewsCount));
+    }
     await attachHostAvgResponseTimes(stays);
     return res.json(stays);
   } catch (error) {
@@ -285,8 +297,9 @@ export const getStayById = async (req, res, next) => {
       });
     }
 
+    const normalizedStay = withDynamicStayRating(stay);
     return res.json({
-      ...stay,
+      ...normalizedStay,
       id: stay._id.toString(),
       _id: stay._id.toString(),
       isLive,
@@ -565,9 +578,9 @@ export const addReviewToStay = async (req, res, next) => {
     };
 
     stay.reviews.unshift(reviewObj);
-    stay.reviewsCount = stay.reviews.length;
-    const sum = stay.reviews.reduce((acc, r) => acc + r.rating, 0);
-    stay.rating = Number((sum / stay.reviews.length).toFixed(1));
+    const dynamic = computeDynamicStayRating(stay.reviews);
+    stay.reviewsCount = dynamic.reviewsCount;
+    stay.rating = dynamic.rating;
     await stay.save();
 
     return res.status(201).json({
@@ -614,11 +627,18 @@ export const updateReviewInStay = async (req, res, next) => {
     if (rating) rev.rating = Math.min(5, Math.max(1, Number(rating)));
     if (comment) rev.comment = comment.trim();
 
-    const sum = stay.reviews.reduce((acc, r) => acc + r.rating, 0);
-    stay.rating = Number((sum / stay.reviews.length).toFixed(1));
+    const dynamic = computeDynamicStayRating(stay.reviews);
+    stay.reviewsCount = dynamic.reviewsCount;
+    stay.rating = dynamic.rating;
     await stay.save();
 
-    return res.json({ success: true, message: 'Review updated successfully', reviews: stay.reviews });
+    return res.json({
+      success: true,
+      message: 'Review updated successfully',
+      rating: stay.rating,
+      reviewsCount: stay.reviewsCount,
+      reviews: stay.reviews,
+    });
   } catch (error) {
     return next(error);
   }
@@ -654,12 +674,18 @@ export const deleteReviewFromStay = async (req, res, next) => {
     }
 
     stay.reviews.pull(reviewId);
-    stay.reviewsCount = stay.reviews.length;
-    const sum = stay.reviews.length > 0 ? stay.reviews.reduce((acc, r) => acc + r.rating, 0) : 0;
-    stay.rating = stay.reviews.length > 0 ? Number((sum / stay.reviews.length).toFixed(1)) : 0;
+    const dynamic = computeDynamicStayRating(stay.reviews);
+    stay.reviewsCount = dynamic.reviewsCount;
+    stay.rating = dynamic.rating;
     await stay.save();
 
-    return res.json({ success: true, message: 'Review deleted successfully', reviews: stay.reviews });
+    return res.json({
+      success: true,
+      message: 'Review deleted successfully',
+      rating: stay.rating,
+      reviewsCount: stay.reviewsCount,
+      reviews: stay.reviews,
+    });
   } catch (error) {
     return next(error);
   }
@@ -1260,19 +1286,22 @@ export const getPropertiesByHost = async (req, res, next) => {
 
     const stays = hostId ? await Stay.find({ hostId }).sort({ createdAt: -1 }).lean() : [];
 
-    const mappedStays = stays.map((s) => ({
-      ...s,
-      id: s._id.toString(),
-      _id: s._id.toString(),
-      propertyName: s.title,
-      propertyType: s.type,
-      hostName: host?.name || req.user?.name || '',
-      hostEmail: host?.email || req.user?.email || '',
-      email: host?.email || req.user?.email || '',
-      phone: host?.phone || req.user?.phone || '',
-      status: host?.status || (s.isApproved ? 'Approved' : 'Pending Approval'),
-      isPublished: Boolean(s.isPublished),
-    }));
+    const mappedStays = stays.map((s) => {
+      const normalized = withDynamicStayRating(s);
+      return {
+        ...normalized,
+        id: s._id.toString(),
+        _id: s._id.toString(),
+        propertyName: s.title,
+        propertyType: s.type,
+        hostName: host?.name || req.user?.name || '',
+        hostEmail: host?.email || req.user?.email || '',
+        email: host?.email || req.user?.email || '',
+        phone: host?.phone || req.user?.phone || '',
+        status: host?.status || (s.isApproved ? 'Approved' : 'Pending Approval'),
+        isPublished: Boolean(s.isPublished),
+      };
+    });
 
     return res.json(mappedStays);
   } catch (error) {

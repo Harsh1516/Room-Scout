@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Minus, Plus } from 'lucide-react';
+import { ImagePlus, Minus, Plus, X } from 'lucide-react';
+import { compressImage } from '../../../utils/imageUtils';
+import { toast } from '../../../context/ToastContext';
+import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
 
 export function HostBookingForm({
  isPropertyApproved,
@@ -21,9 +24,8 @@ export function HostBookingForm({
  roomCapacity = 1,
  hostUserEmail,
  setHostUserEmail,
- hostUserAadhar,
- setHostUserAadhar,
- formatAadharNumber,
+ hostUserAadharPhoto = '',
+ setHostUserAadharPhoto = () => {},
  hostPaidAmount,
  setHostPaidAmount,
  isUpdatingSlot,
@@ -44,6 +46,29 @@ export function HostBookingForm({
  ? roomDisplay
  : `Room ${roomDisplay}`
  : '';
+
+ const aadharPhotoInputRef = useRef(null);
+ const [compressingAadharPhoto, setCompressingAadharPhoto] = useState(false);
+ const [previewPhotoUrl, setPreviewPhotoUrl] = useState('');
+
+ const handleAadharPhotoChange = async (e) => {
+ const file = e.target.files?.[0];
+ e.target.value = '';
+ if (!file) return;
+ if (!file.type.startsWith('image/')) {
+ toast.error('Please select a valid image file for Aadhar card.');
+ return;
+ }
+ setCompressingAadharPhoto(true);
+ try {
+ const compressed = await compressImage(file);
+ setHostUserAadharPhoto?.(compressed);
+ } catch (err) {
+ toast.error(err?.message || 'Could not process Aadhar card photo.');
+ } finally {
+ setCompressingAadharPhoto(false);
+ }
+ };
 
  const isWhite = theme === 'white' || isModal;
  const isBlack = theme === 'black' && !isModal;
@@ -350,30 +375,96 @@ export function HostBookingForm({
 								</div>
 							</div>
 
-							{/* Field 4: Aadhar ID */}
- <div className={`relative flex items-center min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
- isUserRequestSelection
- ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
- : isWhite
- ? 'bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white border border-slate-200/90 focus-within:border-slate-800 focus-within:ring-2 focus-within:ring-slate-900/5'
- : 'bg-[#26282e] hover:bg-[#2d3038] focus-within:bg-[#222429] border border-[#3a3e47] focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-white/10'
- }`}>
- <input
- type="text"
- required
- maxLength={14}
- readOnly={isUserRequestSelection}
- disabled={!isPropertyApproved || isUserRequestSelection}
- value={hostUserAadhar}
- onChange={(e) => setHostUserAadhar(typeof formatAadharNumber === 'function' ? formatAadharNumber(e.target.value) : e.target.value)}
- placeholder="12-digit Aadhar number"
- className={`w-full bg-transparent text-xs sm:text-[13px] font-medium placeholder:font-normal placeholder:text-[11px] sm:placeholder:text-[12px] focus:outline-none tracking-wide ${
- isWhite
- ? 'text-[#1f1b16] placeholder:text-slate-400'
- : 'text-white placeholder:text-zinc-400'
- }`}
- />
- </div>
+							{/* Field 4: Aadhar Card Photo Upload */}
+							<div>
+								<input
+									ref={aadharPhotoInputRef}
+									type="file"
+									accept="image/*"
+									onChange={handleAadharPhotoChange}
+									disabled={!isPropertyApproved || isUserRequestSelection || compressingAadharPhoto}
+									className="hidden"
+								/>
+								<div
+									onClick={() => {
+										if (isPropertyApproved && !isUserRequestSelection && !compressingAadharPhoto) {
+											aadharPhotoInputRef.current?.click();
+										}
+									}}
+									className={`relative flex items-center justify-between gap-2 min-h-[38px] sm:min-h-[40px] px-3 py-1.5 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+										isUserRequestSelection
+											? 'bg-slate-100 border border-slate-200 cursor-default select-none'
+											: isWhite
+											? 'bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 cursor-pointer'
+											: 'bg-[#26282e] hover:bg-[#2d3038] border border-[#3a3e47] cursor-pointer'
+									}`}
+								>
+									<div className="flex items-center gap-2 min-w-0">
+										{hostUserAadharPhoto ? (
+											<img
+												src={hostUserAadharPhoto}
+												alt="Aadhar card preview"
+												className="w-7 h-7 rounded-lg object-cover border border-slate-300 shrink-0"
+											/>
+										) : (
+											<ImagePlus className={`w-4 h-4 shrink-0 ${isWhite ? 'text-slate-500' : 'text-zinc-400'}`} />
+										)}
+										<span
+											className={`text-xs sm:text-[13px] truncate ${
+												hostUserAadharPhoto
+													? isWhite
+														? 'font-medium text-[#1f1b16]'
+														: 'font-medium text-white'
+													: isWhite
+													? 'text-slate-400'
+													: 'text-zinc-400'
+											}`}
+										>
+											{compressingAadharPhoto
+												? 'Processing photo...'
+												: hostUserAadharPhoto
+												? 'Aadhar card photo added'
+												: isUserRequestSelection
+												? 'No Aadhar photo uploaded'
+												: 'Upload Aadhar photo (optional)'}
+										</span>
+									</div>
+
+									<div className="flex items-center gap-1.5 shrink-0">
+										{hostUserAadharPhoto && (
+											<button
+												type="button"
+												onClick={(e) => {
+													e.stopPropagation();
+													setPreviewPhotoUrl(hostUserAadharPhoto);
+												}}
+												className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 px-1.5 py-0.5 cursor-pointer"
+											>
+												View
+											</button>
+										)}
+										{hostUserAadharPhoto && !isUserRequestSelection && (
+											<button
+												type="button"
+												onClick={(e) => {
+													e.stopPropagation();
+													setHostUserAadharPhoto?.('');
+												}}
+												className="w-6 h-6 rounded-full bg-slate-200/80 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+												title="Remove Aadhar photo"
+												aria-label="Remove Aadhar photo"
+											>
+												<X className="w-3.5 h-3.5" />
+											</button>
+										)}
+										{!isUserRequestSelection && isPropertyApproved && (
+											<span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 shadow-2xs">
+												{hostUserAadharPhoto ? 'Change' : 'Upload'}
+											</span>
+										)}
+									</div>
+								</div>
+							</div>
 
  {/* Field 5: Paid Amount */}
  <div className={`relative flex items-center justify-between min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
@@ -480,6 +571,11 @@ export function HostBookingForm({
  </form>
  </div>
  </div>
+ <AadharPhotoLightbox
+ previewUrl={previewPhotoUrl}
+ errorMessage=""
+ onClose={() => setPreviewPhotoUrl('')}
+ />
  </section>
  );
 

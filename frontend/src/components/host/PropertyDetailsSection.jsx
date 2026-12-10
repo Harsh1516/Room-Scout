@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { toast } from '../../context/ToastContext';
 import { isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
 import { isRoomMatchingCategory, isRoomOccupiedInMonth } from '../../utils/dateUtils';
+import { computeStayRating } from '../../utils/ratingUtils';
 
 export function PropertyDetailsSection({
   hostProperty,
@@ -63,10 +64,8 @@ export function PropertyDetailsSection({
   const genderType = rawGender
     ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1).toLowerCase()
     : 'Both';
-  const rating =
-    (Number(hostProperty?.reviewsCount) > 0 || (Array.isArray(hostProperty?.reviews) && hostProperty.reviews.length > 0)) && Number(hostProperty?.rating) > 0
-      ? Number(hostProperty.rating).toFixed(1)
-      : 'New';
+  const ratingStats = computeStayRating(hostProperty);
+  const rating = ratingStats.formatted || 'New';
 
   const locationText = [hostProperty?.city, hostProperty?.state].filter(Boolean).join(', ') || hostProperty?.location || hostProperty?.address || '';
 

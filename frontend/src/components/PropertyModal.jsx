@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useWishlist } from '../context/WishlistContext';
 import { staysAPI } from '../services/api';
 import { getOptimizedImageUrl } from '../utils/imageOptimizer';
+import { computeStayRating, normalizeReviewStarRating } from '../utils/ratingUtils';
 
 export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  const { isInWishlist, toggleWishlist } = useWishlist();
@@ -16,7 +17,7 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  return stay.reviews.map((r, i) => ({
  _id: r._id || i,
  author: r.userName || r.author || 'Guest User',
- rating: r.rating || 5,
+ rating: normalizeReviewStarRating(r.rating),
  date: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : (r.date || 'Recent'),
  text: r.comment || r.text || '',
  }));
@@ -34,7 +35,7 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  stay.reviews.map((r, i) => ({
  _id: r._id || i,
  author: r.userName || r.author || 'Guest User',
- rating: r.rating || 5,
+ rating: normalizeReviewStarRating(r.rating),
  date: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : (r.date || 'Recent'),
  text: r.comment || r.text || '',
  }))
@@ -43,6 +44,8 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  setReviews([]);
  }
  }, [stay]);
+
+ const { formatted: modalComputedRating, reviewsCount: modalReviewsCount } = computeStayRating(reviews);
 
  if (!isOpen || !stay) return null;
 
@@ -160,12 +163,12 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  <p className="text-sm text-slate-500 flex items-center gap-1.5 mt-1 flex-wrap">
  <span> {stay.location || stay.city || 'Uttarakhand'}</span>
  <span>•</span>
- {Array.isArray(reviews) && reviews.length > 0 ? (
+ {modalComputedRating ? (
  <span className="flex items-center gap-1">
  <span className="text-amber-500 font-medium">
- {(reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / reviews.length).toFixed(1)}
+ {modalComputedRating}
  </span>
- <span>({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
+ <span>({modalReviewsCount} {modalReviewsCount === 1 ? 'review' : 'reviews'})</span>
  </span>
  ) : (
  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-mono font-medium text-[10px] border border-slate-200">
@@ -393,7 +396,7 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
                       {rev.author}
                     </span>
                     <span className="text-xs text-amber-500 font-medium">
-                      {'★'.repeat(Math.max(1, Math.min(5, Number(rev.rating) || 5)))}
+                      {'★'.repeat(normalizeReviewStarRating(rev.rating))}
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-400 block mb-2">{rev.date}</span>

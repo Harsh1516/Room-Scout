@@ -108,7 +108,7 @@ export const DEFAULT_HOST_FORM_DATA = {
   longitude: 79.4542,
   totalRooms: 0,
   availableRooms: 0,
-  rating: 5.0,
+  rating: 0,
   image: '',
   images: [],
   instagramVideoUrl: '',

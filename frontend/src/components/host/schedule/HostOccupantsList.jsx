@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 
 export function HostOccupantsList({
  roomDisplay,
@@ -10,6 +11,7 @@ export function HostOccupantsList({
  handleRemoveOccupant,
  handleOpenOccupantModal,
  handleApproveCheckout,
+ isLoading = false,
  onAddGuestClick,
  onGoBackToVisited,
 }) {
@@ -128,7 +130,7 @@ export function HostOccupantsList({
  className="h-6 px-2.5 text-[11px] rounded-full max-xl:bg-black max-xl:border max-xl:border-black max-xl:text-white bg-slate-900 border border-slate-900 text-white font-medium shadow-2xs select-none flex items-center justify-center leading-normal "
  title={`${roomOccupantsList.length} active occupant${roomOccupantsList.length === 1 ? '' : 's'} in ${cleanRoomDisplay || 'this room'}`}
  >
- {roomOccupantsList.length} Active
+ {isLoading && roomOccupantsList.length === 0 ? 'Loading...' : `${roomOccupantsList.length} Active`}
  </span>
  </div>
  </div>
@@ -138,7 +140,9 @@ export function HostOccupantsList({
  <div className="px-4 sm:px-5 pb-3.5 sm:pb-4 pt-3.5 sm:pt-4 flex flex-col gap-2.5 flex-1 min-h-0 relative z-10 max-xl:bg-transparent bg-white">
  {/* Inner Box */}
  <div className="p-3.5 sm:p-4 rounded-3xl max-xl:bg-black/25 max-xl:border max-xl:border-emerald-400/20 max- bg-[#f7f4ee]/50 border border-slate-200/80 shadow-2xs flex-1 flex flex-col min-h-0 justify-center">
- {roomOccupantsList.length > 0 ? (
+ {isLoading && roomOccupantsList.length === 0 ? (
+ <DotGridWaveLoader fullScreen={false} className="min-h-[220px]" />
+ ) : roomOccupantsList.length > 0 ? (
  <div className="relative flex items-center gap-2.5 flex-1 min-h-0">
  {/* Scrollable list */}
  <div

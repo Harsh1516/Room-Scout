@@ -112,7 +112,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  const [guestEmail, setGuestEmail] = useState(() => user?.email || '');
  const [guestGender, setGuestGender] = useState(() => user?.gender || 'Male');
  const [personCount, setPersonCount] = useState(1);
- const [guestAadhar, setGuestAadhar] = useState('');
  const [guestAadharPhoto, setGuestAadharPhoto] = useState('');
  const [submitting, setSubmitting] = useState(false);
 
@@ -833,20 +832,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  return;
  }
 
- const cleanAadhar = guestAadhar.trim().replace(/\D/g, '');
- if (!cleanAadhar || cleanAadhar.length !== 12) {
- toast.error('Enter valid 12-digit Aadhar');
- return;
- }
- if (/^[01]/.test(cleanAadhar)) {
- toast.error('Aadhar cannot start with 0 or 1');
- return;
- }
- if (/^(\d)\1{11}$/.test(cleanAadhar)) {
- toast.error('Enter valid 12-digit Aadhar');
- return;
- }
-
  if (!guestAadharPhoto || !String(guestAadharPhoto).trim()) {
  toast.error('Upload Aadhar card photo');
  return;
@@ -961,7 +946,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     cleanName,
     cleanPhone,
     guestEmail,
-    cleanAadhar,
     guestAadharPhoto,
     safePersons,
     user,
@@ -1079,7 +1063,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     cleanName,
     cleanPhone,
     guestEmail,
-    cleanAadhar,
     guestAadharPhoto,
     safePersons,
     user,
@@ -1248,8 +1231,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  setPersonCount={handlePersonCountChange}
  maxAllowedPersons={maxAllowedPersons}
  roomCapacity={roomCapacity}
- guestAadhar={guestAadhar}
- setGuestAadhar={setGuestAadhar}
  guestAadharPhoto={guestAadharPhoto}
  setGuestAadharPhoto={setGuestAadharPhoto}
  submitting={submitting}
@@ -1291,8 +1272,6 @@ export function RoomAvailabilityPage({ onLoginClick }) {
               setPersonCount={handlePersonCountChange}
               maxAllowedPersons={maxAllowedPersons}
               roomCapacity={roomCapacity}
-              guestAadhar={guestAadhar}
-              setGuestAadhar={setGuestAadhar}
               guestAadharPhoto={guestAadharPhoto}
               setGuestAadharPhoto={setGuestAadharPhoto}
               submitting={submitting}
@@ -1318,7 +1297,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </main>
 
  {/* Fixed Bottom Footer CTA for Mobile/Tablet */}
- <footer className="xl:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)] p-1.5 rounded-full bg-white/50 border border-white/65 shadow-[0_10px_28px_rgba(0,0,0,0.14)]">
+ <footer className="xl:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)] p-1.5 rounded-full bg-emerald-400/40 border border-emerald-400/55 shadow-[0_10px_28px_rgba(5,150,105,0.2)]">
    <button
      type="button"
      onClick={() => setIsGuestDetailsModalOpen(true)}

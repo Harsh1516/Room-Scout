@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
+import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
+import { resolveDirectAadharPhoto, useAadharPhotoViewer } from '../../utils/aadharPhotoUtils';
 
 const AVATAR_TONES = [
   'bg-stone-100 border border-stone-200/90 text-[#1f1b16]',
@@ -20,8 +22,14 @@ export function AdminUsersTable({
  confirmDeleteUserId,
  setConfirmDeleteUserId,
 }) {
- const [currentPage, setCurrentPage] = useState(1);
- const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const {
+    previewUrl: aadharPreviewUrl,
+    errorMessage: aadharErrorMsg,
+    openForRecord: openAadharPhoto,
+    close: closeAadharLightbox,
+  } = useAadharPhotoViewer();
 
  // Helper to format schedule dates strictly according to Per-Night and Per-Month specifications
  const formatScheduleDate = (dateVal, isCheckOut = false, rateUnit = '') => {
@@ -231,10 +239,15 @@ export function AdminUsersTable({
 
                         {isOfflineView && (
                           <div className="flex items-center gap-2 pt-1 flex-wrap">
-                            {u.aadharNumber && (
-                              <span className="text-[11px] text-stone-500 font-mono tabular-nums">
-                                Aadhaar: {u.aadharNumber}
-                              </span>
+                            {resolveDirectAadharPhoto(u) && (
+                              <button
+                                type="button"
+                                onClick={() => openAadharPhoto(u)}
+                                className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 cursor-pointer"
+                                title="View uploaded Aadhar photo"
+                              >
+                                Aadhar Photo
+                              </button>
                             )}
                             <span className="px-1.5 py-0.5 rounded bg-stone-100 text-[10.5px] font-medium text-stone-600 tabular-nums">
                               {u.personCount ?? 1} {(u.personCount ?? 1) === 1 ? 'person' : 'persons'}
@@ -471,6 +484,11 @@ export function AdminUsersTable({
           </button>
         </div>
       </footer>
+      <AadharPhotoLightbox
+        previewUrl={aadharPreviewUrl}
+        errorMessage={aadharErrorMsg}
+        onClose={closeAadharLightbox}
+      />
     </div>
   );
 }

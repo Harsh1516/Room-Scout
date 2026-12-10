@@ -10,11 +10,17 @@ import {
   Key,
   LogOut,
   RefreshCw,
+  Image as ImageIcon,
   X,
 } from 'lucide-react';
 import { formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 import { isPaidGuest } from '../../../utils/guestFilters';
 import { LivePaymentTimer } from '../../common/LivePaymentTimer';
+import {
+  isOnlineRecord,
+  resolveBookingLookupId,
+  resolveDirectAadharPhoto,
+} from '../../../utils/aadharPhotoUtils';
 
 function formatCleanDate(rawDate) {
   if (!rawDate) return '';
@@ -99,9 +105,16 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   onMarkCheckIn,
   onMarkCheckOut,
   onVerifyPayment,
+  onOpenAadharPhoto,
+  aadharLoadingId = '',
   isSlotSelected = false,
 }) {
   if (!guest) return null;
+
+  const directAadharPhoto = resolveDirectAadharPhoto(guest);
+  const bookingLookupId = resolveBookingLookupId(guest);
+  const canViewAadharPhoto = Boolean(onOpenAadharPhoto && (directAadharPhoto || isOnlineRecord(guest)));
+  const isLoadingAadhar = Boolean(aadharLoadingId && String(aadharLoadingId) === String(bookingLookupId));
 
   const rawStatus = String(guest.status || '').toUpperCase();
   const isOnline = guest.bookingSource === 'ONLINE' || guest.isOnline === true;
@@ -360,28 +373,50 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </div>
       </div>
 
-      {/* ── Bottom Row: Slot Button (Bottom Left) + Quick Actions (Bottom Right) ── */}
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100/90">
-        {/* Bottom Left Corner: Slot Button */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (typeof onOpenSlotModal === 'function') {
-              onOpenSlotModal(guest);
-            } else {
-              handleCardClick();
-            }
-          }}
-          className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap border shrink-0 ${
-            isSlotSelected
-              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/90'
-          }`}
-        >
-          <Calendar className="w-3.5 h-3.5" />
-          <span>Slot</span>
-        </button>
+      {/* ── Bottom Row: Slot Button + Aadhar Photo Link (Bottom Left) + Quick Actions (Bottom Right) ── */}
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100/90 flex-wrap">
+        {/* Bottom Left Corner: Slot Button & Aadhar Photo Link */}
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (typeof onOpenSlotModal === 'function') {
+                onOpenSlotModal(guest);
+              } else {
+                handleCardClick();
+              }
+            }}
+            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap border shrink-0 ${
+              isSlotSelected
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/90'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Slot</span>
+          </button>
+
+          {canViewAadharPhoto && (
+            <button
+              type="button"
+              disabled={isLoadingAadhar}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenAadharPhoto(guest);
+              }}
+              className="px-2.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 border border-slate-200/90 bg-white flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+              title="Open uploaded Aadhar photo"
+            >
+              {isLoadingAadhar ? (
+                <span className="w-3 h-3 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
+              ) : (
+                <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="underline underline-offset-2">Aadhar Photo</span>
+            </button>
+          )}
+        </div>
 
         {/* Bottom Right Corner: Quick Action + View Details > Button */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">

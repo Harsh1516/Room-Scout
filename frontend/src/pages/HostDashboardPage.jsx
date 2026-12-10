@@ -527,6 +527,7 @@ export function HostDashboardPage() {
  selectedBookedGuest={selectedBookedGuest}
  setSelectedBookedGuest={setSelectedBookedGuest}
  activeCategory={activeCategory}
+ isLoadingGuests={loading && !hasInitialFetched}
  onGoBackToVisited={() => {
  setVisitedSubTab('requests');
  handleTabSwitch('users');

@@ -14,6 +14,7 @@ import { UploadBasicsTab } from '../components/host/upload/UploadBasicsTab';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { fetchAddressFromCoords, parseGoogleMapsUrl } from '../utils/geoUtils';
 import { isRoomMatchingCategory } from '../utils/dateUtils';
+import { computeStayRating } from '../utils/ratingUtils';
 
 import { UploadLocationTab } from '../components/host/upload/UploadLocationTab';
 import { UploadPerksRulesTab } from '../components/host/upload/UploadPerksRulesTab';
@@ -206,7 +207,7 @@ export function HostUploadPage() {
         longitude: Number(safePassedProp.longitude) || 79.4542,
         totalRooms: safePassedProp.totalRooms || loadedRooms.length || 0,
         availableRooms: safePassedProp.availableRooms !== undefined ? safePassedProp.availableRooms : loadedRooms.length,
-        rating: Number(safePassedProp.rating) || 5.0,
+        rating: computeStayRating(safePassedProp).rating,
         image: cleanImgs[0] || safePassedProp.image || '',
         images: cleanImgs,
         instagramVideoUrl: safePassedProp.instagramVideoUrl || '',
@@ -515,7 +516,7 @@ export function HostUploadPage() {
               longitude: Number(prop.longitude) || ((prev.longitude && prev.longitude !== 79.4542) ? prev.longitude : 79.4542),
               totalRooms: (mergedRooms && mergedRooms.length > 0) ? mergedRooms.length : (prop.totalRooms || loadedRooms.length || 0),
               availableRooms: (mergedRooms && mergedRooms.length > 0) ? mergedRooms.filter((r) => r.status === 'Available').length : (prop.availableRooms !== undefined ? prop.availableRooms : loadedRooms.filter((r) => r.status === 'Available').length),
-              rating: Number(prop.rating) || prev.rating || 5.0,
+              rating: computeStayRating(prop).rating || 0,
               image: mergedImages[0] || prop.image || prev.image || '',
               images: mergedImages,
               instagramVideoUrl: prop.instagramVideoUrl || prev.instagramVideoUrl || '',
@@ -905,8 +906,10 @@ export function HostUploadPage() {
         }
       }
 
+      const submissionFormData = { ...formData };
+      delete submissionFormData.rating;
       const res = await adminAPI.createHost({
-        ...formData,
+        ...submissionFormData,
         name: formData.name.trim(),
         email: (formData.email || user?.email || '').trim().toLowerCase(),
         phone: formattedHostPhone,

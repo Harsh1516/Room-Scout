@@ -10,6 +10,9 @@ import {
 import { bookingsAPI, staysAPI } from '../../../services/api';
 import { VisitedGuestCard } from '../visited/VisitedGuestCard';
 import { SlotScheduleModal } from '../visited/SlotScheduleModal';
+import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
+import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
+import { useAadharPhotoViewer } from '../../../utils/aadharPhotoUtils';
 import { formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 
 const ResidentIdPassModal = lazy(() =>
@@ -100,9 +103,15 @@ export function PaidUsersList({
  const [modalName, setModalName] = useState('');
  const [modalPhone, setModalPhone] = useState('');
  const [modalEmail, setModalEmail] = useState('');
- const [modalAadhar, setModalAadhar] = useState('');
  const [modalPaidAmount, setModalPaidAmount] = useState('');
  const [modalGender, setModalGender] = useState('Male');
+ const {
+   previewUrl: aadharPreviewUrl,
+   errorMessage: aadharErrorMsg,
+   loadingId: aadharLoadingId,
+   openForRecord: openAadharPhoto,
+   close: closeAadharLightbox,
+ } = useAadharPhotoViewer();
  const [isSavingModalOccupant, setIsSavingModalOccupant] = useState(false);
  const [confirmModalDelete, setConfirmModalDelete] = useState(false);
  const [isRemovingModalOccupant, setIsRemovingModalOccupant] = useState(false);
@@ -134,14 +143,6 @@ export function PaidUsersList({
  document.removeEventListener('keydown', handleEscape);
  };
  }, [isFilterOpen]);
-
- const formatIdNumber = (raw) => {
- if (!raw) return '';
- const digits = String(raw).replace(/\D/g, '');
- if (digits.length === 12) return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
- if (digits.length === 4) return `XXXX-XXXX-${digits}`;
- return String(raw).trim();
- };
 
  const formatDisplayDate = (rawDate) => {
  if (!rawDate) return '';
@@ -450,14 +451,6 @@ export function PaidUsersList({
  const rawPhone = occupant.phone || occupant.userPhone || occupant.guestPhone || '';
  const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
  const cleanEmail = occupant.email || occupant.userEmail || '';
- const rawAadhar =
- occupant.aadharNumber ||
- occupant.guestAadhar ||
- occupant.aadharId ||
- occupant.aadhar ||
- occupant.nationalId ||
- '';
- const cleanAadhar = String(rawAadhar).replace(/\D/g, '');
  const rawPaid = occupant.totalAmount || occupant.paidAmount || occupant.amount || '';
  const parsedPaid = rawPaid ? String(rawPaid).replace(/[^0-9.]/g, '') : '';
  const parsedGender = occupant.gender === 'Female' ? 'Female' : 'Male';
@@ -467,9 +460,6 @@ export function PaidUsersList({
  name: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadhar: formatIdNumber(cleanAadhar || rawAadhar),
- aadharNumber: rawAadhar,
- guestAadhar: rawAadhar,
  aadharPhoto: occupant.aadharPhoto || occupant.guestAadharPhoto || '',
  guestAadharPhoto: occupant.guestAadharPhoto || occupant.aadharPhoto || '',
  };
@@ -478,7 +468,6 @@ export function PaidUsersList({
  setModalName(cleanName);
  setModalPhone(cleanPhone);
  setModalEmail(cleanEmail);
- setModalAadhar(formatIdNumber(cleanAadhar || rawAadhar));
  setModalPaidAmount(parsedPaid);
  setModalGender(parsedGender);
  setIsModalEditing(false);
@@ -495,7 +484,6 @@ export function PaidUsersList({
  if (!selectedOccupantForModal) return;
  const cleanName = modalName.trim();
  const cleanPhone = modalPhone.replace(/\D/g, '').slice(0, 10);
- const cleanAadhar = modalAadhar.replace(/\D/g, '').slice(0, 12);
  const parsedAmount = Number(modalPaidAmount) || 0;
  if (!cleanName) { showToast('Name required', 'error'); return; }
  if (cleanPhone.length !== 10) { showToast('10-digit phone required', 'error'); return; }
@@ -513,9 +501,6 @@ export function PaidUsersList({
  phone: cleanPhone,
  userPhone: cleanPhone,
  email: modalEmail,
- aadhar: formatIdNumber(cleanAadhar),
- aadharNumber: formatIdNumber(cleanAadhar),
- guestAadhar: formatIdNumber(cleanAadhar),
  gender: modalGender,
  totalAmount: parsedAmount,
  }
@@ -527,9 +512,6 @@ export function PaidUsersList({
  name: cleanName,
  phone: cleanPhone,
  email: modalEmail,
- aadhar: formatIdNumber(cleanAadhar),
- aadharNumber: formatIdNumber(cleanAadhar),
- guestAadhar: formatIdNumber(cleanAadhar),
  gender: modalGender,
  totalAmount: parsedAmount,
  }));
@@ -1126,6 +1108,8 @@ export function PaidUsersList({
  onOpenModal={handleOpenOccupantModal}
  onSelectSlot={(guestItem) => setSlotModalGuest(guestItem)}
  onSelectUserRequest={handleOpenOccupantModal}
+ onOpenAadharPhoto={openAadharPhoto}
+ aadharLoadingId={aadharLoadingId}
  />
  );
  })}
@@ -1237,7 +1221,7 @@ export function PaidUsersList({
 
  {/* ResidentIdPassModal */}
  {selectedOccupantForModal && (
- <Suspense fallback={null}>
+ <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -1251,8 +1235,6 @@ export function PaidUsersList({
  setModalPaidAmount={setModalPaidAmount}
  modalEmail={modalEmail}
  setModalEmail={setModalEmail}
- modalAadhar={modalAadhar}
- handleModalAadharChange={(e) => setModalAadhar(formatIdNumber(e.target.value))}
  isMonthly={false}
  modalGender={modalGender}
  setModalGender={setModalGender}
@@ -1266,7 +1248,6 @@ export function PaidUsersList({
  selectedOccupantForModal ? `Room-${selectedOccupantForModal.roomNumber || ''}` : ''
  }
  roomTypeDisplay={selectedOccupantForModal?.roomType || 'Room'}
- formatAadharNumber={formatIdNumber}
  modalStayInfo={null}
  confirmModalDelete={confirmModalDelete}
  setConfirmModalDelete={setConfirmModalDelete}
@@ -1277,15 +1258,21 @@ export function PaidUsersList({
  </Suspense>
  )}
 
- <SlotScheduleModal
- isOpen={Boolean(slotModalGuest)}
- guest={slotModalGuest}
- hostProperty={hostProperty}
- allGuests={allGuests.length > 0 ? allGuests : guests}
- subTab="checkin"
- onClose={() => setSlotModalGuest(null)}
- />
- </div>
- );
+      <SlotScheduleModal
+        isOpen={Boolean(slotModalGuest)}
+        guest={slotModalGuest}
+        hostProperty={hostProperty}
+        allGuests={allGuests.length > 0 ? allGuests : guests}
+        subTab="checkin"
+        onClose={() => setSlotModalGuest(null)}
+      />
+
+      <AadharPhotoLightbox
+        previewUrl={aadharPreviewUrl}
+        errorMessage={aadharErrorMsg}
+        onClose={closeAadharLightbox}
+      />
+    </div>
+  );
 }
 export default PaidUsersList;

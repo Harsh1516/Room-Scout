@@ -11,19 +11,8 @@ import { isPaidGuest, isOnlineGuest } from '../../utils/guestFilters';
 import { VisitedRequestsView } from './visited/VisitedRequestsView';
 import { HostPaymentVerificationModal } from './HostPaymentVerificationModal';
 import { CheckInVerificationModal } from './CheckInVerificationModal';
+import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
-
-function formatIdNumber(raw) {
- if (!raw) return '';
- const digits = String(raw).replace(/\D/g, '');
- if (digits.length === 12) {
- return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
- }
- if (digits.length === 4) {
- return `XXXX-XXXX-${digits}`;
- }
- return String(raw).trim();
-}
 
 function extractDateKey(dateVal) {
  if (!dateVal) return '';
@@ -128,7 +117,6 @@ export function HostUsersVisitedSection({
  const [modalName, setModalName] = useState('');
  const [modalPhone, setModalPhone] = useState('');
  const [modalEmail, setModalEmail] = useState('');
- const [modalAadhar, setModalAadhar] = useState('');
  const [modalPaidAmount, setModalPaidAmount] = useState('');
  const [modalAdults, setModalAdults] = useState(1);
  const [modalChildren, setModalChildren] = useState(0);
@@ -406,21 +394,11 @@ export function HostUsersVisitedSection({
 
  const handleOpenOccupantModal = (guestRecord) => {
  if (!guestRecord) return;
- const rawAadhar =
- guestRecord.aadharNumber ||
- guestRecord.guestAadhar ||
- guestRecord.aadharId ||
- guestRecord.aadhar ||
- guestRecord.nationalId ||
- '';
  const occ = {
  ...guestRecord,
  name: guestRecord.userName || guestRecord.fullName || guestRecord.guestName || 'Guest User',
  phone: guestRecord.userPhone || guestRecord.phone || guestRecord.guestPhone || '',
  email: guestRecord.userEmail || guestRecord.email || guestRecord.guestEmail || '',
- aadhar: rawAadhar,
- aadharNumber: rawAadhar,
- guestAadhar: rawAadhar,
  aadharPhoto: guestRecord.aadharPhoto || guestRecord.guestAadharPhoto || '',
  guestAadharPhoto: guestRecord.guestAadharPhoto || guestRecord.aadharPhoto || '',
  totalAmount: guestRecord.totalAmount !== undefined ? guestRecord.totalAmount : guestRecord.price || 0,
@@ -438,7 +416,6 @@ export function HostUsersVisitedSection({
  setModalName(occ.name);
  setModalPhone((occ.phone || '').replace(/\D/g, '').slice(-10));
  setModalEmail(occ.email && !occ.email.includes('@stayhub.local') ? occ.email : '');
- setModalAadhar(formatIdNumber(occ.aadhar));
  setModalPaidAmount(String(occ.totalAmount || '0'));
  setModalAdults(occ.adults);
  setModalChildren(occ.children);
@@ -462,7 +439,6 @@ export function HostUsersVisitedSection({
  }
 
  const cleanPhone = modalPhone.trim().replace(/\D/g, '');
- const cleanAadhar = modalAadhar ? modalAadhar.trim().replace(/\D/g, '').slice(0, 12) : '';
  const parsedAmount = parseInt(String(modalPaidAmount).replace(/\D/g, ''), 10) || 0;
 
  setIsSavingModalOccupant(true);
@@ -477,8 +453,6 @@ export function HostUsersVisitedSection({
  userPhone: cleanPhone,
  email: modalEmail.trim().toLowerCase(),
  userEmail: modalEmail.trim().toLowerCase(),
- guestAadhar: formatIdNumber(cleanAadhar),
- aadharId: formatIdNumber(cleanAadhar),
  adults: modalAdults,
  children: modalChildren,
  gender: modalGender,
@@ -498,8 +472,6 @@ export function HostUsersVisitedSection({
  userPhone: cleanPhone,
  email: modalEmail,
  userEmail: modalEmail,
- guestAadhar: formatIdNumber(cleanAadhar),
- aadharId: formatIdNumber(cleanAadhar),
  adults: modalAdults,
  children: modalChildren,
  gender: modalGender,
@@ -515,7 +487,6 @@ export function HostUsersVisitedSection({
  name: cleanName,
  phone: cleanPhone,
  email: modalEmail,
- aadhar: formatIdNumber(cleanAadhar),
  adults: modalAdults,
  children: modalChildren,
  gender: modalGender,
@@ -727,13 +698,12 @@ export function HostUsersVisitedSection({
  (item.bookingId && item.bookingId === request.bookingId);
  if (!isTarget) return item;
  if (updatedServerBooking) {
- return {
- ...item,
- ...updatedServerBooking,
- bookingId: updatedServerBooking._id || item.bookingId,
- userName: updatedServerBooking.fullName || item.userName,
- guestAadhar: updatedServerBooking.aadharNumber || item.guestAadhar,
- };
+                return {
+                  ...item,
+                  ...updatedServerBooking,
+                  bookingId: updatedServerBooking._id || item.bookingId,
+                  userName: updatedServerBooking.fullName || item.userName,
+                };
  }
  return {
  ...item,
@@ -927,8 +897,6 @@ export function HostUsersVisitedSection({
  onMarkCheckIn={handleMarkCheckIn}
  onMarkCheckOut={handleMarkCheckOut}
  onVerifyPayment={(booking) => setVerifyingPaymentBooking(booking)}
- formatIdNumber={formatIdNumber}
- formatModalDate={formatModalDate}
  scope={scope}
  />
  </div>
@@ -978,7 +946,7 @@ export function HostUsersVisitedSection({
  )}
 
  {selectedOccupantForModal && (
- <Suspense fallback={null}>
+ <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -992,8 +960,6 @@ export function HostUsersVisitedSection({
  setModalPaidAmount={setModalPaidAmount}
  modalEmail={modalEmail}
  setModalEmail={setModalEmail}
- modalAadhar={modalAadhar}
- handleModalAadharChange={(e) => setModalAadhar(formatIdNumber(e.target.value))}
  isMonthly={false}
  modalGender={modalGender}
  setModalGender={setModalGender}
@@ -1005,7 +971,6 @@ export function HostUsersVisitedSection({
  isSavingModalOccupant={isSavingModalOccupant}
  roomDisplay={selectedOccupantForModal ? `Room-${selectedOccupantForModal.roomNumber || ''}` : ''}
  roomTypeDisplay={selectedOccupantForModal?.roomType || 'Room'}
- formatAadharNumber={formatIdNumber}
  modalStayInfo={modalStayInfo}
  confirmModalDelete={confirmModalDelete}
  setConfirmModalDelete={setConfirmModalDelete}

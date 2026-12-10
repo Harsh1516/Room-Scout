@@ -19,7 +19,6 @@ export function BookingModal({ stay, isOpen, onClose, onBookingCreated }) {
  moveInDate: new Date().toISOString().split('T')[0],
  durationUnits: isMonthly ? 3 : 1,
  sharingType: stay?.sharingType || 'double',
- aadharNumber: '',
  aadharPhoto: '',
  });
  const [compressingAadhar, setCompressingAadhar] = useState(false);
@@ -105,11 +104,6 @@ export function BookingModal({ stay, isOpen, onClose, onBookingCreated }) {
 
  const handleSubmit = async (e) => {
  e.preventDefault();
- const cleanAadharDigits = String(formData.aadharNumber || '').replace(/\D/g, '');
- if (cleanAadharDigits.length !== 12) {
- toast.error('Please enter a valid 12-digit Aadhar number.');
- return;
- }
  if (!formData.aadharPhoto) {
  toast.error('Please upload your Aadhar card photo.');
  return;
@@ -131,7 +125,6 @@ export function BookingModal({ stay, isOpen, onClose, onBookingCreated }) {
  fullName: formData.fullName,
  phone: formData.phone,
  email: formData.email,
- aadharNumber: cleanAadharDigits,
  aadharPhoto: formData.aadharPhoto,
  checkIn: schedule.startDate.toISOString(),
  checkOut: schedule.endDate.toISOString(),
@@ -409,28 +402,7 @@ export function BookingModal({ stay, isOpen, onClose, onBookingCreated }) {
  </div>
  </div>
 
- {/* Aadhar ID & Photo Verification */}
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
- <div>
- <label className="block text-xs font-medium text-slate-700 mb-1">
- 12-Digit Aadhar Number *
- </label>
- <input
- type="text"
- inputMode="numeric"
- required
- maxLength={14}
- placeholder="1234 5678 9012"
- value={formData.aadharNumber}
- onChange={(e) => {
- const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
- const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
- setFormData((prev) => ({ ...prev, aadharNumber: formatted }));
- }}
- className="w-full min-h-[50px] sm:min-h-[52px] p-3 text-base rounded-xl bg-[#f7f4ee] border border-slate-200 text-[#1f1b16] focus:outline-none focus:ring-2 focus:ring-emerald-500"
- />
- </div>
-
+ {/* Aadhar Photo Verification */}
  <div>
  <label className="block text-xs font-medium text-slate-700 mb-1">
  Aadhar Card Photo *
@@ -477,7 +449,6 @@ export function BookingModal({ stay, isOpen, onClose, onBookingCreated }) {
  <X className="w-3.5 h-3.5" />
  </button>
  )}
- </div>
  </div>
  </div>
 

@@ -54,11 +54,6 @@ const bookingSchema = new mongoose.Schema(
       enum: ['Male', 'Female', 'Other'],
       default: 'Other',
     },
-    aadharNumber: {
-      type: String,
-      trim: true,
-      default: '',
-    },
     aadharPhoto: {
       type: String,
       default: '',
@@ -294,7 +289,6 @@ bookingSchema.virtual('userEmail').get(function () { return this.email; });
 bookingSchema.virtual('guestEmail').get(function () { return this.email; });
 bookingSchema.virtual('userPhone').get(function () { return this.phone; });
 bookingSchema.virtual('guestPhone').get(function () { return this.phone; });
-bookingSchema.virtual('guestAadhar').get(function () { return this.aadharNumber; });
 
 // ESR-compliant compound indexes for fast conflict resolution & schedule checking
 bookingSchema.index({ stayId: 1, roomNumber: 1, status: 1, checkIn: 1, checkOut: 1 });

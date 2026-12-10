@@ -13,6 +13,7 @@ import { uploadSecureImage } from '../utils/imageSecurity.js';
 import { isBookingRequestExpired } from './bookingController.js';
 import { sendPropertyApprovedToHostEmail } from '../services/emailService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
+import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 
 // @desc    Get all users list (Online Accounts + Offline Booking Occupants)
 // @route   GET /api/admin/users
@@ -49,7 +50,8 @@ export const getUsers = async (req, res, next) => {
       name: b.fullName,
       email: b.email || '—',
       phone: b.phone || '—',
-      aadharNumber: b.aadharNumber || '—',
+      aadharPhoto: b.aadharPhoto || '',
+      guestAadharPhoto: b.aadharPhoto || '',
       personCount: b.personCount || 1,
       propertyName: b.stayTitle,
       category: b.roomType,
@@ -157,6 +159,7 @@ export const getHosts = async (req, res, next) => {
     const hostsList = hosts.map((h) => {
       const hId = h._id.toString();
       const s = stayMap.get(hId) || {};
+      const dynamicRatingStats = computeDynamicStayRating(s.reviews);
 
       return {
         id: hId,
@@ -185,7 +188,8 @@ export const getHosts = async (req, res, next) => {
         totalRooms: s.totalRooms || 0,
         price: s.price ? `₹${Number(s.price).toLocaleString('en-IN')}` : '₹4,000',
         rateUnit: s.rateUnit || '/month',
-        rating: s.rating || 0,
+        rating: dynamicRatingStats.rating,
+        reviewsCount: dynamicRatingStats.reviewsCount,
         image: s.image || '',
         images: [],
         rooms: (s.rooms || []).map((rm) => ({
@@ -251,41 +255,44 @@ export const getHostByEmail = async (req, res, next) => {
 
     const stay = await Stay.findOne({ hostId: host._id }).lean();
 
+    const normalizedStay = stay ? withDynamicStayRating(stay) : null;
     const mergedHost = {
       ...host,
       _id: host._id.toString(),
       status: host.status,
-      ...(stay
+      ...(normalizedStay
         ? {
-            propertyName: stay.title,
-            title: stay.title,
-            propertyType: stay.type || '',
-            type: stay.type || '',
-            genderType: stay.genderType || '',
-            location: stay.location || '',
-            address: stay.address || '',
-            roadArea: stay.roadArea || '',
-            city: stay.city || '',
-            state: stay.state || '',
-            pincode: stay.pincode || '',
-            latitude: stay.latitude,
-            longitude: stay.longitude,
-            price: stay.price ? `₹${Number(stay.price).toLocaleString('en-IN')}` : '',
-            rawPrice: stay.price,
-            rateUnit: stay.rateUnit || '/month',
-            rating: stay.rating || null,
-            facilities: stay.facilities || [],
-            amenities: stay.facilities || [],
-            rules: stay.rules || [],
-            image: stay.image || '',
-            images: stay.images || [],
-            instagramVideoUrl: stay.instagramVideoUrl || '',
-            description: stay.description || '',
-            rooms: stay.rooms || [],
-            roomRates: stay.roomRates || [],
-            totalRooms: stay.totalRooms || 0,
-            availableRooms: stay.availableRooms || 0,
-            property: stay,
+            propertyName: normalizedStay.title,
+            title: normalizedStay.title,
+            propertyType: normalizedStay.type || '',
+            type: normalizedStay.type || '',
+            genderType: normalizedStay.genderType || '',
+            location: normalizedStay.location || '',
+            address: normalizedStay.address || '',
+            roadArea: normalizedStay.roadArea || '',
+            city: normalizedStay.city || '',
+            state: normalizedStay.state || '',
+            pincode: normalizedStay.pincode || '',
+            latitude: normalizedStay.latitude,
+            longitude: normalizedStay.longitude,
+            price: normalizedStay.price ? `₹${Number(normalizedStay.price).toLocaleString('en-IN')}` : '',
+            rawPrice: normalizedStay.price,
+            rateUnit: normalizedStay.rateUnit || '/month',
+            rating: normalizedStay.reviewsCount > 0 ? normalizedStay.rating : null,
+            reviewsCount: normalizedStay.reviewsCount,
+            reviews: normalizedStay.reviews || [],
+            facilities: normalizedStay.facilities || [],
+            amenities: normalizedStay.facilities || [],
+            rules: normalizedStay.rules || [],
+            image: normalizedStay.image || '',
+            images: normalizedStay.images || [],
+            instagramVideoUrl: normalizedStay.instagramVideoUrl || '',
+            description: normalizedStay.description || '',
+            rooms: normalizedStay.rooms || [],
+            roomRates: normalizedStay.roomRates || [],
+            totalRooms: normalizedStay.totalRooms || 0,
+            availableRooms: normalizedStay.availableRooms || 0,
+            property: normalizedStay,
           }
         : {
             propertyName: '',
@@ -311,6 +318,8 @@ export const getHostByEmail = async (req, res, next) => {
             instagramVideoUrl: '',
             description: '',
             rating: null,
+            reviewsCount: 0,
+            reviews: [],
             totalRooms: 0,
             availableRooms: 0,
             property: null,
@@ -319,9 +328,9 @@ export const getHostByEmail = async (req, res, next) => {
 
     return res.json({
       success: true,
-      hasProperty: Boolean(stay),
+      hasProperty: Boolean(normalizedStay),
       host: mergedHost,
-      stay,
+      stay: normalizedStay,
     });
   } catch (error) {
     console.error('Error getting host by email:', error);
@@ -588,6 +597,8 @@ export const createHost = async (req, res, next) => {
     );
     const isApprovedHost = host.status === 'Approved';
 
+    const existingRatingStats = computeDynamicStayRating(existingStay?.reviews);
+
     const stayPayload = {
       hostId: host._id,
       title: resolvedTitle,
@@ -604,6 +615,8 @@ export const createHost = async (req, res, next) => {
       longitude: parsedLng,
       price: startingPricing.price,
       rateUnit: startingPricing.rateUnit,
+      rating: existingRatingStats.rating,
+      reviewsCount: existingRatingStats.reviewsCount,
       facilities: resolvedFacilities,
       rules: resolvedRules,
       roomRates: resolvedRoomRates,
@@ -638,6 +651,9 @@ export const createHost = async (req, res, next) => {
       { $set: stayPayload },
       { upsert: true, new: true }
     );
+    const updatedStayObj = updatedStay
+      ? withDynamicStayRating(typeof updatedStay.toObject === 'function' ? updatedStay.toObject() : updatedStay)
+      : null;
 
     const mergedHost = {
       id: host._id.toString(),
@@ -649,38 +665,39 @@ export const createHost = async (req, res, next) => {
       role: host.role,
       status: host.status,
       // Property / Stay fields
-      propertyName: updatedStay?.title || resolvedTitle,
-      title: updatedStay?.title || resolvedTitle,
-      propertyType: updatedStay?.type || resolvedType,
-      type: updatedStay?.type || resolvedType,
-      genderType: updatedStay?.genderType || resolvedGender,
-      location: updatedStay?.location || resolvedLocation,
-      address: updatedStay?.address || resolvedAddress,
-      roadArea: updatedStay?.roadArea || resolvedRoadArea,
-      city: updatedStay?.city || resolvedCity,
-      state: updatedStay?.state || resolvedState,
-      pincode: updatedStay?.pincode || resolvedPincode,
-      latitude: updatedStay?.latitude ?? parsedLat,
-      longitude: updatedStay?.longitude ?? parsedLng,
-      price: `₹${Number(updatedStay?.price ?? startingPricing.price).toLocaleString('en-IN')}`,
-      rawPrice: updatedStay?.price ?? startingPricing.price,
-      rateUnit: updatedStay?.rateUnit || startingPricing.rateUnit,
-      rating: updatedStay?.rating || 0,
-      facilities: updatedStay?.facilities || resolvedFacilities,
-      amenities: updatedStay?.facilities || resolvedFacilities,
-      rules: updatedStay?.rules || resolvedRules,
-      image: updatedStay?.image || resolvedPrimaryImage,
-      images: updatedStay?.images || processedImages,
-      instagramVideoUrl: updatedStay?.instagramVideoUrl || '',
-      description: updatedStay?.description || '',
-      rooms: updatedStay?.rooms || cleanedRooms,
-      roomRates: updatedStay?.roomRates || resolvedRoomRates,
-      totalRooms: updatedStay?.totalRooms ?? finalTotalRooms,
-      availableRooms: updatedStay?.availableRooms ?? finalAvailRooms,
-      property: updatedStay,
+      propertyName: updatedStayObj?.title || resolvedTitle,
+      title: updatedStayObj?.title || resolvedTitle,
+      propertyType: updatedStayObj?.type || resolvedType,
+      type: updatedStayObj?.type || resolvedType,
+      genderType: updatedStayObj?.genderType || resolvedGender,
+      location: updatedStayObj?.location || resolvedLocation,
+      address: updatedStayObj?.address || resolvedAddress,
+      roadArea: updatedStayObj?.roadArea || resolvedRoadArea,
+      city: updatedStayObj?.city || resolvedCity,
+      state: updatedStayObj?.state || resolvedState,
+      pincode: updatedStayObj?.pincode || resolvedPincode,
+      latitude: updatedStayObj?.latitude ?? parsedLat,
+      longitude: updatedStayObj?.longitude ?? parsedLng,
+      price: `₹${Number(updatedStayObj?.price ?? startingPricing.price).toLocaleString('en-IN')}`,
+      rawPrice: updatedStayObj?.price ?? startingPricing.price,
+      rateUnit: updatedStayObj?.rateUnit || startingPricing.rateUnit,
+      rating: updatedStayObj?.rating || 0,
+      reviewsCount: updatedStayObj?.reviewsCount || 0,
+      facilities: updatedStayObj?.facilities || resolvedFacilities,
+      amenities: updatedStayObj?.facilities || resolvedFacilities,
+      rules: updatedStayObj?.rules || resolvedRules,
+      image: updatedStayObj?.image || resolvedPrimaryImage,
+      images: updatedStayObj?.images || processedImages,
+      instagramVideoUrl: updatedStayObj?.instagramVideoUrl || '',
+      description: updatedStayObj?.description || '',
+      rooms: updatedStayObj?.rooms || cleanedRooms,
+      roomRates: updatedStayObj?.roomRates || resolvedRoomRates,
+      totalRooms: updatedStayObj?.totalRooms ?? finalTotalRooms,
+      availableRooms: updatedStayObj?.availableRooms ?? finalAvailRooms,
+      property: updatedStayObj,
     };
 
-    emitToHost(cleanEmail, 'host:property_saved', { host: mergedHost, stay: updatedStay });
+    emitToHost(cleanEmail, 'host:property_saved', { host: mergedHost, stay: updatedStayObj });
     emitToAdmin('admin:host_updated', {
       hostId: host._id.toString(),
       status: host.status,
@@ -991,8 +1008,6 @@ export const getHostGuests = async (req, res, next) => {
       phone: b.phone,
       guestPhone: b.phone,
       userPhone: b.phone,
-      guestAadhar: b.aadharNumber,
-      aadharId: b.aadharNumber,
       aadharPhoto: b.aadharPhoto || '',
       guestAadharPhoto: b.aadharPhoto || '',
       personCount: b.personCount || 1,

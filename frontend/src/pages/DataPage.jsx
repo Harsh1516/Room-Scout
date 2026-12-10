@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { Left } from '../components/navbar/Left';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
+import { computeStayRating } from '../utils/ratingUtils';
 
 // Helper: Safely extract clean numeric price
 const parseNumericPrice = (val) => {
@@ -172,13 +173,7 @@ export function DataPage({ onStayClick, onBookClick }) {
  return parseNumericPrice(b.price) - parseNumericPrice(a.price);
  }
  if (sortOrder === 'rating-desc') {
- const getRating = (s) => {
- if (Array.isArray(s.reviews) && s.reviews.length > 0) {
- return s.reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / s.reviews.length;
- }
- return s.reviewsCount > 0 ? Number(s.rating || 0) : 0;
- };
- return getRating(b) - getRating(a);
+ return computeStayRating(b).numeric - computeStayRating(a).numeric;
  }
  if (sortOrder === 'title-asc') {
  const titleA = a.title || a.propertyName || '';
@@ -421,10 +416,8 @@ export function DataPage({ onStayClick, onBookClick }) {
                       Array.isArray(stay.rooms) && stay.rooms.length > 0
                         ? stay.rooms.length
                         : (stay.totalRooms || stay.availableRooms || 0);
-                    const hasReviews = Array.isArray(stay.reviews) && stay.reviews.length > 0;
-                    const stayRating = hasReviews
-                      ? (stay.reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / stay.reviews.length).toFixed(1)
-                      : (stay.reviewsCount > 0 && stay.rating ? Number(stay.rating).toFixed(1) : null);
+                    const ratingStats = computeStayRating(stay);
+                    const stayRating = ratingStats.formatted;
 
                     return (
                       <tr
@@ -499,7 +492,7 @@ export function DataPage({ onStayClick, onBookClick }) {
                               </svg>
                               <span>{stayRating}</span>
                               <span className="text-[11px] text-stone-500 font-normal">
-                                ({stay.reviews?.length || stay.reviewsCount || 0})
+                                ({ratingStats.reviewsCount})
                               </span>
                             </span>
                           ) : (

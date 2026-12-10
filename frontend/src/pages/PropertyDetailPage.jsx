@@ -12,6 +12,7 @@ import { PropertyOverviewSection } from '../components/room/PropertyOverviewSect
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DotGridWaveLoader, triggerGlobalLoader } from '../components/common/DotGridWaveLoader';
 import { toast } from '../context/ToastContext';
+import { computeStayRating } from '../utils/ratingUtils';
 
 import { Left } from '../components/navbar/Left';
 import { Right } from '../components/navbar/Right';
@@ -215,13 +216,7 @@ export function PropertyDetailPage({ onLoginClick }) {
     }
   }, [stay?.roomRates, selectedRateIdx]);
 
-  const currentRating = useMemo(() => {
-    if (Array.isArray(reviews) && reviews.length > 0) {
-      const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
-      return (sum / reviews.length).toFixed(1);
-    }
-    return null;
-  }, [reviews]);
+  const currentRating = useMemo(() => computeStayRating(reviews).formatted, [reviews]);
 
   const currentUserReview = useMemo(() => {
     if (!user || !Array.isArray(reviews)) return null;
@@ -341,7 +336,8 @@ export function PropertyDetailPage({ onLoginClick }) {
       toast.success('Review published!');
     } catch (err) {
       console.warn('API error persisting review:', err);
-      toast.success('Review published!');
+      setReviews((prev) => prev.filter((r) => r._id !== revId));
+      toast.error(err?.response?.data?.message || 'Could not publish review. Please try again.');
     } finally {
       setSubmittingReview(false);
     }

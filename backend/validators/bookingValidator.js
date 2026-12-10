@@ -26,8 +26,6 @@ export const createBookingSchema = z
     guestPhone: z.string().trim().optional(),
     gender: z.string().trim().optional(),
     guestGender: z.string().trim().optional(),
-    aadharNumber: z.string().trim().optional(),
-    guestAadhar: z.string().trim().optional(),
     aadharPhoto: z.string().trim().optional(),
     guestAadharPhoto: z.string().trim().optional(),
     roomType: z.string().trim().optional(),
@@ -86,19 +84,6 @@ export const createBookingSchema = z
       message: 'Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9',
       path: ['phone'],
     }
-  )
-  .refine(
-    (data) => {
-      const rawAadhar = String(data.aadharNumber || data.guestAadhar || '').replace(/\D/g, '');
-      if (!rawAadhar) return true;
-      if (!/^[2-9]\d{11}$/.test(rawAadhar)) return false;
-      if (/^(\d)\1{11}$/.test(rawAadhar)) return false;
-      return true;
-    },
-    {
-      message: 'Please enter a valid 12-digit Aadhar number (cannot start with 0 or 1)',
-      path: ['aadharNumber'],
-    }
   );
 
 // Offline Booking Creation Schema (Host Walk-In)
@@ -115,8 +100,8 @@ export const createOfflineBookingSchema = z
     guestPhone: z.string().trim().optional(),
     email: z.string().trim().email({ message: 'Invalid guest email' }).optional().or(z.literal('')),
     guestEmail: z.string().trim().email({ message: 'Invalid guest email' }).optional().or(z.literal('')),
-    aadhar: z.string().trim().optional(),
-    guestAadhar: z.string().trim().optional(),
+    aadharPhoto: z.string().trim().optional(),
+    guestAadharPhoto: z.string().trim().optional(),
     gender: z.string().trim().optional(),
     roomType: z.string().trim().optional(),
     rateUnit: z.string().optional(),
@@ -168,7 +153,6 @@ export const updateBookingStatusSchema = z.object({
   fullName: z.string().optional(),
   phone: z.string().optional(),
   email: z.string().optional(),
-  aadharNumber: z.string().optional(),
   personCount: z.coerce.number().optional(),
   gender: z.string().optional(),
 });

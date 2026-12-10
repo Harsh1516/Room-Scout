@@ -672,8 +672,7 @@ export function AdminPage() {
  u.phone?.toLowerCase().includes(q) ||
  u.stayTitle?.toLowerCase().includes(q) ||
  u.propertyName?.toLowerCase().includes(q) ||
- u.roomNumber?.toLowerCase().includes(q) ||
- u.aadharNumber?.toLowerCase().includes(q)
+ u.roomNumber?.toLowerCase().includes(q)
  );
 
  // Apply Sorting
