@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Minus, Plus, ImagePlus, X } from 'lucide-react';
+import { Minus, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 import { compressImage } from '../../utils/imageUtils';
@@ -557,8 +557,8 @@ export function UserGuestConfirmationCard({
             </div>
           </div>
 
-          {/* Field 4: Aadhar Card Photo Upload (Compulsory) */}
-          <div>
+          {/* Field 4 & 5: Aadhar Card Photo Upload (Dashed Square Tile) + Rightmost Soft Emerald Price Pill */}
+          <div className="flex items-stretch gap-2 sm:gap-2.5">
             <input
               ref={aadharPhotoInputRef}
               type="file"
@@ -567,69 +567,86 @@ export function UserGuestConfirmationCard({
               disabled={isPendingBooking || compressingAadharPhoto}
               className="hidden"
             />
-            <div
-              onClick={() => {
-                if (!isPendingBooking && !compressingAadharPhoto) {
-                  aadharPhotoInputRef.current?.click();
-                }
-              }}
-              className={`relative flex items-center justify-between gap-2 min-h-[38px] sm:min-h-[40px] px-3 py-1.5 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
-                isPendingBooking
-                  ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
-                  : 'bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 cursor-pointer'
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
+
+            <div className="relative flex-1 min-w-0">
+              <button
+                type="button"
+                disabled={isPendingBooking || compressingAadharPhoto}
+                onClick={() => aadharPhotoInputRef.current?.click()}
+                className={`w-full h-full flex items-center gap-2.5 p-1.5 rounded-2xl transition-all text-left shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+                  displayGuestAadharPhoto && !isPendingBooking ? 'pr-9' : 'pr-3'
+                } ${
+                  isPendingBooking || compressingAadharPhoto
+                    ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
+                    : 'bg-[#f7f4ee]/75 hover:bg-[#f7f4ee] border border-slate-200/90 hover:border-slate-300 cursor-pointer active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900'
+                }`}
+              >
                 {displayGuestAadharPhoto ? (
                   <img
                     src={displayGuestAadharPhoto}
                     alt="Aadhar card preview"
-                    className="w-7 h-7 rounded-lg object-cover border border-slate-300 shrink-0"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-[1.5px] border-emerald-500 shadow-2xs shrink-0"
                   />
                 ) : (
-                  <ImagePlus className="w-4 h-4 text-slate-500 shrink-0" />
-                )}
-                <span className={`text-xs sm:text-[13px] truncate ${displayGuestAadharPhoto ? 'font-medium text-[#1f1b16]' : 'text-slate-400'}`}>
-                  {compressingAadharPhoto
-                    ? 'Processing photo...'
-                    : displayGuestAadharPhoto
-                    ? 'Aadhar card photo added'
-                    : 'Upload Aadhar card photo *'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {displayGuestAadharPhoto && !isPendingBooking && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setGuestAadharPhoto?.('');
-                    }}
-                    className="w-6 h-6 rounded-full bg-slate-200/80 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Remove Aadhar photo"
-                    aria-label="Remove Aadhar photo"
+                  <span
+                    aria-hidden="true"
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-[1.5px] border-dashed border-slate-400 bg-white flex items-center justify-center text-slate-700 shadow-2xs shrink-0 ${
+                      compressingAadharPhoto ? 'animate-pulse' : ''
+                    }`}
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {!isPendingBooking && (
-                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 shadow-2xs">
-                    {displayGuestAadharPhoto ? 'Change' : 'Upload'}
+                    <Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.3]" />
                   </span>
                 )}
-              </div>
-            </div>
-          </div>
 
-          {/* Field 5: Total Payable */}
-          <div className="relative flex items-center justify-between min-h-[35px] sm:min-h-[37px] px-3 rounded-xl bg-slate-100/90 border border-slate-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-            <span className="text-xs sm:text-[13px] font-medium text-slate-700">
-              {isPendingBooking ? 'Total Amount' : 'Total Payable'}
-            </span>
-            <span className="text-xs sm:text-[13px] font-semibold text-[#1f1b16]">
-              ₹{reservationDetails?.totalPrice ? reservationDetails.totalPrice.toLocaleString('en-IN') : '0'}
-            </span>
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-xs sm:text-[13px] font-semibold leading-tight truncate ${
+                      displayGuestAadharPhoto ? 'text-[#1f1b16]' : 'text-slate-700'
+                    }`}
+                  >
+                    {compressingAadharPhoto
+                      ? 'Processing photo...'
+                      : displayGuestAadharPhoto
+                      ? 'Aadhar added'
+                      : 'Aadhar Photo *'}
+                  </span>
+                  <span
+                    className={`block text-[10.5px] leading-tight truncate mt-0.5 ${
+                      displayGuestAadharPhoto ? 'text-emerald-700 font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    {compressingAadharPhoto
+                      ? 'Compressing image'
+                      : displayGuestAadharPhoto
+                      ? isPendingBooking
+                        ? 'Attached to request'
+                        : 'Tap to change'
+                      : 'Tap + to upload'}
+                  </span>
+                </span>
+              </button>
+
+              {displayGuestAadharPhoto && !isPendingBooking && (
+                <button
+                  type="button"
+                  onClick={() => setGuestAadharPhoto?.('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                  title="Remove Aadhar photo"
+                  aria-label="Remove Aadhar photo"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="shrink-0 flex flex-col justify-center items-end px-3.5 py-1.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-950 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <span className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-emerald-700/80 leading-none">
+                {isPendingBooking ? 'Total' : 'Payable'}
+              </span>
+              <span className="text-sm sm:text-[15px] font-extrabold text-emerald-900 tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                ₹{reservationDetails?.totalPrice ? reservationDetails.totalPrice.toLocaleString('en-IN') : '0'}
+              </span>
+            </div>
           </div>
 
           {/* Bottom Action Bar matching HostBookingForm */}

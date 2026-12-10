@@ -5,8 +5,8 @@ import { getSafeImgSrc } from '../../utils/imageUtils';
 
 /**
  * Component-level Pricing Card for Property Detail Page.
- * Displays room categories inside a single rounded glass-bordered list container (`Category | Price | Eye icon`)
- * where the selected category has a white background and unselected rows stay in the glass theme,
+ * Displays room categories inside a single rounded glass-bordered list with horizontal dividers (`Circle | Category | Price | Eye icon`)
+ * where the selected category has bright white text and a filled white start circle while unselected rows are dimmed with an empty glass circle,
  * followed by the Check room availability bottom CTA.
  */
 function getCategoryPics(rateObj, stay) {
@@ -150,7 +150,7 @@ export function PropertyRoomCategoriesCard({
   return (
     <>
       <div
-        className="relative overflow-hidden rounded-3xl p-5 sm:p-7 space-y-4 sm:space-y-5 shadow-2xl"
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-7 space-y-4 sm:space-y-5 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.42),0_8px_18px_-6px_rgba(0,0,0,0.22)]"
         style={{
           background: 'linear-gradient(135deg, #050505 0%, #141416 48%, #3f3f46 78%, #d4d4d8 92%, #fafafa 100%)',
         }}
@@ -173,7 +173,7 @@ export function PropertyRoomCategoriesCard({
           <ul
             role="radiogroup"
             aria-label="Room categories"
-            className="rounded-3xl border-2 border-white/30 bg-white/10 backdrop-blur-md p-1.5 sm:p-2 space-y-1.5 shadow-inner list-none m-0"
+            className="rounded-3xl border-2 border-white/30 bg-white/10 backdrop-blur-md divide-y divide-white/15 overflow-hidden shadow-inner list-none m-0 p-0"
           >
             {displayRates.map((rate, idx) => {
               const isSelected = activeIndex === idx;
@@ -186,11 +186,7 @@ export function PropertyRoomCategoriesCard({
               return (
                 <li
                   key={`${rateLabel}-${idx}`}
-                  className={`relative rounded-2xl pl-3.5 pr-2 py-2 sm:pl-4 sm:pr-2.5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-2 has-[button[role='radio']:focus-visible]:outline-white ${
-                    isSelected
-                      ? 'bg-white text-zinc-900 shadow-md'
-                      : 'bg-transparent hover:bg-white/10 text-white'
-                  }`}
+                  className="relative pl-4 pr-2.5 py-2.5 sm:pl-5 sm:pr-3 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 bg-transparent hover:bg-white/10 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-[-2px] has-[button[role='radio']:focus-visible]:outline-white"
                 >
                   <button
                     type="button"
@@ -198,16 +194,27 @@ export function PropertyRoomCategoriesCard({
                     aria-checked={isSelected}
                     onClick={() => onSelectRateIdx?.(idx)}
                     onKeyDown={(e) => handleRadioKeyDown(e, idx)}
-                    className="min-w-0 flex-1 flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer select-none focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:rounded-2xl"
+                    className={`min-w-0 flex-1 flex items-center gap-2 sm:gap-3 text-left cursor-pointer select-none focus-visible:outline-none after:content-[''] after:absolute after:inset-0 transition-colors duration-150 ${
+                      isSelected ? 'text-white' : 'text-white/50'
+                    }`}
                   >
+                    <span
+                      aria-hidden="true"
+                      className={`w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full shrink-0 transition-all duration-150 ${
+                        isSelected
+                          ? 'bg-white border-2 border-white shadow-[0_0_10px_rgba(255,255,255,0.45)]'
+                          : 'bg-white/10 border-2 border-white/35'
+                      }`}
+                    />
+
                     <span className="font-bold text-[14px] sm:text-[15.5px] tracking-tight truncate">
                       {rateLabel}
                     </span>
 
                     <span
                       aria-hidden="true"
-                      className={`w-px h-4 sm:h-5 shrink-0 ${
-                        isSelected ? 'bg-zinc-300' : 'bg-white/30'
+                      className={`w-px h-4 sm:h-5 shrink-0 transition-colors duration-150 ${
+                        isSelected ? 'bg-white/35' : 'bg-white/15'
                       }`}
                     />
 
@@ -216,8 +223,8 @@ export function PropertyRoomCategoriesCard({
                         {formattedPrice}
                       </span>
                       <span
-                        className={`text-[11px] sm:text-xs font-semibold ${
-                          isSelected ? 'text-zinc-600' : 'text-white/80'
+                        className={`text-[11px] sm:text-xs font-semibold transition-colors duration-150 ${
+                          isSelected ? 'text-white/85' : 'text-white/40'
                         }`}
                       >
                         {rateUnit}
@@ -228,17 +235,17 @@ export function PropertyRoomCategoriesCard({
                   <button
                     type="button"
                     onClick={() => handleOpenPics(idx)}
-                    className={`relative z-10 shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 select-none ${
+                    className={`relative z-10 shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-full inline-flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 select-none shadow-sm ${
                       isSelected
-                        ? 'bg-zinc-900 hover:bg-black text-white shadow-sm'
-                        : 'bg-black/65 hover:bg-black text-white shadow-sm'
+                        ? 'bg-black/75 hover:bg-black text-white'
+                        : 'bg-black/45 hover:bg-black/75 text-white/55 hover:text-white'
                     }`}
                     title={`View photos for ${rateLabel}`}
                     aria-label={`View photos for ${rateLabel}`}
                   >
                     <svg
                       aria-hidden="true"
-                      className="w-4 h-4 sm:w-[18px] sm:h-[18px]"
+                      className="w-5 h-5 sm:w-6 sm:h-6"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -256,26 +263,26 @@ export function PropertyRoomCategoriesCard({
           </ul>
         </div>
 
-        {/* 2. A little gap and compact Check room availability capsule matched to Location size */}
-        <div className="pt-1 sm:pt-2 flex justify-center">
+        {/* 2. A little gap and Check room availability button matching previous See Room layout with balanced height */}
+        <div className="pt-1.5 sm:pt-2">
           <button
             type="button"
             onClick={() => onNavigateToRooms?.(hasRoomRates ? activeRateObj?.type : undefined)}
-            className="relative overflow-hidden w-fit max-w-full inline-flex items-center justify-center gap-4 sm:gap-5 h-[40px] sm:h-[42px] md:h-[44px] min-h-[40px] pl-4.5 pr-[3px] sm:pl-5 sm:pr-[3px] rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 bg-clip-padding border-2 border-white/55 hover:border-white/75 backdrop-blur-md shadow-lg shadow-black/25 cursor-pointer active:scale-95 transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="relative overflow-hidden w-full flex items-center justify-between gap-3 bg-white rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-xl shadow-black/30 border-2 border-white/60 ring-2 ring-white/30 hover:border-white/80 hover:ring-white/45 backdrop-blur-md cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {/* Left-to-right flash sweep */}
-            <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light pointer-events-none" />
+            <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />
 
-            {/* Left: label text matched to Location capsule */}
-            <span className="relative z-10 min-w-0 truncate text-[15px] sm:text-base md:text-lg font-bold tracking-tight text-white whitespace-nowrap select-none">
+            {/* Left: label text */}
+            <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
               Check room availability
             </span>
 
-            {/* Right: concentric white circle icon matching capsule roundness */}
-            <span className="relative z-10 w-[30px] h-[30px] sm:w-8 sm:h-8 md:w-[34px] md:h-[34px] rounded-full bg-white group-hover:bg-emerald-50 transition-colors duration-200 flex items-center justify-center shadow-sm shrink-0">
+            {/* Right: solid black circle icon button */}
+            <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
               <svg
                 aria-hidden="true"
-                className="w-4 h-4 text-emerald-700 group-hover:translate-x-0.5 transition-transform duration-200"
+                className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white group-hover:translate-x-1 transition-transform duration-200"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

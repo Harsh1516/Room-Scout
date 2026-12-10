@@ -1297,17 +1297,36 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </main>
 
  {/* Fixed Bottom Footer CTA for Mobile/Tablet */}
- <footer className="xl:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)] p-1.5 rounded-full bg-emerald-400/40 border border-emerald-400/55 shadow-[0_10px_28px_rgba(5,150,105,0.2)]">
+ <footer className="xl:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)]">
    <button
      type="button"
      onClick={() => setIsGuestDetailsModalOpen(true)}
-     className="w-auto inline-flex items-center justify-center gap-3 min-h-[52px] sm:min-h-[56px] py-3 sm:py-3.5 px-8 sm:px-10 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 active:scale-[0.98] text-white font-black text-xl sm:text-2xl tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer select-none whitespace-nowrap"
+     className="relative overflow-hidden w-auto inline-flex items-center justify-between gap-4 sm:gap-5 bg-white hover:bg-zinc-50 active:bg-zinc-100 rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_14px_34px_rgba(0,0,0,0.22)] border-2 border-slate-200/85 ring-2 ring-white/60 hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
    >
-     <span>Add Detail</span>
-     <svg className="w-6 h-6 stroke-[2.8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-       <line x1="5" y1="12" x2="19" y2="12" />
-       <polyline points="12 5 19 12 12 19" />
-     </svg>
+     {/* Left-to-right flash sweep */}
+     <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />
+
+     {/* Left: label text */}
+     <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
+       Add Detail
+     </span>
+
+     {/* Right: solid black circle icon button */}
+     <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
+       <svg
+         aria-hidden="true"
+         className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white group-hover:translate-x-1 transition-transform duration-200"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         strokeWidth="2.5"
+         strokeLinecap="round"
+         strokeLinejoin="round"
+       >
+         <line x1="5" y1="12" x2="19" y2="12" />
+         <polyline points="12 5 19 12 12 19" />
+       </svg>
+     </span>
    </button>
  </footer>
  </div>
