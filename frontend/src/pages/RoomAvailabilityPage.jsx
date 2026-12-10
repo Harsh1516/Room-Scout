@@ -1147,7 +1147,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </header>
 
  {/* MAIN CONTAINER */}
- <main className="flex-1 w-full flex flex-col justify-center my-auto min-h-0 overflow-y-auto xl:overflow-y-visible pt-24 sm:pt-24 xl:pt-16 pb-28 xl:pb-4 relative z-10">
+ <main className="flex-1 w-full flex flex-col justify-center my-auto min-h-0 overflow-y-auto xl:overflow-y-visible pt-24 sm:pt-24 xl:pt-16 pb-32 xl:pb-4 relative z-10">
  <div className="w-full max-w-[1680px] mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-3 flex-1 flex flex-col justify-center my-auto min-h-0 space-y-3 sm:space-y-4">
  {/* 3-COLUMN OR 2-COLUMN ARCHITECTURE (VERTICALLY CENTERED) */}
  <div className={`grid grid-cols-1 ${
@@ -1297,7 +1297,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </main>
 
  {/* Fixed Bottom Footer CTA for Mobile/Tablet */}
- <footer className="xl:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)]">
+ <footer className="xl:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] sm:bottom-[max(1.75rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)]">
    <button
      type="button"
      onClick={() => setIsGuestDetailsModalOpen(true)}
