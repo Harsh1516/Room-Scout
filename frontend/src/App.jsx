@@ -38,6 +38,9 @@ const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ defa
 const PropertyDetailPage = lazy(() => import('./pages/PropertyDetailPage').then((m) => ({ default: m.PropertyDetailPage })));
 const RoomAvailabilityPage = lazy(() => import('./pages/RoomAvailabilityPage').then((m) => ({ default: m.RoomAvailabilityPage })));
 const BookingDetailsPage = lazy(() => import('./pages/BookingDetailsPage').then((m) => ({ default: m.BookingDetailsPage || m.default })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then((m) => ({ default: m.TermsPage || m.default })));
+const PolicyPage = lazy(() => import('./pages/PolicyPage').then((m) => ({ default: m.PolicyPage || m.default })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then((m) => ({ default: m.ContactPage || m.default })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 // Dynamic Lazy-Loaded Interaction Modals & Drawers (Downloaded strictly on first user interaction)
@@ -434,6 +437,9 @@ function AppContent() {
  </ProtectedRoute>
  }
  />
+ <Route path="/terms" element={<TermsPage />} />
+ <Route path="/policy" element={<PolicyPage />} />
+ <Route path="/contact" element={<ContactPage />} />
  <Route path="/host" element={<Navigate to="/host/dashboard" replace />} />
  <Route path="/enter" element={<AdminPage />} />
  <Route path="*" element={<NotFoundPage />} />

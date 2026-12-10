@@ -24,7 +24,7 @@ export function HomepageFooter() {
               </p>
             </div>
 
-            {/* Quick Footer Links: Terms & Conditions, Policy, Contact Us, Suggestions */}
+            {/* Quick Footer Links: Terms & Conditions, Policy, Contact Us */}
             <div className="pt-3.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs font-semibold text-slate-700">
               <span onClick={() => navigate('/terms')} className="hover:text-slate-950 cursor-pointer transition-colors">
                 Terms &amp; Conditions
@@ -34,9 +34,6 @@ export function HomepageFooter() {
               </span>
               <span onClick={() => navigate('/contact')} className="hover:text-slate-950 cursor-pointer transition-colors">
                 Contact Us
-              </span>
-              <span onClick={() => navigate('/suggestions')} className="hover:text-slate-950 cursor-pointer transition-colors">
-                Suggestions
               </span>
             </div>
 
@@ -116,7 +113,6 @@ export function HomepageFooter() {
                 <span onClick={() => navigate('/terms')} className="hover:text-slate-950 cursor-pointer transition-colors">Terms &amp; Conditions</span>
                 <span onClick={() => navigate('/policy')} className="hover:text-slate-950 cursor-pointer transition-colors">Policy</span>
                 <span onClick={() => navigate('/contact')} className="hover:text-slate-950 cursor-pointer transition-colors">Contact Us</span>
-                <span onClick={() => navigate('/suggestions')} className="hover:text-slate-950 cursor-pointer transition-colors">Suggestions</span>
               </div>
             </div>
           </div>
