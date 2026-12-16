@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { useWishlist } from '../../context/WishlistContext';
 import { getStayPricing } from '../../utils/priceUtils';
 import { getOptimizedImageUrl } from '../../utils/imageOptimizer';
@@ -13,10 +13,9 @@ import { computeStayRating } from '../../utils/ratingUtils';
 export const PropertyCard = memo(function PropertyCard({
  stay,
  onStayClick,
- onBookClick,
- isHovered = false,
  onHover,
  onLeave,
+ eager = false,
  className = '',
 }) {
  const { isInWishlist, toggleWishlist } = useWishlist();
@@ -60,7 +59,6 @@ export const PropertyCard = memo(function PropertyCard({
  const propertyType = stay.type || stay.propertyType || stay.category || 'PG';
 
  const { formatted: computedRating, isNew: isNewStay } = computeStayRating(stay);
- const ratingText = isNewStay ? 'NEW' : ` ${computedRating}`;
 
  const displayImage =
  stay.image ||
@@ -84,7 +82,8 @@ export const PropertyCard = memo(function PropertyCard({
             srcSet={`${getOptimizedImageUrl(displayImage, 420)} 420w, ${getOptimizedImageUrl(displayImage, 768)} 768w`}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             alt={stay.title || stay.propertyName || 'Property'}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : 'auto'}
             decoding="async"
             className="absolute inset-0 w-full h-full object-cover"
           />

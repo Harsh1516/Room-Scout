@@ -1102,6 +1102,23 @@ export const getHostBookings = async (req, res, next) => {
   }
 };
 
+export const MY_BOOKING_STAY_SELECT =
+  'title location image images address hostId hostName rooms roomRates._id roomRates.type roomRates.price roomRates.rateUnit roomRates.capacity';
+
+export function sanitizeMyBookingRecord(booking) {
+  if (!booking?.stayId || typeof booking.stayId !== 'object') return booking;
+  const cover =
+    booking.stayId.image || (Array.isArray(booking.stayId.images) && booking.stayId.images[0]) || '';
+  return {
+    ...booking,
+    stayId: {
+      ...booking.stayId,
+      image: cover,
+      images: cover ? [cover] : [],
+    },
+  };
+}
+
 // @desc    Get user's personal bookings
 // @route   GET /api/bookings/my-bookings
 // @access  Private / User
@@ -1124,15 +1141,17 @@ export const getMyBookings = async (req, res, next) => {
     await autoExpireAwaitingBookings();
 
     const bookings = await Booking.find({ $or: query })
-      .populate('stayId', 'title location images address rooms roomRates hostId hostName')
+      .populate('stayId', MY_BOOKING_STAY_SELECT)
       .populate('hostId', 'name phone email')
       .sort({ createdAt: -1 })
       .lean();
 
+    const sanitizedBookings = bookings.map(sanitizeMyBookingRecord);
+
     return res.json({
       success: true,
-      count: bookings.length,
-      bookings,
+      count: sanitizedBookings.length,
+      bookings: sanitizedBookings,
     });
   } catch (error) {
     console.error('Get my bookings error:', error);

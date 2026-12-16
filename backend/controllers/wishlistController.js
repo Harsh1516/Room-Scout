@@ -2,6 +2,20 @@ import mongoose from 'mongoose';
 import { Wishlist } from '../models/Wishlist.js';
 import { Stay } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
+import {
+  PUBLIC_LIST_EXCLUSION_PROJECTION,
+  formatPublicStayForList,
+} from './stayController.js';
+
+function isStayAvailableForWishlist(stay) {
+  if (!stay || stay.isPublished !== true) return false;
+  const hostStatus =
+    stay.hostId && typeof stay.hostId === 'object' ? stay.hostId.status : null;
+  if (!hostStatus) return true;
+  if (hostStatus === 'Approved') return true;
+  if (hostStatus === 'Active' && stay.isApproved === true) return true;
+  return false;
+}
 
 // @desc    Get authenticated user's wishlist
 // @route   GET /api/wishlist
@@ -16,6 +30,7 @@ export const getWishlist = async (req, res, next) => {
     const items = await Wishlist.find({ userId })
       .populate({
         path: 'stayId',
+        select: PUBLIC_LIST_EXCLUSION_PROJECTION,
         populate: { path: 'hostId', select: 'name email phone avatar status' },
       })
       .sort({ createdAt: -1 })
@@ -32,27 +47,20 @@ export const getWishlist = async (req, res, next) => {
     }
 
     // Only return stays that exist, are published/live, and have an approved host
-    const liveItems = items.filter((item) => {
-      if (!item.stayId) return false;
-      const stay = item.stayId;
-      if (stay.isPublished !== true) return false;
-      if (
-        stay.hostId &&
-        typeof stay.hostId === 'object' &&
-        stay.hostId.status &&
-        stay.hostId.status !== 'Approved'
-      ) {
-        return false;
-      }
-      return true;
-    });
+    const liveItems = items.filter((item) => isStayAvailableForWishlist(item.stayId));
 
-    const formatted = liveItems.map((item) => ({
-      ...item.stayId,
-      _id: item.stayId._id.toString(),
-      id: item.stayId._id.toString(),
-      wishlistId: item._id.toString(),
-    }));
+    const formatted = liveItems.map((item) => {
+      const compactStay = formatPublicStayForList(item.stayId);
+      const cover = compactStay.image || (Array.isArray(compactStay.images) && compactStay.images[0]) || '';
+      return {
+        ...compactStay,
+        image: cover,
+        images: cover ? [cover] : [],
+        _id: compactStay._id.toString(),
+        id: compactStay._id.toString(),
+        wishlistId: item._id.toString(),
+      };
+    });
 
     return res.json(formatted);
   } catch (error) {
@@ -61,12 +69,12 @@ export const getWishlist = async (req, res, next) => {
   }
 };
 
-// @desc    Toggle stay in user wishlist
+// @desc    Toggle stay in user wishlist (supports explicit idempotent add/remove action)
 // @route   POST /api/wishlist/toggle
 // @access  Private
 export const toggleWishlist = async (req, res, next) => {
   try {
-    const { stay, stayId: rawStayId } = req.body;
+    const { stay, stayId: rawStayId, action } = req.body;
     const targetStayId = rawStayId || stay?._id;
 
     if (!targetStayId || !mongoose.Types.ObjectId.isValid(targetStayId)) {
@@ -78,10 +86,8 @@ export const toggleWishlist = async (req, res, next) => {
       return res.status(401).json({ message: 'Authentication required.' });
     }
 
-    const existing = await Wishlist.findOne({ userId, stayId: targetStayId });
-
-    if (existing) {
-      await Wishlist.deleteOne({ _id: existing._id });
+    if (action === 'remove') {
+      await Wishlist.deleteMany({ userId, stayId: targetStayId });
       return res.json({
         success: true,
         inWishlist: false,
@@ -90,23 +96,40 @@ export const toggleWishlist = async (req, res, next) => {
       });
     }
 
+    if (action !== 'add') {
+      const existing = await Wishlist.findOne({ userId, stayId: targetStayId });
+      if (existing) {
+        await Wishlist.deleteOne({ _id: existing._id });
+        return res.json({
+          success: true,
+          inWishlist: false,
+          stayId: targetStayId,
+          message: 'Removed from wishlist',
+        });
+      }
+    }
+
     // Validate stay is live and approved before adding
     const targetStay = await Stay.findById(targetStayId).populate('hostId', 'status').lean();
-    if (
-      !targetStay ||
-      targetStay.isPublished !== true ||
-      (targetStay.hostId && targetStay.hostId.status && targetStay.hostId.status !== 'Approved')
-    ) {
+    if (!isStayAvailableForWishlist(targetStay)) {
       return res.status(400).json({
         success: false,
         message: 'This property is not currently live or approved by admin.',
       });
     }
 
-    await Wishlist.create({
-      userId,
-      stayId: targetStayId,
-    });
+    try {
+      await Wishlist.findOneAndUpdate(
+        { userId, stayId: targetStayId },
+        { $setOnInsert: { userId, stayId: targetStayId } },
+        { upsert: true, new: true }
+      );
+    } catch (insertErr) {
+      // Concurrent first-time insert already saved this entry
+      if (insertErr?.code !== 11000) {
+        throw insertErr;
+      }
+    }
 
     return res.json({
       success: true,

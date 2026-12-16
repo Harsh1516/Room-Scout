@@ -913,7 +913,7 @@ export default function HostRoomCategories({
             <button
               type="button"
               onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
-              className={`flex items-center gap-2 h-9 sm:h-9.5 px-3.5 sm:px-4 rounded-full text-[13px] sm:text-[13.5px] font-semibold transition-colors cursor-pointer select-none ${
+              className={`flex items-center gap-2 h-[42px] sm:h-[46px] px-4 sm:px-5 rounded-full text-[13.5px] sm:text-sm font-semibold transition-all cursor-pointer select-none active:scale-95 shadow-xs ${
                 isCategoryDropdownOpen
                   ? 'bg-white text-sky-900 font-bold'
                   : 'bg-white/20 hover:bg-white/30 text-white'
@@ -922,12 +922,12 @@ export default function HostRoomCategories({
               aria-label="Switch room category"
               aria-expanded={isCategoryDropdownOpen}
             >
-              <span className="truncate max-w-[90px] sm:max-w-none">
+              <span className="truncate max-w-[115px] sm:max-w-none">
                 {activeRate?.type || 'Category'}
               </span>
               {safeRoomRates.length > 1 && (
                 <span
-                  className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                  className={`min-w-[20px] h-[20px] sm:min-w-[22px] sm:h-[22px] px-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center justify-center shrink-0 leading-none ${
                     isCategoryDropdownOpen ? 'bg-sky-600 text-white' : 'bg-white text-sky-800'
                   }`}
                 >
@@ -943,17 +943,23 @@ export default function HostRoomCategories({
 
             {/* Dropdown Menu Showing All Added Categories */}
             {isCategoryDropdownOpen && (
-              <div className="absolute top-full right-0 mt-2 z-50 w-64 max-w-[85vw] rounded-2xl bg-slate-900/95 backdrop-blur-md border border-white/20 shadow-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-2.5 py-1 text-[10px] font-bold text-white/50 uppercase tracking-wider">
-                  Room Categories ({safeRoomRates.length})
+              <div className="absolute top-full right-0 mt-2.5 z-50 w-64 sm:w-72 max-w-[88vw] rounded-3xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between px-3 pt-1 pb-2 border-b border-slate-100">
+                  <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">
+                    Room Categories
+                  </span>
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-mono font-semibold inline-flex items-center justify-center leading-none">
+                    {safeRoomRates.length}
+                  </span>
                 </div>
-                <div className="max-h-60 overflow-y-auto no-scrollbar space-y-0.5">
+                <div className="max-h-60 overflow-y-auto no-scrollbar space-y-1">
                   {safeRoomRates.map((rate, idx) => {
                     const isSelected = idx === currentCatIdx;
                     const catMatching = (Array.isArray(rooms) ? rooms : []).filter((r) =>
                       isRoomMatchingCategory(r, rate, idx, safeRoomRates)
                     );
                     const catRawPrice = String(rate.price || '').replace(/\D/g, '');
+                    const formattedCatPrice = catRawPrice ? Number(catRawPrice).toLocaleString('en-IN') : '';
                     return (
                       <button
                         key={rate._id || idx}
@@ -969,17 +975,23 @@ export default function HostRoomCategories({
                           }
                           setIsCategoryDropdownOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer active:scale-[0.99] ${
                           isSelected
-                            ? 'bg-sky-500/30 text-white font-bold border border-sky-400/50'
-                            : 'text-white/80 hover:bg-white/10 hover:text-white'
+                            ? 'bg-[#1f1b16] text-white shadow-[0_4px_12px_rgba(31,27,22,0.22)]'
+                            : 'text-[#1f1b16] hover:bg-slate-100/90'
                         }`}
                       >
-                        <div className="flex flex-col min-w-0 pr-2">
-                          <span className="font-semibold truncate text-[13px]">{rate.type || `Category ${idx + 1}`}</span>
-                          {rate.price && (
-                            <span className="text-[11px] text-sky-200/90 font-medium">
-                              ₹{catRawPrice}
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold truncate text-[13.5px] leading-snug">
+                            {rate.type || `Category ${idx + 1}`}
+                          </span>
+                          {formattedCatPrice && (
+                            <span
+                              className={`text-[11px] font-medium mt-0.5 ${
+                                isSelected ? 'text-slate-300' : 'text-slate-500'
+                              }`}
+                            >
+                              ₹{formattedCatPrice}
                               {rate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : rate.rateUnit || '/night'}
                             </span>
                           )}
@@ -990,10 +1002,12 @@ export default function HostRoomCategories({
                               const catReqCount = getCategoryRequestTotal(rate?.type);
                               return (
                                 <span
-                                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                                    catReqCount > 0
-                                      ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/30'
-                                      : 'bg-white/10 text-white/70'
+                                  className={`min-w-[24px] h-[24px] px-2 rounded-full text-[11px] font-mono font-semibold inline-flex items-center justify-center leading-none ${
+                                    isSelected
+                                      ? 'bg-white/20 text-white'
+                                      : catReqCount > 0
+                                      ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
+                                      : 'bg-slate-100 text-slate-500 border border-slate-200/70'
                                   }`}
                                 >
                                   {catReqCount > 0 ? catReqCount : `${catMatching.length} rm`}
@@ -1001,10 +1015,17 @@ export default function HostRoomCategories({
                               );
                             })()
                           ) : (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-white/70">
+                            <span
+                              className={`h-[24px] px-2 rounded-full text-[11px] font-mono font-semibold inline-flex items-center justify-center leading-none ${
+                                isSelected
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-slate-100 text-slate-600 border border-slate-200/70'
+                              }`}
+                            >
                               {catMatching.length} rm
                             </span>
                           )}
+                          {isSelected && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
                         </div>
                       </button>
                     );

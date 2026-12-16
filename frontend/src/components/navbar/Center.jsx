@@ -90,20 +90,26 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  setShowWhoPicker(false);
 
  if (onSearchSubmit) {
- onSearchSubmit({
- query: selectedLocation || selectedType || '',
- location: selectedLocation,
- type: selectedType || 'All',
- gender: (selectedWho?.includes('Boys') || selectedWho?.includes('Male'))
+ const normalizedGender =
+ (selectedWho?.includes('Boys') || selectedWho?.includes('Male'))
  ? 'Male'
  : (selectedWho?.includes('Girls') || selectedWho?.includes('Female'))
  ? 'Female'
- : 'All',
+ : (selectedWho?.includes('Both') || selectedWho?.includes('Unisex'))
+ ? 'Both'
+ : 'All';
+
+ onSearchSubmit({
+ query: '',
+ location: selectedLocation,
+ type: selectedType || 'All',
+ gender: normalizedGender,
  who: selectedWho,
  });
+ return;
  }
 
- // Navigate immediately to eliminate button lag
+ // Fallback when rendered without an external search handler
  navigate('/search');
  };
 

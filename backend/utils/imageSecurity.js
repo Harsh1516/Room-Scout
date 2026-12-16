@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../config/env.js';
 
@@ -301,4 +302,86 @@ export async function uploadSecureImage(imageInput, folder = 'stayin/stays') {
   }
 
   return trimmed;
+}
+
+/**
+ * Normalizes roomRates entries and uploads any Base64 category photos to Cloudinary
+ * so multi-megabyte data URIs are never persisted in Stay documents.
+ */
+export async function uploadRoomRatesMedia(roomRates, folder = 'stayin/rooms') {
+  if (!Array.isArray(roomRates)) return [];
+
+  const hasCloudinary = Boolean(
+    env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
+  );
+
+  const resolvePhotoUrl = async (rawUrl) => {
+    if (!rawUrl || typeof rawUrl !== 'string') return '';
+    let trimmed = rawUrl.trim();
+    if (
+      !trimmed.startsWith('http://') &&
+      !trimmed.startsWith('https://') &&
+      !trimmed.startsWith('data:') &&
+      trimmed.startsWith('image/')
+    ) {
+      trimmed = `data:${trimmed}`;
+    }
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      const check = validateImageString(trimmed);
+      if (!check.valid) throw new Error(check.error);
+      return trimmed;
+    }
+
+    if (trimmed.startsWith('data:image/')) {
+      if (hasCloudinary || env.NODE_ENV === 'production') {
+        return await uploadSecureImage(trimmed, folder);
+      }
+      // Local development fallback when Cloudinary credentials are not set
+      const check = validateImageString(trimmed, { maxSizeBytes: MAX_IMAGE_SIZE_BYTES });
+      if (!check.valid) throw new Error(check.error);
+      return trimmed;
+    }
+
+    return trimmed;
+  };
+
+  return Promise.all(
+    roomRates.map(async (rr) => {
+      if (!rr || typeof rr !== 'object') return rr;
+
+      let rawPhotos = [];
+      if (Array.isArray(rr.photos)) {
+        rawPhotos = rr.photos;
+      } else if (rr.photos && typeof rr.photos === 'object') {
+        rawPhotos = Object.entries(rr.photos).map(([label, url]) => ({ label, url }));
+      } else if (Array.isArray(rr.images)) {
+        rawPhotos = rr.images.map((url, idx) => ({ label: `Photo ${idx + 1}`, url }));
+      }
+
+      const uploadedPhotos = (
+        await Promise.all(
+          rawPhotos.map(async (p, idx) => {
+            if (!p) return null;
+            const rawUrl = typeof p === 'string' ? p : p.url;
+            const label = typeof p === 'object' && p.label ? String(p.label) : `Photo ${idx + 1}`;
+            if (!rawUrl || typeof rawUrl !== 'string') return null;
+            const cleanUrl = await resolvePhotoUrl(rawUrl);
+            return cleanUrl ? { label, url: cleanUrl } : null;
+          })
+        )
+      ).filter(Boolean);
+
+      return {
+        ...(rr._id && mongoose.Types.ObjectId.isValid(rr._id) ? { _id: rr._id } : {}),
+        id: rr.id || (rr._id ? String(rr._id) : undefined),
+        type: rr.type,
+        price: rr.price,
+        rateUnit: rr.rateUnit,
+        capacity: Number(rr.capacity) || 1,
+        photos: uploadedPhotos,
+        images: [],
+      };
+    })
+  );
 }

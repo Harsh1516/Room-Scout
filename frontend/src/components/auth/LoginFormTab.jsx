@@ -4,6 +4,7 @@ import { OtpVerificationForm } from './OtpVerificationForm';
 import { ForgotPasswordForm } from './ForgotPasswordForm';
 
 export function LoginFormTab({
+  tabRef,
   isRegisterMode,
   isOtpMode,
   otpPurpose,
@@ -47,10 +48,11 @@ export function LoginFormTab({
 }) {
   return (
     <div
-      className={`w-1/2 px-1 ${isRegisterMode ? 'pointer-events-none' : ''}`}
+      ref={tabRef}
+      className={`w-1/2 shrink-0 p-5 sm:p-7 relative ${isRegisterMode ? 'pointer-events-none' : ''}`}
       aria-hidden={isRegisterMode}
+      inert={isRegisterMode}
     >
-      <div className="rounded-[30px] sm:rounded-[32px] p-5 sm:p-7 relative border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.22)]">
         {/* Header */}
         <header className="text-center pt-2 pb-4">
           <h1 className="text-[30px] font-bold tracking-tight text-[#1f1b16] leading-none">
@@ -336,7 +338,6 @@ export function LoginFormTab({
             )}
           </p>
         </footer>
-      </div>
     </div>
   );
 }

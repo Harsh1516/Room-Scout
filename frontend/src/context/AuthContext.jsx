@@ -94,6 +94,25 @@ export function sanitizeUserSession(rawUserData) {
  return sessionUser;
 }
 
+function isSameSessionUser(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a._id === b._id &&
+    a.name === b.name &&
+    a.email === b.email &&
+    a.phone === b.phone &&
+    a.avatar === b.avatar &&
+    a.role === b.role &&
+    a.status === b.status &&
+    Boolean(a.isApproved) === Boolean(b.isApproved) &&
+    Boolean(a.hasProperty) === Boolean(b.hasProperty) &&
+    a.authProvider === b.authProvider &&
+    Boolean(a.hasPassword) === Boolean(b.hasPassword) &&
+    Boolean(a.isAdmin) === Boolean(b.isAdmin)
+  );
+}
+
 // Shared helper to derive host approval strictly from verified host.status (never from hasProperty alone)
 function mergeHostApprovalFromCheck(prev, hCheck) {
   if (!prev || !hCheck) return prev;
@@ -108,13 +127,14 @@ function mergeHostApprovalFromCheck(prev, hCheck) {
     return prev;
   }
 
-  return {
+  const nextUser = {
     ...prev,
     role: hasHostRecord ? 'host' : prev.role,
     status: hasHostRecord ? hostStatus : prev.status,
     isApproved: hasHostRecord ? isApproved : prev.isApproved,
     hasProperty,
   };
+  return isSameSessionUser(prev, nextUser) ? prev : nextUser;
 }
 
 export function AuthProvider({ children }) {
@@ -338,19 +358,22 @@ export function AuthProvider({ children }) {
         setUser((prev) => {
           if (authEpochRef.current !== verifyEpoch) return prev;
           const updated = sanitizeUserSession({ ...(prev || {}), ...cleanProfile });
+          if (isSameSessionUser(prev, updated)) return prev;
           try {
             localStorage.setItem('stayin_user', JSON.stringify(updated));
           } catch {}
           return updated;
         });
 
-        if (cleanProfile?.email) {
-          adminAPI.getHostByEmail(cleanProfile.email).then((hCheck) => {
+        // /api/auth/me already resolves status & hasProperty for role==='host'; only query summary when non-host
+        if (cleanProfile?.email && cleanProfile.role !== 'host') {
+          adminAPI.getHostByEmail(cleanProfile.email, { summary: 'true' }).then((hCheck) => {
             if (authEpochRef.current !== verifyEpoch || !localStorage.getItem('stayin_token')) return;
             if (hCheck?.hasProperty || hCheck?.host) {
               setUser((prev) => {
                 if (!prev || authEpochRef.current !== verifyEpoch) return prev;
                 const nextUser = mergeHostApprovalFromCheck(prev, hCheck);
+                if (nextUser === prev) return prev;
                 try {
                   localStorage.setItem('stayin_user', JSON.stringify(nextUser));
                 } catch {}
@@ -498,12 +521,13 @@ export function AuthProvider({ children }) {
         const loginEpoch = authEpochRef.current;
         const googleEmail = data?.email || data?.user?.email;
         if (googleEmail) {
-          adminAPI.getHostByEmail(googleEmail).then((hCheck) => {
+          adminAPI.getHostByEmail(googleEmail, { summary: 'true' }).then((hCheck) => {
             if (authEpochRef.current !== loginEpoch || !localStorage.getItem('stayin_token')) return;
             if (hCheck?.hasProperty || hCheck?.host) {
               setUser((prev) => {
                 if (!prev || authEpochRef.current !== loginEpoch) return prev;
                 const nextUser = mergeHostApprovalFromCheck(prev, hCheck);
+                if (nextUser === prev) return prev;
                 try {
                   localStorage.setItem('stayin_user', JSON.stringify(nextUser));
                 } catch {}

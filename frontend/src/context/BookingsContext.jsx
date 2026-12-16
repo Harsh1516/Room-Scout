@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { bookingsAPI } from '../services/api';
 import { useAuth } from './AuthContext';
 import { getSocket } from '../services/socket';
@@ -7,9 +7,14 @@ const BookingsContext = createContext();
 
 export function BookingsProvider({ children }) {
  const { isAuthenticated, user } = useAuth();
+ const userId = user?._id || '';
+ const userEmail = user?.email || '';
+ const hasUserIdentity = Boolean(isAuthenticated && (userId || userEmail));
+
  const [isBookingsOpen, setIsBookingsOpen] = useState(false);
  const [loading, setLoading] = useState(false);
  const [bookings, setBookings] = useState([]);
+ const lastFetchAtRef = useRef(0);
 
  // Clear legacy localStorage keys to ensure bookings are strictly in the database
  useEffect(() => {
@@ -26,9 +31,15 @@ export function BookingsProvider({ children }) {
  }
  }, []);
 
- const fetchBookings = useCallback(async () => {
- if (!isAuthenticated || !user) {
+ const fetchBookings = useCallback(async (force = false) => {
+ if (!hasUserIdentity) {
+ lastFetchAtRef.current = 0;
  setBookings([]);
+ return;
+ }
+
+ const now = Date.now();
+ if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 30 * 1000) {
  return;
  }
 
@@ -43,7 +54,9 @@ export function BookingsProvider({ children }) {
  let recentFallback = [];
  try {
  recentFallback = JSON.parse(sessionStorage.getItem('stayhub_recent_bookings') || '[]');
- } catch {}
+ } catch {
+ // ignore storage parse error
+ }
 
  const map = new Map();
  list.forEach((b) => {
@@ -61,41 +74,54 @@ export function BookingsProvider({ children }) {
  }
  });
 
+ lastFetchAtRef.current = Date.now();
  setBookings(combined);
  } catch (err) {
  console.warn('Failed to fetch personal bookings from database:', err);
  } finally {
  setLoading(false);
  }
- }, [isAuthenticated, user]);
+ }, [hasUserIdentity]);
 
- // Whenever user changes (login, logout, account switch), immediately fetch fresh database records
+ // Whenever authenticated identity changes (login, logout, account switch), fetch fresh database records
  useEffect(() => {
- fetchBookings();
- }, [fetchBookings]);
+ let cancelled = false;
+ Promise.resolve().then(() => {
+ if (!cancelled) fetchBookings(true);
+ });
+ return () => {
+ cancelled = true;
+ };
+ }, [fetchBookings, userId, userEmail]);
 
- // Immediately refresh bookings whenever the Booked Places drawer is opened
+ // Refresh bookings whenever the Booked Places drawer is opened (skip if refreshed within 5s)
  useEffect(() => {
- if (isBookingsOpen && isAuthenticated && user) {
- fetchBookings();
- }
- }, [isBookingsOpen, isAuthenticated, user, fetchBookings]);
+ if (!isBookingsOpen || !hasUserIdentity) return undefined;
+ if (Date.now() - lastFetchAtRef.current < 5 * 1000) return undefined;
+ let cancelled = false;
+ Promise.resolve().then(() => {
+ if (!cancelled) fetchBookings(true);
+ });
+ return () => {
+ cancelled = true;
+ };
+ }, [isBookingsOpen, hasUserIdentity, fetchBookings]);
 
   // Real-time synchronization across WebSockets, tabs, and host actions (approvals/rejections/payments)
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
+    if (!hasUserIdentity) return;
 
     const handleSync = () => {
-      fetchBookings();
+      fetchBookings(true);
     };
 
     const handleFocus = () => {
-      fetchBookings();
+      fetchBookings(false);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        fetchBookings();
+        fetchBookings(false);
       }
     };
 
@@ -135,7 +161,7 @@ export function BookingsProvider({ children }) {
           );
         }
       }
-      fetchBookings();
+      fetchBookings(true);
       window.dispatchEvent(new CustomEvent('stayhub_my_bookings_updated', { detail: payload }));
     };
 
@@ -155,7 +181,7 @@ export function BookingsProvider({ children }) {
     // Fallback heartbeat poll (safe relaxed interval since sockets handle instant 0ms updates)
     const pollInterval = setInterval(() => {
       if (document.hidden) return;
-      fetchBookings();
+      fetchBookings(false);
     }, isBookingsOpen ? 20000 : 60000);
 
     let bc = null;
@@ -163,10 +189,12 @@ export function BookingsProvider({ children }) {
       if (typeof BroadcastChannel !== 'undefined') {
         bc = new BroadcastChannel('stayhub_live_channel');
         bc.onmessage = () => {
-          fetchBookings();
+          fetchBookings(true);
         };
       }
-    } catch {}
+    } catch {
+      // ignore BroadcastChannel errors
+    }
 
     return () => {
       socket.off('booking:status_changed', onRealtimeBookingChange);
@@ -184,10 +212,12 @@ export function BookingsProvider({ children }) {
       if (bc) {
         try {
           bc.close();
-        } catch {}
+        } catch {
+          // ignore
+        }
       }
     };
-  }, [isAuthenticated, user, isBookingsOpen, fetchBookings]);
+  }, [hasUserIdentity, isBookingsOpen, fetchBookings]);
 
  const addBooking = (newBooking) => {
  if (!newBooking) return;
@@ -203,7 +233,9 @@ export function BookingsProvider({ children }) {
  ),
  ].slice(0, 10);
  sessionStorage.setItem('stayhub_recent_bookings', JSON.stringify(updatedRecent));
- } catch {}
+ } catch {
+ // ignore storage error
+ }
 
  const resolveStayId = (item) =>
  String(item?.stayId?._id || item?.stayId || item?.stay?._id || item?.stay || '');
@@ -252,7 +284,7 @@ export function BookingsProvider({ children }) {
  await bookingsAPI.updateBookingStatus(bookingId, { status });
  } catch (err) {
  console.error('Failed to sync booking status to database:', err);
- fetchBookings();
+ fetchBookings(true);
  }
  };
 
@@ -267,7 +299,9 @@ export function BookingsProvider({ children }) {
  String(b._id || b.bookingReferenceId || b.slotBookingId || '') !== strBookingId
  );
  sessionStorage.setItem('stayhub_recent_bookings', JSON.stringify(updatedRecent));
- } catch {}
+ } catch {
+ // ignore storage error
+ }
 
  // Keep snapshot for state rollback if deletion fails
  const prevBookings = [...bookings];
@@ -294,7 +328,7 @@ export function BookingsProvider({ children }) {
  console.error('Failed to delete booking from database:', err);
  // Rollback to prior state
  setBookings(prevBookings);
- fetchBookings();
+ fetchBookings(true);
  throw err;
  }
  };

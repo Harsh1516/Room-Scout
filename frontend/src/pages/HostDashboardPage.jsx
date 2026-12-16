@@ -255,7 +255,7 @@ export function HostDashboardPage() {
     if (!loading && hasInitialFetched && !user?.hasProperty && !hostProperty?.propertyName && !hostProperty?._id) {
       if (user?.email) {
         adminAPI
-          .getHostByEmail(user.email)
+          .getHostByEmail(user.email, { summary: 'true' })
           .then((check) => {
             if (!isMounted) return;
             if (check?.hasProperty) {

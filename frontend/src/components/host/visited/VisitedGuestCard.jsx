@@ -91,6 +91,9 @@ function getStayDurationText(guest) {
   return '(1 Night)';
 }
 
+const CARD_ACTION_BTN_BASE =
+  'h-[42px] sm:h-[46px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0';
+
 export const VisitedGuestCard = memo(function VisitedGuestCard({
   guest,
   subTab = 'requests',
@@ -286,14 +289,6 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
     );
   }
 
-  const handleCardClick = () => {
-    if (typeof onSelectSlot === 'function') {
-      onSelectSlot(guest);
-    } else if (typeof onSelectUserRequest === 'function') {
-      onSelectUserRequest(guest);
-    }
-  };
-
   const handleDetailsClick = (e) => {
     e.stopPropagation();
     if (typeof onOpenModal === 'function') {
@@ -305,8 +300,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   return (
     <div
-      onClick={handleCardClick}
-      className={`w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] transition-all duration-200 gap-3.5 sm:gap-4 select-none cursor-pointer ${
+      className={`w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] transition-all duration-200 gap-3.5 sm:gap-4 select-none ${
         hasPendingUtr
           ? 'border border-yellow-400'
           : 'border border-slate-200/90'
@@ -383,17 +377,19 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
               e.stopPropagation();
               if (typeof onOpenSlotModal === 'function') {
                 onOpenSlotModal(guest);
-              } else {
-                handleCardClick();
+              } else if (typeof onSelectSlot === 'function') {
+                onSelectSlot(guest);
+              } else if (typeof onSelectUserRequest === 'function') {
+                onSelectUserRequest(guest);
               }
             }}
-            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap border shrink-0 ${
+            className={`${CARD_ACTION_BTN_BASE} border ${
               isSlotSelected
                 ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/90'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar className="w-4 h-4 shrink-0" />
             <span>Slot</span>
           </button>
 
@@ -405,13 +401,13 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 e.stopPropagation();
                 onOpenAadharPhoto(guest);
               }}
-              className="px-2.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 border border-slate-200/90 bg-white flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+              className={`${CARD_ACTION_BTN_BASE} text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 border border-slate-200/90 bg-white disabled:opacity-50`}
               title="Open uploaded Aadhar photo"
             >
               {isLoadingAadhar ? (
-                <span className="w-3 h-3 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
+                <span className="w-3.5 h-3.5 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
               ) : (
-                <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                <ImageIcon className="w-4 h-4 shrink-0" />
               )}
               <span className="underline underline-offset-2">Aadhar Photo</span>
             </button>
@@ -419,7 +415,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </div>
 
         {/* Bottom Right Corner: Quick Action + View Details > Button */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
           {/* Quick Action: Accept UTR (once UTR is submitted) OR Approve Request */}
           {subTab === 'requests' && (!isCheckedIn || isExtensionPending) && (
             hasPendingUtr && onAcceptUtr ? (
@@ -432,10 +428,10 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                       e.stopPropagation();
                       onRejectRequest(guest);
                     }}
-                    className="px-2.5 py-1.5 sm:py-2 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
                     title="Flag incorrect extension UTR"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Flag UTR</span>
                   </button>
                 )}
@@ -446,9 +442,9 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                     e.stopPropagation();
                     onAcceptUtr(guest);
                   }}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
                 >
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
                   <span>{isLoading ? '...' : 'Accept UTR'}</span>
                 </button>
               </div>
@@ -460,9 +456,9 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                   e.stopPropagation();
                   onApproveRequest(guest);
                 }}
-                className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
               >
-                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
                 <span>{isLoading ? '...' : 'Approve'}</span>
               </button>
             ) : null
@@ -477,9 +473,9 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 e.stopPropagation();
                 onMarkCheckIn(guest);
               }}
-              className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+              className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
             >
-              <Key className="w-3.5 h-3.5 stroke-[2.5]" />
+              <Key className="w-4 h-4 stroke-[2.5] shrink-0" />
               <span>{isLoading ? '...' : 'Check In'}</span>
             </button>
           )}
@@ -493,9 +489,9 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 e.stopPropagation();
                 onMarkCheckOut(guest);
               }}
-              className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+              className={`${CARD_ACTION_BTN_BASE} bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs disabled:opacity-60`}
             >
-              <LogOut className="w-3.5 h-3.5 stroke-[2.5]" />
+              <LogOut className="w-4 h-4 stroke-[2.5] shrink-0" />
               <span>{isLoading ? '...' : 'Check Out'}</span>
             </button>
           )}
@@ -504,10 +500,10 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
           <button
             type="button"
             onClick={handleDetailsClick}
-            className="px-4 sm:px-5 py-1.5 sm:py-2 rounded-full border border-blue-600 text-blue-600 hover:bg-blue-50/70 text-xs sm:text-sm font-semibold flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap shadow-2xs"
+            className={`${CARD_ACTION_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs`}
           >
             <span>View Details</span>
-            <ChevronRight className="w-4 h-4 text-blue-600" />
+            <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
           </button>
         </div>
       </div>

@@ -22,23 +22,40 @@ export function WhatControl({
 
   useEffect(() => {
     let mounted = true;
+    const applyTypes = (staysData) => {
+      const staysList = Array.isArray(staysData)
+        ? staysData
+        : (Array.isArray(staysData?.stays) ? staysData.stays : (Array.isArray(staysData?.data) ? staysData.data : []));
+
+      const availableTypes = new Set(
+        staysList.map((s) => (s.type || s.propertyType || '').toLowerCase().trim())
+      );
+
+      if (mounted) {
+        const filtered = ALL_TYPES.filter((t) =>
+          t.matchTypes.some((m) => availableTypes.has(m))
+        );
+        setActiveTypes(filtered.length > 0 ? filtered : ALL_TYPES);
+      }
+    };
+
     const fetchTypes = async () => {
       try {
-        const stays = await staysAPI.getStays();
-        const staysList = Array.isArray(stays)
-          ? stays
-          : (Array.isArray(stays?.stays) ? stays.stays : (Array.isArray(stays?.data) ? stays.data : []));
-
-        const availableTypes = new Set(
-          staysList.map((s) => (s.type || s.propertyType || '').toLowerCase().trim())
-        );
-
-        if (mounted) {
-          const filtered = ALL_TYPES.filter((t) =>
-            t.matchTypes.some((m) => availableTypes.has(m))
-          );
-          setActiveTypes(filtered.length > 0 ? filtered : ALL_TYPES);
+        const rawCache = sessionStorage.getItem('stayin_stays_cache');
+        if (rawCache) {
+          const cachedStays = JSON.parse(rawCache);
+          if (Array.isArray(cachedStays) && cachedStays.length > 0) {
+            applyTypes(cachedStays);
+            return;
+          }
         }
+      } catch {
+        // Ignore invalid cache and fetch from API
+      }
+
+      try {
+        const stays = await staysAPI.getStays({ summary: 'true' });
+        applyTypes(stays);
       } catch (err) {
         console.error('Error fetching what control types:', err);
         if (mounted) setActiveTypes(ALL_TYPES);

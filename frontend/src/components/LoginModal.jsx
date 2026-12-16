@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { z } from 'zod';
 import { useAuth } from '../context/AuthContext';
 import { authAPI, adminAPI } from '../services/api';
@@ -85,7 +85,7 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
 
       if (!hasProp && email) {
         try {
-          const check = await adminAPI.getHostByEmail(email);
+          const check = await adminAPI.getHostByEmail(email, { summary: 'true' });
           if (check?.hasProperty) {
             hasProp = true;
           }
@@ -142,6 +142,11 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
 
   const loginEmailRef = useRef(null);
   const registerNameRef = useRef(null);
+  const viewportRef = useRef(null);
+  const loginTabRef = useRef(null);
+  const registerTabRef = useRef(null);
+  const hasMeasuredHeightRef = useRef(false);
+  const shouldReduceMotion = useReducedMotion();
 
   // Sync initial configuration
   useEffect(() => {
@@ -155,6 +160,61 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
       setOtpDigits(['', '', '', '', '', '']);
     }
   }, [isOpen, initialRole]);
+
+  // Measure active tab height directly on the viewport element so the shared card fits cleanly without cascading re-renders
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      hasMeasuredHeightRef.current = false;
+      return;
+    }
+
+    const viewportEl = viewportRef.current;
+    const activeEl = isRegisterMode ? registerTabRef.current : loginTabRef.current;
+    if (!viewportEl || !activeEl) return;
+
+    const applyHeight = () => {
+      const nextHeight = activeEl.offsetHeight;
+      if (nextHeight > 0) {
+        viewportEl.style.height = `${nextHeight}px`;
+      }
+    };
+
+    let rafId = null;
+    if (!hasMeasuredHeightRef.current) {
+      viewportEl.style.transition = 'none';
+      applyHeight();
+      hasMeasuredHeightRef.current = true;
+      rafId = window.requestAnimationFrame(() => {
+        if (viewportRef.current) {
+          viewportRef.current.style.transition = '';
+        }
+      });
+    } else {
+      applyHeight();
+    }
+
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        applyHeight();
+      });
+      observer.observe(activeEl);
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (observer) observer.disconnect();
+    };
+  }, [
+    isOpen,
+    isRegisterMode,
+    isOtpMode,
+    isForgotMode,
+    accountType,
+    errorMessage,
+    successMessage,
+    promptMessage,
+  ]);
 
   // Escape key handler to close modal cleanly
   useEffect(() => {
@@ -584,96 +644,103 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
               )}
             </header>
 
-            {/* Sliding Track Viewport */}
-            <div className="relative w-full overflow-hidden py-3 px-1 -my-3 -mx-1">
-              <motion.div
-                className="flex w-[200%] items-start will-change-transform"
-                animate={{ x: isRegisterMode ? '-50%' : '0%' }}
-                transition={{
-                  duration: 0.45,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
+            {/* Single Unified Card Surface (shadow sits directly on the modal backdrop with zero clipping) */}
+            <div className="relative w-full rounded-[30px] sm:rounded-[32px] border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-hidden">
+              <div
+                ref={viewportRef}
+                className="w-full overflow-hidden transition-[height] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
               >
-                {/* TAB 1: LOGIN */}
-                <LoginFormTab
-                  isRegisterMode={isRegisterMode}
-                  isOtpMode={isOtpMode}
-                  otpPurpose={otpPurpose}
-                  isForgotMode={isForgotMode}
-                  setIsForgotMode={setIsForgotMode}
-                  accountType={accountType}
-                  setAccountType={setAccountType}
-                  promptMessage={promptMessage}
-                  errorMessage={errorMessage}
-                  setErrorMessage={setErrorMessage}
-                  successMessage={successMessage}
-                  setSuccessMessage={setSuccessMessage}
-                  forgotEmail={forgotEmail}
-                  setForgotEmail={setForgotEmail}
-                  formData={formData}
-                  handleInputChange={handleInputChange}
-                  showLoginPassword={showLoginPassword}
-                  setShowLoginPassword={setShowLoginPassword}
-                  rememberDevice={rememberDevice}
-                  setRememberDevice={setRememberDevice}
-                  isSubmitting={isSubmitting}
-                  handleSubmit={handleSubmit}
-                  handleForgotPasswordSubmit={handleForgotPasswordSubmit}
-                  handleGoogleSuccess={handleGoogleSuccess}
-                  handleGoogleError={handleGoogleError}
-                  GOOGLE_CLIENT_ID={GOOGLE_CLIENT_ID}
-                  loginEmailRef={loginEmailRef}
-                  otpEmail={otpEmail}
-                  otpDigits={otpDigits}
-                  otpCountdown={otpCountdown}
-                  isResending={isResending}
-                  isVerifyingOtp={isVerifyingOtp}
-                  handleVerifyOtp={handleVerifyOtp}
-                  handleResendOtp={handleResendOtp}
-                  handleOtpDigitChange={handleOtpDigitChange}
-                  handleOtpKeyDown={handleOtpKeyDown}
-                  handleOtpPaste={handleOtpPaste}
-                  otpInputRefs={otpInputRefs}
-                  setIsOtpMode={setIsOtpMode}
-                />
+                <motion.div
+                  className="flex w-[200%] items-start will-change-transform"
+                  animate={{ x: isRegisterMode ? '-50%' : '0%' }}
+                  transition={{
+                    duration: shouldReduceMotion ? 0 : 0.45,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                >
+                  {/* TAB 1: LOGIN */}
+                  <LoginFormTab
+                    tabRef={loginTabRef}
+                    isRegisterMode={isRegisterMode}
+                    isOtpMode={isOtpMode}
+                    otpPurpose={otpPurpose}
+                    isForgotMode={isForgotMode}
+                    setIsForgotMode={setIsForgotMode}
+                    accountType={accountType}
+                    setAccountType={setAccountType}
+                    promptMessage={promptMessage}
+                    errorMessage={errorMessage}
+                    setErrorMessage={setErrorMessage}
+                    successMessage={successMessage}
+                    setSuccessMessage={setSuccessMessage}
+                    forgotEmail={forgotEmail}
+                    setForgotEmail={setForgotEmail}
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                    showLoginPassword={showLoginPassword}
+                    setShowLoginPassword={setShowLoginPassword}
+                    rememberDevice={rememberDevice}
+                    setRememberDevice={setRememberDevice}
+                    isSubmitting={isSubmitting}
+                    handleSubmit={handleSubmit}
+                    handleForgotPasswordSubmit={handleForgotPasswordSubmit}
+                    handleGoogleSuccess={handleGoogleSuccess}
+                    handleGoogleError={handleGoogleError}
+                    GOOGLE_CLIENT_ID={GOOGLE_CLIENT_ID}
+                    loginEmailRef={loginEmailRef}
+                    otpEmail={otpEmail}
+                    otpDigits={otpDigits}
+                    otpCountdown={otpCountdown}
+                    isResending={isResending}
+                    isVerifyingOtp={isVerifyingOtp}
+                    handleVerifyOtp={handleVerifyOtp}
+                    handleResendOtp={handleResendOtp}
+                    handleOtpDigitChange={handleOtpDigitChange}
+                    handleOtpKeyDown={handleOtpKeyDown}
+                    handleOtpPaste={handleOtpPaste}
+                    otpInputRefs={otpInputRefs}
+                    setIsOtpMode={setIsOtpMode}
+                  />
 
-                {/* TAB 2: REGISTER */}
-                <RegisterFormTab
-                  isRegisterMode={isRegisterMode}
-                  isOtpMode={isOtpMode}
-                  otpPurpose={otpPurpose}
-                  accountType={accountType}
-                  setAccountType={setAccountType}
-                  errorMessage={errorMessage}
-                  setErrorMessage={setErrorMessage}
-                  successMessage={successMessage}
-                  formData={formData}
-                  handleInputChange={handleInputChange}
-                  handleNameChange={handleNameChange}
-                  showRegisterPassword={showRegisterPassword}
-                  setShowRegisterPassword={setShowRegisterPassword}
-                  showConfirmPassword={showConfirmPassword}
-                  setShowConfirmPassword={setShowConfirmPassword}
-                  isSubmitting={isSubmitting}
-                  handleSubmit={handleSubmit}
-                  handleGoogleSuccess={handleGoogleSuccess}
-                  handleGoogleError={handleGoogleError}
-                  GOOGLE_CLIENT_ID={GOOGLE_CLIENT_ID}
-                  registerNameRef={registerNameRef}
-                  otpEmail={otpEmail}
-                  otpDigits={otpDigits}
-                  otpCountdown={otpCountdown}
-                  isResending={isResending}
-                  isVerifyingOtp={isVerifyingOtp}
-                  handleVerifyOtp={handleVerifyOtp}
-                  handleResendOtp={handleResendOtp}
-                  handleOtpDigitChange={handleOtpDigitChange}
-                  handleOtpKeyDown={handleOtpKeyDown}
-                  handleOtpPaste={handleOtpPaste}
-                  otpInputRefs={otpInputRefs}
-                  setIsOtpMode={setIsOtpMode}
-                />
-              </motion.div>
+                  {/* TAB 2: REGISTER */}
+                  <RegisterFormTab
+                    tabRef={registerTabRef}
+                    isRegisterMode={isRegisterMode}
+                    isOtpMode={isOtpMode}
+                    otpPurpose={otpPurpose}
+                    accountType={accountType}
+                    setAccountType={setAccountType}
+                    errorMessage={errorMessage}
+                    setErrorMessage={setErrorMessage}
+                    successMessage={successMessage}
+                    formData={formData}
+                    handleInputChange={handleInputChange}
+                    handleNameChange={handleNameChange}
+                    showRegisterPassword={showRegisterPassword}
+                    setShowRegisterPassword={setShowRegisterPassword}
+                    showConfirmPassword={showConfirmPassword}
+                    setShowConfirmPassword={setShowConfirmPassword}
+                    isSubmitting={isSubmitting}
+                    handleSubmit={handleSubmit}
+                    handleGoogleSuccess={handleGoogleSuccess}
+                    handleGoogleError={handleGoogleError}
+                    GOOGLE_CLIENT_ID={GOOGLE_CLIENT_ID}
+                    registerNameRef={registerNameRef}
+                    otpEmail={otpEmail}
+                    otpDigits={otpDigits}
+                    otpCountdown={otpCountdown}
+                    isResending={isResending}
+                    isVerifyingOtp={isVerifyingOtp}
+                    handleVerifyOtp={handleVerifyOtp}
+                    handleResendOtp={handleResendOtp}
+                    handleOtpDigitChange={handleOtpDigitChange}
+                    handleOtpKeyDown={handleOtpKeyDown}
+                    handleOtpPaste={handleOtpPaste}
+                    otpInputRefs={otpInputRefs}
+                    setIsOtpMode={setIsOtpMode}
+                  />
+                </motion.div>
+              </div>
             </div>
           </motion.div>
         </div>

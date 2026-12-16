@@ -1,4 +1,5 @@
 import { emitToHost, emitToAdmin, emitToGlobal } from '../services/socketService.js';
+import { invalidateStayCache } from '../utils/stayCache.js';
 /**
  * Intelligently extracts the credited deposit amount from a bank statement line
  */
@@ -375,6 +376,7 @@ export async function getHostSubscriptionStatus(req, res, next) {
           { _id: stay._id },
           { $set: { 'subscription.status': 'EXPIRED', isPublished: false } }
         );
+        invalidateStayCache();
       }
     }
 
@@ -961,6 +963,7 @@ export async function verifySubscriptionRequest(req, res, next) {
             { hostId: host._id },
             { $set: { isPublished: false, 'subscription.status': 'EXPIRED' } }
           );
+          invalidateStayCache();
         }
       }
 
@@ -1152,6 +1155,7 @@ export async function deleteSubscriptionRequest(req, res, next) {
               { hostId: host._id },
               { $set: { isPublished: false, 'subscription.status': 'NONE' } }
             );
+            invalidateStayCache();
           }
         }
       }
@@ -1195,6 +1199,7 @@ export async function deleteAllSubscriptionRequests(req, res, next) {
             { hostId: host._id },
             { $set: { isPublished: false, 'subscription.status': 'NONE' } }
           );
+          invalidateStayCache();
         }
       }
     }
@@ -1328,6 +1333,7 @@ export async function bulkRejectSubscriptions(req, res, next) {
             { hostId: host._id },
             { $set: { isPublished: false, 'subscription.status': 'EXPIRED' } }
           );
+          invalidateStayCache();
         }
       }
 

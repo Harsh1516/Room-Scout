@@ -143,11 +143,11 @@ export function HostDashboardNavbar({
               type="button"
               onClick={() => navigate('/host/subscription')}
               data-no-hover="true"
-              className="hidden sm:inline-flex items-center justify-center h-[54px] sm:h-[56px] px-4.5 sm:px-5.5 gap-2 rounded-full bg-white text-slate-800 text-sm sm:text-base font-semibold shadow-sm border border-slate-200/90 hover:bg-[#f7f4ee] transition-all cursor-pointer select-none active:scale-95 shrink-0"
+              className="hidden sm:inline-flex items-center justify-center h-[54px] sm:h-[56px] px-4.5 sm:px-5.5 gap-2 rounded-full bg-purple-100/90 backdrop-blur-md text-purple-800 text-sm sm:text-base font-semibold shadow-sm border border-purple-200/90 hover:bg-purple-200/70 transition-all cursor-pointer select-none active:scale-95 shrink-0"
               title="View Subscription & Purchase Plans"
             >
               <svg
-                className="w-4 h-4 sm:w-5 sm:h-5 text-slate-800 fill-none stroke-current stroke-[2] shrink-0"
+                className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 fill-none stroke-current stroke-[2] shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -188,7 +188,7 @@ export function HostDashboardNavbar({
             type="button"
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
-            className="relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 text-slate-800 text-xs sm:text-sm font-semibold shadow-sm tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:bg-[#f7f4ee]"
+            className="relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-purple-100/90 backdrop-blur-md border border-purple-200/90 text-purple-800 text-xs sm:text-sm font-semibold shadow-sm tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:bg-purple-200/70"
             title="View Active Subscription Plan"
             aria-label={planDisplayText}
           >
@@ -331,7 +331,7 @@ export function HostDashboardNavbar({
             type="button"
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
-            className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-4.5 sm:px-5.5 h-[54px] sm:h-[56px] rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 text-slate-800 text-sm sm:text-base font-semibold shadow-md sm:shadow-sm hover:bg-[#f7f4ee] transition-all cursor-pointer select-none active:scale-95 shrink-0"
+            className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-4.5 sm:px-5.5 h-[54px] sm:h-[56px] rounded-full bg-purple-100/90 backdrop-blur-md border border-purple-200/90 text-purple-800 text-sm sm:text-base font-semibold shadow-md sm:shadow-sm hover:bg-purple-200/70 transition-all cursor-pointer select-none active:scale-95 shrink-0"
             title="View Subscription & Plan Details"
             aria-label={planDisplayText}
           >

@@ -9,7 +9,8 @@ import { Booking } from '../models/Booking.js';
 import { Wishlist } from '../models/Wishlist.js';
 import { Payment } from '../models/Payment.js';
 import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authMiddleware.js';
-import { uploadSecureImage } from '../utils/imageSecurity.js';
+import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
+import { invalidateStayCache } from '../utils/stayCache.js';
 import { isBookingRequestExpired } from './bookingController.js';
 import { sendPropertyApprovedToHostEmail } from '../services/emailService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
@@ -226,6 +227,31 @@ export const getHosts = async (req, res, next) => {
   }
 };
 
+export const HOST_SUMMARY_SELECT =
+  '_id name email phone avatar role status isEmailVerified subscription accountId';
+export const HOST_STAY_SUMMARY_SELECT = '_id title type status isPublished isApproved';
+
+export function buildHostSummaryResponse(host, staySummary) {
+  if (!host) {
+    return { success: true, hasProperty: false, host: null, stay: null };
+  }
+  return {
+    success: true,
+    hasProperty: Boolean(staySummary),
+    host: {
+      ...host,
+      _id: host._id.toString(),
+      status: host.status,
+    },
+    stay: staySummary
+      ? {
+          ...staySummary,
+          _id: staySummary._id.toString(),
+        }
+      : null,
+  };
+}
+
 // @desc    Get host by email
 // @route   GET /api/admin/hosts/by-email/:email
 // @access  Public / Admin
@@ -245,6 +271,23 @@ export const getHostByEmail = async (req, res, next) => {
         success: false,
         message: 'Access denied: You are not authorized to view another host account profile.',
       });
+    }
+
+    const isSummary = String(req.query.summary || '').toLowerCase() === 'true';
+    if (isSummary) {
+      const host = await Host.findOne({ email: cleanEmail })
+        .select(HOST_SUMMARY_SELECT)
+        .lean();
+
+      if (!host) {
+        return res.json(buildHostSummaryResponse(null, null));
+      }
+
+      const staySummary = await Stay.findOne({ hostId: host._id })
+        .select(HOST_STAY_SUMMARY_SELECT)
+        .lean();
+
+      return res.json(buildHostSummaryResponse(host, staySummary));
     }
 
     const host = await Host.findOne({ email: cleanEmail }).lean();
@@ -537,23 +580,7 @@ export const createHost = async (req, res, next) => {
 
     const resolvedRoomRates =
       roomRates !== undefined
-        ? Array.isArray(roomRates)
-          ? roomRates.map((rr) => {
-              const normalizedPhotos = Array.isArray(rr.photos)
-                ? rr.photos
-                : (rr.photos && typeof rr.photos === 'object' ? Object.entries(rr.photos).map(([label, url]) => ({ label, url })) : []);
-              return {
-                ...(rr._id && mongoose.Types.ObjectId.isValid(rr._id) ? { _id: rr._id } : {}),
-                id: rr.id || (rr._id ? String(rr._id) : undefined),
-                type: rr.type,
-                price: rr.price,
-                rateUnit: rr.rateUnit,
-                capacity: Number(rr.capacity) || 1,
-                photos: normalizedPhotos,
-                images: [],
-              };
-            })
-          : []
+        ? await uploadRoomRatesMedia(roomRates, 'stayin/rooms')
         : (existingStay?.roomRates || []);
 
     const resolvedRooms =
@@ -651,6 +678,7 @@ export const createHost = async (req, res, next) => {
       { $set: stayPayload },
       { upsert: true, new: true }
     );
+    invalidateStayCache();
     const updatedStayObj = updatedStay
       ? withDynamicStayRating(typeof updatedStay.toObject === 'function' ? updatedStay.toObject() : updatedStay)
       : null;
@@ -739,6 +767,7 @@ export const bulkApproveHosts = async (req, res, next) => {
         { $set: { isApproved: true } }
       ),
     ]);
+    invalidateStayCache();
 
     hostIds.forEach((hId) => {
       emitToHost(hId, 'host:approved', { status: 'Approved' });
@@ -1056,6 +1085,7 @@ export const deleteHost = async (req, res, next) => {
       await Booking.deleteMany({ hostId: host._id });
       await Payment.deleteMany({ hostId: host._id });
     }
+    invalidateStayCache();
 
     return res.json({
       success: true,

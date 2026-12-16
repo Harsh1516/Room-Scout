@@ -1,6 +1,6 @@
-import { calculateDistanceKm, resolveStayCoordinates } from '../utils/geoUtils';
 import { computeStayRating } from '../utils/ratingUtils';
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { staysAPI } from '../services/api';
 import { getSocket } from '../services/socket';
 
@@ -26,6 +26,8 @@ const getHostResponseTimeMs = (stay) => {
 };
 
 export function useStaySearch() {
+ const location = useLocation();
+ const isSearchRoute = location.pathname.startsWith('/search');
  const [allStays, setAllStays] = useState(() => {
  if (memoryCacheStays && Array.isArray(memoryCacheStays)) {
  return memoryCacheStays;
@@ -117,61 +119,83 @@ export function useStaySearch() {
  }
  }, []);
 
- useEffect(() => {
- fetchStaysFromAPI();
+  useEffect(() => {
+    let cancelled = false;
+    let idleTimerId = null;
 
- const handleSync = () => {
- memoryCacheStays = null;
- lastFetchTimestamp = 0;
- fetchStaysFromAPI(true);
- };
+    const runInitialFetch = () => {
+      if (!cancelled) {
+        fetchStaysFromAPI();
+      }
+    };
 
- // ── Instant 0ms WebSocket Real-Time Listener ──
- const socket = getSocket();
- const handleRealtimeStaySync = () => {
- handleSync();
- };
+    if (isSearchRoute || (memoryCacheStays && memoryCacheStays.length > 0)) {
+      Promise.resolve().then(runInitialFetch);
+    } else {
+      // Defer background catalog warm-up on landing routes so RecentlyAdded & public-stats load first
+      idleTimerId = window.setTimeout(runInitialFetch, 900);
+    }
 
- socket.on('stay:updated', handleRealtimeStaySync);
- socket.on('stay:availability_changed', handleRealtimeStaySync);
- socket.on('host:approved', handleRealtimeStaySync);
+    const handleForceSync = () => {
+      memoryCacheStays = null;
+      lastFetchTimestamp = 0;
+      fetchStaysFromAPI(true);
+    };
 
- window.addEventListener('stayhub_rooms_updated', handleSync);
- window.addEventListener('stayhub_admin_sync', handleSync);
- window.addEventListener('focus', handleSync);
+    const handlePassiveSync = () => {
+      fetchStaysFromAPI(false);
+    };
 
- const handleVisibility = () => {
- if (document.visibilityState === 'visible') handleSync();
- };
- document.addEventListener('visibilitychange', handleVisibility);
+    // ── Instant 0ms WebSocket Real-Time Listener ──
+    const socket = getSocket();
+    const handleRealtimeStaySync = () => {
+      handleForceSync();
+    };
 
- let bc = null;
- try {
- if (typeof BroadcastChannel !== 'undefined') {
- bc = new BroadcastChannel('stayhub_live_channel');
- bc.onmessage = (event) => {
- if (
- event.data?.type === 'HOST_APPROVED' ||
- event.data?.type === 'STAY_UPDATED' ||
- event.data?.type === 'ROOMS_UPDATED'
- ) {
- handleSync();
- }
- };
- }
- } catch {}
+    socket.on('stay:updated', handleRealtimeStaySync);
+    socket.on('stay:availability_changed', handleRealtimeStaySync);
+    socket.on('host:approved', handleRealtimeStaySync);
 
- return () => {
- socket.off('stay:updated', handleRealtimeStaySync);
- socket.off('stay:availability_changed', handleRealtimeStaySync);
- socket.off('host:approved', handleRealtimeStaySync);
- window.removeEventListener('stayhub_rooms_updated', handleSync);
- window.removeEventListener('stayhub_admin_sync', handleSync);
- window.removeEventListener('focus', handleSync);
- document.removeEventListener('visibilitychange', handleVisibility);
- if (bc) bc.close();
- };
- }, [fetchStaysFromAPI]);
+    window.addEventListener('stayhub_rooms_updated', handleForceSync);
+    window.addEventListener('stayhub_admin_sync', handleForceSync);
+    window.addEventListener('focus', handlePassiveSync);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') handlePassiveSync();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let bc = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('stayhub_live_channel');
+        bc.onmessage = (event) => {
+          if (
+            event.data?.type === 'HOST_APPROVED' ||
+            event.data?.type === 'STAY_UPDATED' ||
+            event.data?.type === 'ROOMS_UPDATED'
+          ) {
+            handleForceSync();
+          }
+        };
+      }
+    } catch {
+      // ignore BroadcastChannel errors
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleTimerId !== null) window.clearTimeout(idleTimerId);
+      socket.off('stay:updated', handleRealtimeStaySync);
+      socket.off('stay:availability_changed', handleRealtimeStaySync);
+      socket.off('host:approved', handleRealtimeStaySync);
+      window.removeEventListener('stayhub_rooms_updated', handleForceSync);
+      window.removeEventListener('stayhub_admin_sync', handleForceSync);
+      window.removeEventListener('focus', handlePassiveSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (bc) bc.close();
+    };
+  }, [fetchStaysFromAPI, isSearchRoute]);
 
  // Insert or update newly published stay directly in state & memory cache
  const addNewStay = (newStay) => {

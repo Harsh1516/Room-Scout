@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { staysAPI } from '../../services/api';
@@ -7,38 +7,66 @@ import { triggerGlobalLoader } from '../common/DotGridWaveLoader';
 export function HeroSection() {
   const navigate = useNavigate();
 
+  const lastFetchAtRef = useRef(0);
+
   const [stats, setStats] = useState(() => {
     let cachedStaysCount = null;
+    let cachedBookedCount = null;
     try {
-      const cached =
-        sessionStorage.getItem('stayin_stays_cache') ||
-        sessionStorage.getItem('stayhub_stays_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          cachedStaysCount = parsed.length;
+      const rawStats = sessionStorage.getItem('stayin_public_stats_cache');
+      if (rawStats) {
+        const parsedStats = JSON.parse(rawStats);
+        if (parsedStats && typeof parsedStats.totalStays === 'number') {
+          cachedStaysCount = parsedStats.totalStays;
+          cachedBookedCount = Number(parsedStats.onlineUsersBooked ?? 0);
+        }
+      }
+      if (cachedStaysCount === null) {
+        const cached =
+          sessionStorage.getItem('stayin_stays_cache') ||
+          sessionStorage.getItem('stayhub_stays_cache');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cachedStaysCount = parsed.length;
+          }
         }
       }
     } catch { /* ignore cache parse error */ }
 
     return {
       staysCount: cachedStaysCount,
-      onlineUsersBooked: null,
+      onlineUsersBooked: cachedBookedCount,
       loading: cachedStaysCount === null,
     };
   });
   useEffect(() => {
     let mounted = true;
 
-    const loadStats = async (isBackground = false) => {
+    const loadStats = async (isBackground = false, force = false) => {
+      const now = Date.now();
+      if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 30 * 1000) {
+        return;
+      }
+
       try {
         const res = await staysAPI.getPublicStats();
         if (res && res.success && mounted) {
+          const totalStays = Number(res.totalStays ?? 0);
+          const onlineUsersBooked = Number(res.onlineUsersBooked ?? 0);
+          const typeCounts = res.typeCounts && typeof res.typeCounts === 'object' ? res.typeCounts : null;
+          lastFetchAtRef.current = Date.now();
           setStats({
-            staysCount: Number(res.totalStays ?? 0),
-            onlineUsersBooked: Number(res.onlineUsersBooked ?? 0),
+            staysCount: totalStays,
+            onlineUsersBooked,
             loading: false,
           });
+          try {
+            sessionStorage.setItem(
+              'stayin_public_stats_cache',
+              JSON.stringify({ totalStays, onlineUsersBooked, typeCounts })
+            );
+          } catch { /* ignore */ }
           return;
         }
       } catch (err) {
@@ -47,13 +75,14 @@ export function HeroSection() {
 
       // Graceful fallback: fetch stays directly from stays API if public stats route is ever unavailable
       try {
-        const staysData = await staysAPI.getStays();
+        const staysData = await staysAPI.getStays({ summary: 'true' });
         const list = Array.isArray(staysData)
           ? staysData
           : Array.isArray(staysData?.stays)
           ? staysData.stays
           : [];
         if (mounted) {
+          lastFetchAtRef.current = Date.now();
           setStats((prev) => ({
             staysCount: list.length,
             onlineUsersBooked: prev.onlineUsersBooked ?? 0,
@@ -68,18 +97,19 @@ export function HeroSection() {
       }
     };
 
-    loadStats();
+    loadStats(false, true);
 
-    const handleSync = () => loadStats(true);
+    const handleForceSync = () => loadStats(true, true);
+    const handlePassiveSync = () => loadStats(true, false);
 
-    window.addEventListener('stayhub_rooms_updated', handleSync);
-    window.addEventListener('stayhub_slots_updated', handleSync);
-    window.addEventListener('stayhub_admin_sync', handleSync);
-    window.addEventListener('stayhub_my_bookings_updated', handleSync);
-    window.addEventListener('focus', handleSync);
+    window.addEventListener('stayhub_rooms_updated', handleForceSync);
+    window.addEventListener('stayhub_slots_updated', handleForceSync);
+    window.addEventListener('stayhub_admin_sync', handleForceSync);
+    window.addEventListener('stayhub_my_bookings_updated', handleForceSync);
+    window.addEventListener('focus', handlePassiveSync);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') loadStats(true);
+      if (document.visibilityState === 'visible') handlePassiveSync();
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -87,16 +117,17 @@ export function HeroSection() {
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         bc = new BroadcastChannel('stayhub_live_channel');
-        bc.onmessage = () => loadStats(true);
+        bc.onmessage = () => handleForceSync();
       }
     } catch { /* ignore broadcast channel error */ }
 
     return () => {
-      window.removeEventListener('stayhub_rooms_updated', handleSync);
-      window.removeEventListener('stayhub_slots_updated', handleSync);
-      window.removeEventListener('stayhub_admin_sync', handleSync);
-      window.removeEventListener('stayhub_my_bookings_updated', handleSync);
-      window.removeEventListener('focus', handleSync);
+      mounted = false;
+      window.removeEventListener('stayhub_rooms_updated', handleForceSync);
+      window.removeEventListener('stayhub_slots_updated', handleForceSync);
+      window.removeEventListener('stayhub_admin_sync', handleForceSync);
+      window.removeEventListener('stayhub_my_bookings_updated', handleForceSync);
+      window.removeEventListener('focus', handlePassiveSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (bc) bc.close();
     };

@@ -10,6 +10,7 @@ import { generateToken } from '../middleware/authMiddleware.js';
 import { sendPasswordResetEmail, testEmailConnection, sendEmailVerificationOtp, getTransporter } from '../services/emailService.js';
 import { EmailOtp } from '../models/EmailOtp.js';
 import { uploadSecureImage } from '../utils/imageSecurity.js';
+import { invalidateStayCache } from '../utils/stayCache.js';
 import { OAuth2Client } from 'google-auth-library';
 
 // Generate random 6-digit OTP for email verification
@@ -1103,6 +1104,7 @@ export const deleteAccount = async (req, res, next) => {
 
       await Host.findByIdAndDelete(userId);
       await Stay.deleteMany({ hostId: userId });
+      invalidateStayCache();
       await Booking.deleteMany({ hostId: userId });
       await Payment.deleteMany({ hostId: userId });
       if (stayIds.length > 0) {

@@ -1,46 +1,110 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { staysAPI } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { PropertyCard } from '../common/PropertyCard';
 import { HorizontalCarousel } from '../common/HorizontalCarousel';
 import { ScrollReveal } from '../common/ScrollReveal';
 import { triggerGlobalLoader } from '../common/DotGridWaveLoader';
 
+const RECENT_STAYS_CACHE_KEY = 'stayin_recent_stays_cache';
+const RECENT_CACHE_TTL_MS = 30 * 1000;
+let memoryRecentStays = null;
+let lastRecentFetchAt = 0;
+
+function readCachedRecentStays() {
+  if (Array.isArray(memoryRecentStays) && memoryRecentStays.length > 0) {
+    return memoryRecentStays;
+  }
+  try {
+    const rawRecent = sessionStorage.getItem(RECENT_STAYS_CACHE_KEY);
+    if (rawRecent) {
+      const parsed = JSON.parse(rawRecent);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        memoryRecentStays = parsed.slice(0, 6);
+        return memoryRecentStays;
+      }
+    }
+    const rawAll =
+      sessionStorage.getItem('stayin_stays_cache') ||
+      sessionStorage.getItem('stayhub_stays_cache');
+    if (rawAll) {
+      const parsedAll = JSON.parse(rawAll);
+      if (Array.isArray(parsedAll) && parsedAll.length > 0) {
+        memoryRecentStays = parsedAll.slice(0, 6);
+        return memoryRecentStays;
+      }
+    }
+  } catch {
+    // ignore cache parse errors
+  }
+  return [];
+}
+
 export function RecentlyAdded({ onStayClick, onBookClick }) {
   const navigate = useNavigate();
-  const [recentStays, setRecentStays] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [recentStays, setRecentStays] = useState(() => readCachedRecentStays());
+  const [loading, setLoading] = useState(() => readCachedRecentStays().length === 0);
+  const hasCachedRef = useRef(recentStays.length > 0);
 
-  const loadStays = async (isBackground = false) => {
+  const loadStays = useCallback(async ({ isBackground = false, force = false } = {}) => {
+    const now = Date.now();
+    if (!force && memoryRecentStays && now - lastRecentFetchAt < RECENT_CACHE_TTL_MS) {
+      setLoading(false);
+      return;
+    }
+
     try {
-      if (!isBackground && recentStays.length === 0) setLoading(true);
-      const data = await staysAPI.getStays();
+      if (!isBackground && !hasCachedRef.current) setLoading(true);
+      const data = await staysAPI.getStays({ summary: 'true', limit: 6 });
       // Support both direct array and paginated backend envelope { stays: [...] }
       const list = Array.isArray(data)
         ? data
         : (Array.isArray(data?.stays) ? data.stays : (Array.isArray(data?.data) ? data.data : []));
 
-      setRecentStays(list.slice(0, 6));
+      const sliced = list.slice(0, 6);
+      memoryRecentStays = sliced;
+      lastRecentFetchAt = Date.now();
+      hasCachedRef.current = sliced.length > 0;
+      setRecentStays(sliced);
+
+      try {
+        sessionStorage.setItem(RECENT_STAYS_CACHE_KEY, JSON.stringify(sliced));
+      } catch {
+        // ignore storage quota errors
+      }
     } catch (err) {
       console.warn('Could not load recent stays from database:', err);
-      if (!isBackground) setRecentStays([]);
+      if (!isBackground && !hasCachedRef.current) setRecentStays([]);
     } finally {
-      if (!isBackground) setLoading(false);
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadStays();
+    loadStays({ isBackground: hasCachedRef.current, force: true });
 
-    const handleSync = () => loadStays(true);
+    const handleForceSync = () => {
+      lastRecentFetchAt = 0;
+      loadStays({ isBackground: true, force: true });
+    };
 
-    window.addEventListener('stayhub_rooms_updated', handleSync);
-    window.addEventListener('stayhub_admin_sync', handleSync);
-    window.addEventListener('stayhub_slots_updated', handleSync);
-    window.addEventListener('focus', handleSync);
+    const handlePassiveSync = () => {
+      loadStays({ isBackground: true, force: false });
+    };
+
+    const socket = getSocket();
+    socket.on('stay:updated', handleForceSync);
+    socket.on('stay:availability_changed', handleForceSync);
+    socket.on('host:approved', handleForceSync);
+
+    window.addEventListener('stayhub_rooms_updated', handleForceSync);
+    window.addEventListener('stayhub_admin_sync', handleForceSync);
+    window.addEventListener('stayhub_slots_updated', handleForceSync);
+    window.addEventListener('focus', handlePassiveSync);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') loadStays(true);
+      if (document.visibilityState === 'visible') handlePassiveSync();
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -54,21 +118,26 @@ export function RecentlyAdded({ onStayClick, onBookClick }) {
             event.data?.type === 'STAY_UPDATED' ||
             event.data?.type === 'ROOMS_UPDATED'
           ) {
-            loadStays(true);
+            handleForceSync();
           }
         };
       }
-    } catch {}
+    } catch {
+      // ignore BroadcastChannel errors
+    }
 
     return () => {
-      window.removeEventListener('stayhub_rooms_updated', handleSync);
-      window.removeEventListener('stayhub_admin_sync', handleSync);
-      window.removeEventListener('stayhub_slots_updated', handleSync);
-      window.removeEventListener('focus', handleSync);
+      socket.off('stay:updated', handleForceSync);
+      socket.off('stay:availability_changed', handleForceSync);
+      socket.off('host:approved', handleForceSync);
+      window.removeEventListener('stayhub_rooms_updated', handleForceSync);
+      window.removeEventListener('stayhub_admin_sync', handleForceSync);
+      window.removeEventListener('stayhub_slots_updated', handleForceSync);
+      window.removeEventListener('focus', handlePassiveSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (bc) bc.close();
     };
-  }, []);
+  }, [loadStays]);
 
   return (
     <section className="w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-12px_36px_rgba(0,0,0,0.08),0_-4px_14px_rgba(0,0,0,0.04)] pt-3.5 sm:pt-5 pb-8 sm:pb-16 px-4 sm:px-8 lg:px-16 2xl:px-24 relative z-20" id="listings">
@@ -152,6 +221,7 @@ export function RecentlyAdded({ onStayClick, onBookClick }) {
               >
                 <PropertyCard
                   stay={room}
+                  eager={idx < 2}
                   onStayClick={onStayClick}
                   onBookClick={onBookClick}
                 />

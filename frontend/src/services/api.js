@@ -421,13 +421,13 @@ export const paymentsAPI = {
 export const wishlistAPI = {
  getWishlist: () => request('/wishlist'),
 
- toggleWishlist: (stayOrId) => {
+ toggleWishlist: (stayOrId, action) => {
  const targetStayId = typeof stayOrId === 'string' ? stayOrId : stayOrId?._id;
  return request('/wishlist/toggle', {
  method: 'POST',
  body: JSON.stringify({
- stay: typeof stayOrId === 'object' ? stayOrId : undefined,
  stayId: targetStayId,
+ ...(action ? { action } : {}),
  }),
  });
  },
@@ -469,7 +469,12 @@ export const adminAPI = {
 
  getHosts: () => request('/enter/hosts'),
 
- getHostByEmail: (email) => request(`/enter/hosts/by-email/${encodeURIComponent(email)}`),
+  getHostByEmail: (email, params) => {
+    const query = params && Object.keys(params).length > 0
+      ? `?${new URLSearchParams(params).toString()}`
+      : '';
+    return request(`/enter/hosts/by-email/${encodeURIComponent(email)}${query}`);
+  },
 
  createHost: (hostData) =>
  request('/enter/hosts', {

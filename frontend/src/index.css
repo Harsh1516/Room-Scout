@@ -1098,6 +1098,21 @@ input:autofill:active {
   animation: bookedBorderFlash 1.8s ease-in-out infinite;
 }
 
+@keyframes selectedUserSlotBorderBlink {
+  0%, 100% {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 1.5px rgba(239, 68, 68, 0.32);
+  }
+  45%, 55% {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 1.5px rgba(239, 68, 68, 0.16);
+  }
+}
+
+.animate-red-white-border {
+  animation: selectedUserSlotBorderBlink 1.4s ease-in-out infinite;
+}
+
 /* Material Symbols Outlined font rules */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';

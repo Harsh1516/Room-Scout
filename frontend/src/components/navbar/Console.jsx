@@ -127,7 +127,7 @@ export function Console({
  transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
  className="flex items-center h-full shrink-0"
  >
- <div className="flex items-center h-full bg-[#e5e5e5] rounded-full shrink-0">
+ <div className="flex items-center h-full bg-white rounded-full shrink-0 shadow-2xs">
  {/* 1. What: Stay Type Selector */}
  <WhatControl
  selectedType={selectedType}
@@ -141,7 +141,7 @@ export function Console({
  onClose={() => setShowWhatPicker(false)}
  />
 
- <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-black/15 shrink-0 pointer-events-none" />
+ <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-slate-200 shrink-0 pointer-events-none" />
 
  {/* 2. Where: Destination & Map Selector */}
  <WhereControl
@@ -157,7 +157,7 @@ export function Console({
  onOpenMapModal={onOpenMapModal}
  />
 
- <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-black/15 shrink-0 pointer-events-none" />
+ <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-slate-200 shrink-0 pointer-events-none" />
 
  {/* 3. Who: Occupancy & Gender Selector */}
  <WhoControl

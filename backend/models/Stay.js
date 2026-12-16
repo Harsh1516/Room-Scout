@@ -291,6 +291,13 @@ staySchema.pre('findOneAndUpdate', function (next) {
 // ESR-Compliant Query Indexes for MongoDB Atlas
 staySchema.index({ locationGeo: '2dsphere' });
 staySchema.index({ hostId: 1, isPublished: 1, createdAt: -1 });
+staySchema.index({
+  isPublished: 1,
+  isApproved: 1,
+  'subscription.status': 1,
+  'subscription.expiresAt': 1,
+  createdAt: -1,
+});
 
 // High-concurrency compound indexes following ESR (Equality -> Sort -> Range)
 staySchema.index({

@@ -23,8 +23,11 @@ export function Left({
 
   useEffect(() => {
     let mounted = true;
-    if (isHostSession && user?.email) {
-      adminAPI.getHostByEmail(user.email)
+    const alreadyKnownApprovedHost = Boolean(
+      user?.hasProperty && (isHost || user?.status === 'Approved')
+    );
+    if (isHostSession && user?.email && !alreadyKnownApprovedHost) {
+      adminAPI.getHostByEmail(user.email, { summary: 'true' })
         .then((check) => {
           if (!mounted) return;
           if (check?.hasProperty || check?.host?.status === 'Approved') {
@@ -36,7 +39,7 @@ export function Left({
     return () => {
       mounted = false;
     };
-  }, [isHostSession, user?.email]);
+  }, [isHostSession, user?.email, user?.hasProperty, user?.status, isHost]);
 
   const hasHostProperty = Boolean(user?.hasProperty || isHost || hasFetchedHostProperty);
   const isHostWithProperty = isHostSession && hasHostProperty;
@@ -67,7 +70,7 @@ export function Left({
       navigate('/host/dashboard');
       return;
     }
- adminAPI.getHostByEmail(user?.email)
+ adminAPI.getHostByEmail(user?.email, { summary: 'true' })
  .then((check) => {
  if (check?.hasProperty) navigate('/host/dashboard');
  else navigate('/host/upload');

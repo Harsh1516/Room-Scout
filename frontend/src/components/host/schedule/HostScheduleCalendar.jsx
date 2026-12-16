@@ -535,6 +535,7 @@ export function HostScheduleCalendar({
  className={`w-full flex-1 flex flex-col select-none relative min-h-0 bg-transparent border-0 shadow-none ${forceLight ? 'pb-2' : 'pb-20 sm:pb-24'}`}
  >
 		{/* Room Detail Banner & Occupant + Add Guest Actions */}
+		{(!forceLight || typeof onOpenAddGuestModal === 'function') && (
 		<div className={`px-2.5 sm:px-4 py-2 sm:py-2.5 border-b relative z-10 w-full ${forceLight ? 'border-slate-100 bg-transparent' : 'max-xl:border-slate-100 max-xl:bg-transparent xl:border-white/15 xl:bg-white/10'}`}>
 			<div className="flex items-center justify-between w-full gap-2">
 				<div className="inline-flex items-center justify-center py-1 select-none min-w-0">
@@ -584,6 +585,7 @@ export function HostScheduleCalendar({
 				)}
 			</div>
 		</div>
+		)}
 
 		<div className={`px-1.5 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold w-full ${forceLight ? 'text-[#0b0b0b]' : 'max-xl:text-[#0b0b0b] xl:text-white'}`}>
 
@@ -824,7 +826,7 @@ export function HostScheduleCalendar({
  {isMonthly ? (
  <div className="space-y-4">
  <div className="w-full bg-transparent border-0 shadow-none p-0">
-							<div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+ <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
  {(() => {
  const roomCapacity = Math.max(
  1,
@@ -839,6 +841,7 @@ export function HostScheduleCalendar({
  );
  const isFullyBooked = occupiedCount >= roomCapacity;
  const isPartiallyBooked = occupiedCount > 0 && occupiedCount < roomCapacity;
+ const hasAnyBooked = isFullyBooked || isPartiallyBooked;
  const isSelected = selectedSlotIndices.includes(m.index);
  const isCurrentMonth = m.isCurrentMonth;
  const isLocked = (!isPropertyApproved || !isRoomSavedToDb) && !isFullyBooked && occupiedCount === 0;
@@ -890,6 +893,12 @@ export function HostScheduleCalendar({
  selectedBookedGuest?.bookingSource === 'ONLINE'
  );
 
+ const isBlinkingUserMonth = Boolean(
+ (isSelected && isUserRequestSelection) ||
+ (forceLight && isSelectedBookedMonth)
+ );
+ const showBookedMonthHighlight = hasAnyBooked || (forceLight && isSelectedBookedMonth);
+
  return (
  <button
  type="button"
@@ -902,36 +911,22 @@ export function HostScheduleCalendar({
  handleToggleSlotMonth(m.index);
  }
  }}
- className={`relative aspect-square p-1 sm:p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border select-none transition-all flex flex-col justify-between items-center text-center outline-none ${
+ className={`group relative aspect-square w-full p-2.5 sm:p-3 rounded-2xl select-none transition-all flex flex-col justify-between items-center text-center outline-none overflow-hidden bg-white ${
  isSelectedBookedMonth && !forceLight
  ? isSelectedMonthOnline
- ? 'animate-slot-flash border-2 font-medium shadow-md cursor-pointer'
- : 'animate-booked-slot-flash border-2 font-medium shadow-md cursor-pointer'
- : isFullyBooked
- ? forceLight
- ? 'bg-amber-50 text-amber-900 border-2 border-amber-400 cursor-pointer hover:border-amber-300'
- : 'max-xl:bg-amber-50 max-xl:text-amber-900 max-xl:border-2 max-xl:border-amber-400 text-white border-2 border-amber-400 cursor-pointer hover:border-amber-300'
+ ? 'animate-slot-flash border-2 border-orange-500 font-medium shadow-md cursor-pointer'
+ : 'animate-booked-slot-flash border-2 border-orange-500 font-medium shadow-md cursor-pointer'
+ : isBlinkingUserMonth
+ ? 'border-2 border-red-500 animate-red-white-border z-10 cursor-pointer'
  : isLocked
- ? 'bg-white/5 border border-dashed border-white/20 text-white/40 cursor-not-allowed opacity-50'
+ ? 'border border-dashed border-slate-300 text-slate-400 cursor-not-allowed opacity-60'
  : isSelected && !isUserRequestSelection
- ? 'bg-white text-[#1f1b16] border-2 border-slate-900 z-10 cursor-pointer shadow-sm'
- : isPartiallyBooked
- ? forceLight
- ? 'bg-amber-50/70 border-2 border-amber-300 text-amber-900 font-medium hover:border-amber-200 cursor-pointer'
- : 'max-xl:bg-amber-50/70 max-xl:border-2 max-xl:border-amber-300 max-xl:text-amber-900 xl:bg-amber-950/40 xl:border-2 xl:border-amber-300 xl:text-amber-100 font-medium hover:border-amber-200 cursor-pointer'
+ ? 'border-2 border-black z-10 cursor-pointer'
+ : hasAnyBooked
+ ? 'border border-orange-500 cursor-pointer'
  : isUserRequestSelection
- ? forceLight
- ? 'bg-white border border-slate-200/90 text-slate-900 cursor-default pointer-events-none'
- : 'bg-white/10 border border-white/20 text-white/40 cursor-not-allowed pointer-events-none'
- : forceLight
- ? 'bg-white border border-slate-200/90 shadow-xs text-slate-900 cursor-pointer active:scale-95'
- : 'max-xl:bg-white max-xl:border max-xl:border-slate-200/90 max-xl:shadow-xs xl:bg-white/15 xl:border xl:border-white/20 hover:border-white/40 hover:bg-white/25 text-white cursor-pointer shadow-xs active:scale-95'
- } ${
- isSelected && isUserRequestSelection
- ? '!border animate-border-flash z-10'
- : forceLight && isSelectedBookedMonth
- ? '!border-2 !border-orange-300 z-10'
- : ''
+ ? 'border border-slate-200 text-slate-900 cursor-default pointer-events-none'
+ : 'border border-slate-200 hover:border-slate-300 cursor-pointer active:scale-95'
  }`}
  >
  <span
@@ -942,22 +937,14 @@ export function HostScheduleCalendar({
  ? 'Click to select remaining available bed'
  : undefined
  }
- className={`text-[11px] sm:text-[12px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full tracking-tight truncate max-w-[95%] leading-snug ${
- isFullyBooked
- ? forceLight
- ? 'bg-amber-100 text-amber-800 border border-amber-300 font-medium'
- : 'max-xl:bg-amber-100 max-xl:text-amber-800 max-xl:border max-xl:border-amber-300 xl:bg-amber-400/25 xl:text-amber-100 xl:border xl:border-amber-300/60 font-medium'
- : isLocked
- ? 'bg-white/10 text-white/60'
+ className={`relative z-10 text-xs sm:text-sm font-bold px-3 py-1 rounded-full tracking-wide truncate max-w-[95%] leading-tight ${
+ isLocked
+ ? 'bg-slate-100 text-slate-500 border border-slate-200/80'
  : isSelected && !isUserRequestSelection
- ? 'bg-slate-900 text-white font-medium shadow-xs'
- : isPartiallyBooked
- ? forceLight
- ? 'bg-amber-100 text-amber-800 border border-amber-300'
- : 'max-xl:bg-amber-100 max-xl:text-amber-800 max-xl:border max-xl:border-amber-300 xl:bg-amber-400/30 xl:text-amber-100 xl:border xl:border-amber-300'
- : forceLight
- ? 'bg-slate-100 text-slate-700 border border-slate-200/80'
- : 'max-xl:bg-slate-100 max-xl:text-slate-700 max-xl:border max-xl:border-slate-200/80 xl:bg-emerald-400/25 xl:text-emerald-100 xl:border xl:border-emerald-400/40'
+ ? 'bg-slate-900 text-white shadow-xs'
+ : showBookedMonthHighlight
+ ? 'bg-orange-50 text-orange-600 border border-orange-200/80'
+ : 'bg-blue-50/70 text-blue-700 border border-blue-100'
  }`}>
  {isFullyBooked
  ? (roomCapacity > 1 ? `${roomCapacity}/${roomCapacity} Booked` : (primaryOccupant?.userName ? primaryOccupant.userName.split(' ')[0] : 'Booked'))
@@ -967,27 +954,30 @@ export function HostScheduleCalendar({
  ? 'Stay'
  : isPartiallyBooked
  ? `${occupiedCount}/${roomCapacity} Booked`
+ : forceLight && isSelectedBookedMonth
+ ? 'Selected'
  : 'Available'}
  </span>
 
- <div className="my-auto py-0.5 flex items-baseline justify-center gap-1.5 whitespace-nowrap">
- <span className={`text-base sm:text-lg md:text-xl font-bold leading-tight tracking-tight ${
+ <div className="relative z-10 my-auto flex flex-col items-center justify-center">
+ <span className={`text-[20px] sm:text-[23px] font-black leading-tight tracking-tight ${
  isSelected && !isUserRequestSelection
  ? 'text-[#1f1b16]'
- : forceLight
- ? 'text-slate-900'
- : 'max-xl:text-slate-900 text-white'
+ : showBookedMonthHighlight
+ ? 'text-slate-800'
+ : 'text-slate-900'
  }`}>{m.monthShort}</span>
- <span className={`text-xs sm:text-sm font-medium leading-tight ${
+ <span className={`text-sm sm:text-base font-bold leading-tight ${
  isSelected && !isUserRequestSelection
- ? 'text-slate-600 font-medium'
- : isFullyBooked
- ? forceLight ? 'text-amber-700' : 'max-xl:text-amber-700 text-amber-200'
- : forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'
+ ? 'text-slate-600'
+ : showBookedMonthHighlight
+ ? 'text-slate-400'
+ : 'text-slate-500'
  }`}>{m.year}</span>
  </div>
 
  {/* Person Occupancy Icons Matching Room Card Capacity */}
+ <div className="relative z-10">
  <PersonOccupancyGrid
  capacity={roomCapacity}
  occupiedCount={occupiedCount}
@@ -996,20 +986,22 @@ export function HostScheduleCalendar({
  ? Math.max(1, Number(requestedUserBooking?.personCount) || 1)
  : 0
  }
- requestedColor={forceLight ? 'text-[#1f1b16]' : 'max-xl:text-[#1f1b16] text-white'}
- className="py-1"
- iconClassName="w-4 h-4 sm:w-4.5 sm:h-4.5 stroke-[1.6]"
+ requestedColor="text-[#1f1b16]"
+ className="py-0.5"
+ iconClassName="w-4 h-4 sm:w-4.5 sm:h-4.5"
  occupiedColor={
  isSelected && !isUserRequestSelection
  ? 'text-[#1f1b16]'
- : isFullyBooked
- ? forceLight ? 'text-amber-600' : 'max-xl:text-amber-600 text-amber-300'
- : forceLight ? 'text-slate-800' : 'max-xl:text-slate-800 text-white'
+ : showBookedMonthHighlight
+ ? 'text-orange-500'
+ : 'text-slate-900'
  }
  vacantColor={
  isSelected && !isUserRequestSelection
  ? 'text-slate-400'
- : forceLight ? 'text-slate-300' : 'max-xl:text-slate-300 text-sky-100'
+ : showBookedMonthHighlight
+ ? 'text-orange-300'
+ : 'text-slate-300'
  }
  customTitle={
  isSelected && isUserRequestSelection
@@ -1017,6 +1009,7 @@ export function HostScheduleCalendar({
  : `${occupiedCount} of ${roomCapacity} slot${roomCapacity > 1 ? 's' : ''} occupied in ${m.monthShort} ${m.year} (solid = booked, outline = available)`
  }
  />
+ </div>
  </button>
  );
  });
@@ -1114,6 +1107,7 @@ export function HostScheduleCalendar({
  isWithinSelectedRange(slot.fullISO)
  )
  );
+ const isGuestRangeHighlight = Boolean(selectedBookedGuest && isWithinSelectedRange(slot.fullISO));
 
  const isOnlineBooking = Boolean(
  slotGuest?.isOnline === true ||
@@ -1160,8 +1154,24 @@ export function HostScheduleCalendar({
  const isReqSameAsPrev = isUserReqSelected && (selectedISOSet.has(prevDateISO) || selectedSlotIndices.includes(slot.index - 1));
  const isReqSameAsNext = isUserReqSelected && (selectedISOSet.has(nextDateISO) || selectedSlotIndices.includes(slot.index + 1));
 
- const connectPrev = isBooked ? isSameAsPrev : (isUserReqSelected ? isReqSameAsPrev : false);
- const connectNext = isBooked ? isSameAsNext : (isUserReqSelected ? isReqSameAsNext : false);
+ const isBlinkingUserDay = Boolean(forceLight && (isThisSlotSelectedGuest || isGuestRangeHighlight || isUserReqSelected));
+ const isPrevRangeDay = Boolean(forceLight && selectedBookedGuest && isWithinSelectedRange(prevDateISO));
+ const isNextRangeDay = Boolean(forceLight && selectedBookedGuest && isWithinSelectedRange(nextDateISO));
+
+ const connectPrev = isUserReqSelected
+ ? isReqSameAsPrev
+ : isBlinkingUserDay && isGuestRangeHighlight && !isBooked
+ ? isPrevRangeDay
+ : isBooked
+ ? isSameAsPrev
+ : false;
+ const connectNext = isUserReqSelected
+ ? isReqSameAsNext
+ : isBlinkingUserDay && isGuestRangeHighlight && !isBooked
+ ? isNextRangeDay
+ : isBooked
+ ? isSameAsNext
+ : false;
 
  const hasPrevInRow = dayOfWeek !== 0 && connectPrev;
  const hasNextInRow = dayOfWeek !== 6 && connectNext;
@@ -1172,24 +1182,30 @@ export function HostScheduleCalendar({
  const isSeparateNextBooking = (nextGuest && !isSameAsNext) || (nextGuest && isUserReqSelected);
 
  let boundaryGap = '';
- if (isBooked || isUserReqSelected) {
+ if (isBooked || isUserReqSelected || isBlinkingUserDay) {
  if (isSeparatePrevBooking && dayOfWeek !== 0) boundaryGap += ' pl-1';
  if (isSeparateNextBooking && dayOfWeek !== 6) boundaryGap += ' pr-1';
  }
 
+ const lightBorderTone = isBlinkingUserDay
+ ? 'border-red-500 animate-red-white-border z-10'
+ : forceLight
+ ? 'border-orange-500'
+ : 'border-amber-400';
+
  let capsuleTrack = 'mx-auto w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full aspect-square shrink-0';
- if (isBooked) {
+ if (isBooked || isBlinkingUserDay) {
  if ((hasPrevInRow || wrapsFromPrevRow) && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = 'w-full h-12.5 sm:h-13 rounded-none border-y-2 border-amber-400';
+ capsuleTrack = `w-full h-12.5 sm:h-13 rounded-none border-y-2 ${lightBorderTone}`;
  } else if ((hasPrevInRow || wrapsFromPrevRow) && !hasNextInRow) {
- capsuleTrack = 'w-full h-12.5 sm:h-13 rounded-r-full rounded-l-none border-y-2 border-r-2 border-amber-400';
+ capsuleTrack = `w-full h-12.5 sm:h-13 rounded-r-full rounded-l-none border-y-2 border-r-2 ${lightBorderTone}`;
  } else if (!hasPrevInRow && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = 'w-full h-12.5 sm:h-13 rounded-l-full rounded-r-none border-y-2 border-l-2 border-amber-400';
+ capsuleTrack = `w-full h-12.5 sm:h-13 rounded-l-full rounded-r-none border-y-2 border-l-2 ${lightBorderTone}`;
  } else {
- capsuleTrack = 'w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full mx-auto border-2 border-amber-400 aspect-square shrink-0';
+ capsuleTrack = `w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full mx-auto border-2 ${lightBorderTone} aspect-square shrink-0`;
  }
  } else if (isUserReqSelected) {
- const reqBorderClass = forceLight ? 'animate-border-flash' : 'border-sky-400';
+ const reqBorderClass = 'border-sky-400';
  if ((hasPrevInRow || wrapsFromPrevRow) && (hasNextInRow || wrapsToNextRow)) {
  capsuleTrack = `w-full h-12.5 sm:h-13 rounded-none border-y-2 ${reqBorderClass}`;
  } else if ((hasPrevInRow || wrapsFromPrevRow) && !hasNextInRow) {
@@ -1201,21 +1217,23 @@ export function HostScheduleCalendar({
  }
  }
 
- const capsuleBg = isThisSlotSelectedGuest
- ? forceLight
- ? 'text-slate-900 font-medium !border-orange-300'
- : isSelectedGuestOnline
+ const capsuleBg = isBlinkingUserDay
+ ? 'bg-white text-slate-900 font-semibold'
+ : isThisSlotSelectedGuest
+ ? isSelectedGuestOnline
  ? 'animate-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] font-medium shadow-md'
  : 'animate-booked-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] font-medium shadow-md'
  : isBooked
- ? 'bg-[#a86500] text-white font-semibold'
+ ? forceLight
+ ? 'bg-white text-slate-900 font-semibold'
+ : 'bg-[#a86500] text-white font-semibold'
  : isUserReqSelected
  ? forceLight
- ? 'bg-transparent text-slate-900'
+ ? 'bg-white text-slate-900'
  : 'animate-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] shadow-md'
  : '';
 
- const isCheckInDay = isBooked && !isSameAsPrev;
+ const isCheckInDay = (isBooked && !isSameAsPrev) || (forceLight && isBlinkingUserDay && isGuestRangeHighlight && !connectPrev);
 
  return (
  <div key={slot.fullISO} className={`flex items-center justify-center h-13 sm:h-14 relative w-full ${boundaryGap}`}>
@@ -1230,7 +1248,7 @@ export function HostScheduleCalendar({
  }
  }}
  className={`flex flex-col items-center justify-center select-none outline-none relative ${capsuleTrack} ${
- isBooked
+ isBooked || isBlinkingUserDay
  ? `${capsuleBg} cursor-pointer hover:brightness-105 active:scale-[0.98]`
  : isLocked
  ? 'border border-dashed border-white/20 text-white/40 cursor-not-allowed rounded-full font-normal'
@@ -1244,17 +1262,27 @@ export function HostScheduleCalendar({
  }`}
  >
  <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
- isSelected ? 'text-[#1f1b16]' : forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'
+ isSelected && !isUserRequestSelection ? 'text-[#1f1b16]' : forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'
  }`}>{slot.dayNum}</span>
  {isCheckInDay ? (
  <span
- className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full border border-amber-200 text-[#1f1b16] text-[12px] sm:text-[12.5px] leading-tight font-normal whitespace-nowrap shadow-xs"
- title={slotGuest?.userName || slotGuest?.guestName || ''}
+ className={`absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs ${
+ forceLight
+ ? 'bg-orange-50 border border-orange-200/80 text-orange-600'
+ : 'border border-amber-200 text-[#1f1b16]'
+ }`}
+ title={slotGuest?.userName || slotGuest?.guestName || selectedBookedGuest?.userName || ''}
  >
- {guestName}
+ {isBooked
+ ? guestName
+ : (selectedBookedGuest?.userName ? selectedBookedGuest.userName.split(' ')[0] : (selectedBookedGuest?.name ? selectedBookedGuest.name.split(' ')[0] : 'Booked'))}
  </span>
- ) : !forceLight && isUserReqSelected && !isReqSameAsPrev ? (
- <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1] text-[12px] sm:text-[12.5px] leading-tight font-normal whitespace-nowrap shadow-xs animate-badge-flash">
+ ) : isUserReqSelected && !isReqSameAsPrev ? (
+ <span className={`absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs ${
+ forceLight
+ ? 'bg-orange-50 border border-orange-200/80 text-orange-600'
+ : 'bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1] animate-badge-flash'
+ }`}>
  {requestedUserBooking?.userName ? requestedUserBooking.userName.split(' ')[0] : (requestedUserBooking?.fullName ? requestedUserBooking.fullName.split(' ')[0] : (requestedUserBooking?.guestName ? requestedUserBooking.guestName.split(' ')[0] : 'Requested'))}
  </span>
  ) : null}

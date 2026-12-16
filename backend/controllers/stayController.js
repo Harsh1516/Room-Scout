@@ -6,10 +6,15 @@ import { Stay, computeLowestStartingPrice } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
 import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/authMiddleware.js';
-import { uploadSecureImage } from '../utils/imageSecurity.js';
+import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { sendPropertySubmissionToAdminEmail } from '../services/emailService.js';
 import { emitToAdmin, emitToGlobal } from '../services/socketService.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
+import {
+  getCachedStayResponse,
+  setCachedStayResponse,
+  invalidateStayCache,
+} from '../utils/stayCache.js';
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -125,6 +130,43 @@ async function attachHostAvgResponseTimes(staysList) {
   return list;
 }
 
+export const SUMMARY_STAY_PROJECTION = {
+  _id: 1,
+  title: 1,
+  type: 1,
+  genderType: 1,
+  location: 1,
+  city: 1,
+  address: 1,
+  price: 1,
+  rateUnit: 1,
+  rating: 1,
+  reviewsCount: 1,
+  'reviews.rating': 1,
+  image: 1,
+  images: { $slice: 1 },
+  'roomRates.type': 1,
+  'roomRates.price': 1,
+  'roomRates.rateUnit': 1,
+  createdAt: 1,
+};
+
+export const PUBLIC_LIST_EXCLUSION_PROJECTION =
+  '-roomRates.photos -roomRates.images -upiSettings -revenueResetSettings -description -rules -reviews.comment -reviews.userAvatar';
+
+export function formatPublicStayForList(stay, { summary = false } = {}) {
+  const { reviews: _omitReviews, ...normalized } = withDynamicStayRating(stay);
+  if (summary) {
+    const coverImage = normalized.image || (Array.isArray(normalized.images) ? normalized.images[0] : '') || '';
+    const { images: _omitImages, ...summaryFields } = normalized;
+    return {
+      ...summaryFields,
+      image: coverImage,
+    };
+  }
+  return normalized;
+}
+
 // @desc    Get all published property stays with filters, sorting, and pagination
 // @route   GET /api/stays
 // @access  Public
@@ -144,15 +186,44 @@ export const getAllStays = async (req, res, next) => {
       page,
       limit,
       paginate,
+      summary,
     } = req.query;
 
+    const isSummary = summary === 'true';
     const mongoFilter = { isPublished: true, isApproved: true };
 
     // Public Visibility Guard: A stay is publicly visible ONLY if its host has an active, non-expired subscription
     const isCallerAdmin = isAdminUser(req) || req.isAdminKey;
-    if (!(isCallerAdmin && req.query.includeAll === 'true')) {
+    const isAdminBypass = Boolean(isCallerAdmin && req.query.includeAll === 'true');
+    if (!isAdminBypass) {
       mongoFilter['subscription.status'] = 'ACTIVE';
       mongoFilter['subscription.expiresAt'] = { $gt: new Date() };
+    }
+
+    const cacheKey = !isAdminBypass
+      ? `stays:${JSON.stringify({
+          location: location || '',
+          city: city || '',
+          type: type || '',
+          gender: gender || '',
+          minPrice: minPrice || '',
+          maxPrice: maxPrice || '',
+          minRating: minRating || '',
+          amenities: amenities || '',
+          query: query || '',
+          sort: sort || '',
+          page: page || '',
+          limit: limit || '',
+          paginate: paginate || '',
+          summary: isSummary ? '1' : '0',
+        })}`
+      : null;
+
+    if (cacheKey) {
+      const cached = getCachedStayResponse(cacheKey);
+      if (cached) {
+        return res.json(cached);
+      }
     }
 
     if (city && typeof city === 'string') {
@@ -214,22 +285,31 @@ export const getAllStays = async (req, res, next) => {
     else if (sort === 'rating-desc') sortOption = { rating: -1, reviewsCount: -1 };
     else if (sort === 'title-asc') sortOption = { title: 1 };
 
-    const staysQuery = Stay.find(mongoFilter)
-      .populate('hostId', 'name email phone avatar status createdAt')
-      .sort(sortOption)
-      .lean();
+    let staysQuery = Stay.find(mongoFilter);
+    if (isSummary) {
+      staysQuery = staysQuery.select(SUMMARY_STAY_PROJECTION);
+    } else {
+      staysQuery = staysQuery
+        .select(PUBLIC_LIST_EXCLUSION_PROJECTION)
+        .populate('hostId', 'name status createdAt');
+    }
+    staysQuery = staysQuery.sort(sortOption).lean();
 
     if (isPaginated) {
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
       const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 12));
-      const total = await Stay.countDocuments(mongoFilter);
+      const [total, rawPaginated] = await Promise.all([
+        Stay.countDocuments(mongoFilter),
+        staysQuery.skip((pageNum - 1) * limitNum).limit(limitNum),
+      ]);
       const totalPages = Math.ceil(total / limitNum) || 1;
 
-      const rawPaginated = await staysQuery.skip((pageNum - 1) * limitNum).limit(limitNum);
-      const paginatedStays = rawPaginated.map(withDynamicStayRating);
-      await attachHostAvgResponseTimes(paginatedStays);
+      const paginatedStays = rawPaginated.map((s) => formatPublicStayForList(s, { summary: isSummary }));
+      if (!isSummary) {
+        await attachHostAvgResponseTimes(paginatedStays);
+      }
 
-      return res.json({
+      const payload = {
         stays: paginatedStays,
         pagination: {
           total,
@@ -238,18 +318,23 @@ export const getAllStays = async (req, res, next) => {
           totalPages,
           hasMore: pageNum < totalPages,
         },
-      });
+      };
+      if (cacheKey) setCachedStayResponse(cacheKey, payload);
+      return res.json(payload);
     }
 
     const rawStays = await staysQuery;
-    let stays = rawStays.map(withDynamicStayRating);
+    let stays = rawStays.map((s) => formatPublicStayForList(s, { summary: isSummary }));
     if (parsedMinRating > 0) {
       stays = stays.filter((s) => s.reviewsCount > 0 && s.rating >= parsedMinRating);
     }
     if (sort === 'rating-desc') {
       stays.sort((a, b) => (b.rating - a.rating) || (b.reviewsCount - a.reviewsCount));
     }
-    await attachHostAvgResponseTimes(stays);
+    if (!isSummary) {
+      await attachHostAvgResponseTimes(stays);
+    }
+    if (cacheKey) setCachedStayResponse(cacheKey, stays);
     return res.json(stays);
   } catch (error) {
     return next(error);
@@ -466,22 +551,7 @@ export const createStay = async (req, res, next) => {
       images: processedImages,
       instagramVideoUrl: instagramVideoUrl || '',
       description: description || '',
-      roomRates: Array.isArray(roomRates)
-        ? roomRates.map((rr) => ({
-            ...(rr && rr._id && mongoose.Types.ObjectId.isValid(rr._id) ? { _id: rr._id } : {}),
-            id: rr?.id || (rr?._id ? String(rr._id) : undefined),
-            type: rr?.type,
-            price: rr?.price,
-            rateUnit: rr?.rateUnit,
-            capacity: Number(rr?.capacity) || 1,
-            photos: Array.isArray(rr?.photos)
-              ? rr.photos
-              : (rr?.photos && typeof rr.photos === 'object' ? Object.entries(rr.photos).map(([label, url]) => ({ label, url })) : []),
-            images: Array.isArray(rr?.images)
-              ? rr.images
-              : (Array.isArray(rr?.photos) ? rr.photos.map((p) => (typeof p === 'string' ? p : p.url)).filter(Boolean) : []),
-          }))
-        : [],
+      roomRates: await uploadRoomRatesMedia(roomRates, 'stayin/rooms'),
       rooms: Array.isArray(rooms) ? rooms : [],
       totalRooms: Array.isArray(rooms) ? rooms.length : 1,
       availableRooms: Array.isArray(rooms) ? rooms.filter((r) => r.status === 'Available').length : 1,
@@ -521,6 +591,7 @@ export const createStay = async (req, res, next) => {
     }
 
     const newStay = await Stay.create(stayPayload);
+    invalidateStayCache();
 
     // Real-time WebSocket update to Admin & Global so admin sees new property immediately
     emitToAdmin('admin:host_updated', {
@@ -582,6 +653,7 @@ export const addReviewToStay = async (req, res, next) => {
     stay.reviewsCount = dynamic.reviewsCount;
     stay.rating = dynamic.rating;
     await stay.save();
+    invalidateStayCache();
 
     return res.status(201).json({
       message: 'Review added successfully',
@@ -631,6 +703,7 @@ export const updateReviewInStay = async (req, res, next) => {
     stay.reviewsCount = dynamic.reviewsCount;
     stay.rating = dynamic.rating;
     await stay.save();
+    invalidateStayCache();
 
     return res.json({
       success: true,
@@ -678,6 +751,7 @@ export const deleteReviewFromStay = async (req, res, next) => {
     stay.reviewsCount = dynamic.reviewsCount;
     stay.rating = dynamic.rating;
     await stay.save();
+    invalidateStayCache();
 
     return res.json({
       success: true,
@@ -734,6 +808,7 @@ export const updateStayRooms = async (req, res, next) => {
     }
 
     await stay.save();
+    invalidateStayCache();
     emitToGlobal('stay:availability_changed', { stayId: stay._id });
     emitToGlobal('stay:updated', { stayId: stay._id });
     return res.json({
@@ -1314,19 +1389,38 @@ export const getPropertiesByHost = async (req, res, next) => {
 // @access  Public
 export const getPublicStats = async (req, res, next) => {
   try {
-    const totalStays = await Stay.countDocuments({
+    const cached = getCachedStayResponse('public-stats');
+    if (cached) {
+      return res.json(cached);
+    }
+
+    const liveQuery = {
       isPublished: true,
       isApproved: true,
       'subscription.status': 'ACTIVE',
       'subscription.expiresAt': { $gt: new Date() },
-    });
+    };
 
-    // Query online bookings created via website
-    const onlineBookings = await Booking.find({
-      bookingSource: { $in: ['ONLINE', 'ONLINE_USER'] },
-    })
-      .select('userId email phone')
-      .lean();
+    const [totalStays, typeBuckets, onlineBookings] = await Promise.all([
+      Stay.countDocuments(liveQuery),
+      Stay.aggregate([
+        { $match: liveQuery },
+        { $group: { _id: { $toLower: { $ifNull: ['$type', ''] } }, count: { $sum: 1 } } },
+      ]),
+      Booking.find({
+        bookingSource: { $in: ['ONLINE', 'ONLINE_USER'] },
+      })
+        .select('userId email phone')
+        .lean(),
+    ]);
+
+    const typeCounts = {};
+    typeBuckets.forEach((bucket) => {
+      const key = String(bucket?._id || '').trim();
+      if (key) {
+        typeCounts[key] = Number(bucket.count || 0);
+      }
+    });
 
     // Calculate unique online users who booked through the website
     const uniqueUsersSet = new Set();
@@ -1342,12 +1436,15 @@ export const getPublicStats = async (req, res, next) => {
     const onlineUsersBooked = uniqueUsersSet.size;
     const totalOnlineBookings = onlineBookings.length;
 
-    return res.json({
+    const payload = {
       success: true,
       totalStays,
+      typeCounts,
       onlineUsersBooked,
       totalOnlineBookings,
-    });
+    };
+    setCachedStayResponse('public-stats', payload);
+    return res.json(payload);
   } catch (error) {
     console.error('Error fetching public stats:', error);
     return next(error);

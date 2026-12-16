@@ -1,5 +1,5 @@
 import { getSocket } from '../../services/socket';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Upload } from 'lucide-react';
@@ -81,29 +81,39 @@ function renderCategoryIcon(id) {
 export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSelectUpload }) {
   const navigate = useNavigate();
   const { isHost, user, isAuthenticated } = useAuth();
-  const [hasHostProperty, setHasHostProperty] = useState(Boolean(user?.hasProperty || isHost));
+  const [verifiedHostEmail, setVerifiedHostEmail] = useState(null);
+  const userEmailRef = useRef(user?.email);
 
   useEffect(() => {
-    let mounted = true;
-    if (isAuthenticated && user?.email) {
-      if (user?.hasProperty || isHost) {
-        setHasHostProperty(true);
-      }
-      adminAPI.getHostByEmail(user.email)
-        .then((check) => {
-          if (!mounted) return;
-          if (check?.hasProperty || check?.host?.status === 'Approved') {
-            setHasHostProperty(true);
-          }
-        })
-        .catch(() => {});
-    } else {
-      setHasHostProperty(false);
+    userEmailRef.current = user?.email;
+  }, [user?.email]);
+
+  useEffect(() => {
+    const alreadyKnownApprovedHost = Boolean(
+      user?.hasProperty && (isHost || user?.status === 'Approved')
+    );
+    if (!isAuthenticated || !user?.email || alreadyKnownApprovedHost) {
+      return undefined;
     }
+    let mounted = true;
+    adminAPI.getHostByEmail(user.email, { summary: 'true' })
+      .then((check) => {
+        if (!mounted) return;
+        if (check?.hasProperty || check?.host?.status === 'Approved') {
+          setVerifiedHostEmail(user.email);
+        }
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, [isAuthenticated, user?.email, user?.hasProperty, user?.role, isHost]);
+  }, [isAuthenticated, user?.email, user?.hasProperty, user?.status, isHost]);
+
+  const hasHostProperty = Boolean(
+    isAuthenticated &&
+    user?.email &&
+    (user?.hasProperty || isHost || verifiedHostEmail === user.email)
+  );
 
   const isHostWithProperty = Boolean(
     isAuthenticated &&
@@ -146,86 +156,144 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
     };
   }, []);
 
- useEffect(() => {
- let mounted = true;
- const fetchTypes = async () => {
- try {
- const stays = await staysAPI.getStays();
- const staysList = Array.isArray(stays)
- ? stays
- : (Array.isArray(stays?.stays) ? stays.stays : (Array.isArray(stays?.data) ? stays.data : []));
+  useEffect(() => {
+    let mounted = true;
+    let lastFetchedAt = 0;
 
- const counts = {};
- const availableTypes = new Set();
+    const applyTypes = (staysData) => {
+      const staysList = Array.isArray(staysData)
+        ? staysData
+        : (Array.isArray(staysData?.stays) ? staysData.stays : (Array.isArray(staysData?.data) ? staysData.data : []));
 
- staysList.forEach((s) => {
- const t = (s.type || s.propertyType || '').toLowerCase().trim();
- if (t) {
- availableTypes.add(t);
- counts[t] = (counts[t] || 0) + 1;
- }
- });
+      const counts = {};
+      staysList.forEach((s) => {
+        const t = (s.type || s.propertyType || '').toLowerCase().trim();
+        if (t) {
+          counts[t] = (counts[t] || 0) + 1;
+        }
+      });
 
- if (mounted) {
- setTypeCounts(counts);
- setActiveCategories(ALL_CATEGORIES);
- }
- } catch (err) {
- console.error('Error fetching properties panel types:', err);
- if (mounted) setActiveCategories(ALL_CATEGORIES);
- }
- };
-
- fetchTypes();
-
- const handleSync = () => {
-    if (mounted) {
-      fetchTypes();
-      if (user?.email) {
-        adminAPI.getHostByEmail(user.email)
-          .then((check) => {
-            if (check?.hasProperty || check?.host?.status === 'Approved') {
-              setHasHostProperty(true);
-            }
-          })
-          .catch(() => {});
+      if (mounted) {
+        setTypeCounts(counts);
+        setActiveCategories(ALL_CATEGORIES);
       }
-    }
-  };
+    };
 
- window.addEventListener('stayhub_rooms_updated', handleSync);
- window.addEventListener('stayhub_admin_sync', handleSync);
- window.addEventListener('focus', handleSync);
+    const fetchTypes = async ({ force = false } = {}) => {
+      const now = Date.now();
+      if (!force && lastFetchedAt > 0 && now - lastFetchedAt < 30 * 1000) {
+        return;
+      }
+
+      if (!force) {
+        try {
+          const rawCache = sessionStorage.getItem('stayin_stays_cache');
+          if (rawCache) {
+            const cachedStays = JSON.parse(rawCache);
+            if (Array.isArray(cachedStays) && cachedStays.length > 0) {
+              applyTypes(cachedStays);
+              lastFetchedAt = now;
+              return;
+            }
+          }
+          const rawStats = sessionStorage.getItem('stayin_public_stats_cache');
+          if (rawStats) {
+            const parsedStats = JSON.parse(rawStats);
+            if (parsedStats?.typeCounts && typeof parsedStats.typeCounts === 'object') {
+              if (mounted) {
+                setTypeCounts(parsedStats.typeCounts);
+                setActiveCategories(ALL_CATEGORIES);
+              }
+              lastFetchedAt = now;
+              return;
+            }
+          }
+        } catch {
+          // ignore cache parse errors
+        }
+      }
+
+      try {
+        // Prefer public-stats (already deduplicated with HeroSection) so panel needs no extra /stays call
+        const statsRes = await staysAPI.getPublicStats().catch(() => null);
+        if (statsRes?.typeCounts && typeof statsRes.typeCounts === 'object') {
+          lastFetchedAt = Date.now();
+          if (mounted) {
+            setTypeCounts(statsRes.typeCounts);
+            setActiveCategories(ALL_CATEGORIES);
+          }
+          return;
+        }
+
+        const stays = await staysAPI.getStays({ summary: 'true' });
+        lastFetchedAt = Date.now();
+        applyTypes(stays);
+      } catch (err) {
+        console.error('Error fetching properties panel types:', err);
+        if (mounted) setActiveCategories(ALL_CATEGORIES);
+      }
+    };
+
+    fetchTypes({ force: false });
+
+    const handleForceSync = () => {
+      if (mounted) {
+        fetchTypes({ force: true });
+        const activeEmail = userEmailRef.current;
+        if (activeEmail) {
+          adminAPI.getHostByEmail(activeEmail, { summary: 'true' })
+            .then((check) => {
+              if (!mounted) return;
+              if (check?.hasProperty || check?.host?.status === 'Approved') {
+                setVerifiedHostEmail(activeEmail);
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    };
+
+    const handlePassiveSync = () => {
+      if (mounted) {
+        fetchTypes({ force: false });
+      }
+    };
+
+    window.addEventListener('stayhub_rooms_updated', handleForceSync);
+    window.addEventListener('stayhub_admin_sync', handleForceSync);
+    window.addEventListener('focus', handlePassiveSync);
     const socket = getSocket();
-    socket.on('stay:updated', handleSync);
-    socket.on('stay:approved', handleSync);
+    socket.on('stay:updated', handleForceSync);
+    socket.on('stay:approved', handleForceSync);
 
- let bc = null;
- try {
- if (typeof BroadcastChannel !== 'undefined') {
- bc = new BroadcastChannel('stayhub_live_channel');
- bc.onmessage = (event) => {
- if (
- event.data?.type === 'HOST_APPROVED' ||
- event.data?.type === 'STAY_UPDATED' ||
- event.data?.type === 'ROOMS_UPDATED'
- ) {
- handleSync();
- }
- };
- }
- } catch {}
+    let bc = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('stayhub_live_channel');
+        bc.onmessage = (event) => {
+          if (
+            event.data?.type === 'HOST_APPROVED' ||
+            event.data?.type === 'STAY_UPDATED' ||
+            event.data?.type === 'ROOMS_UPDATED'
+          ) {
+            handleForceSync();
+          }
+        };
+      }
+    } catch {
+      // ignore BroadcastChannel errors
+    }
 
- return () => {
- mounted = false;
- window.removeEventListener('stayhub_rooms_updated', handleSync);
- window.removeEventListener('stayhub_admin_sync', handleSync);
- window.removeEventListener('focus', handleSync);
-    socket.off('stay:updated', handleSync);
-    socket.off('stay:approved', handleSync);
- if (bc) bc.close();
- };
- }, []);
+    return () => {
+      mounted = false;
+      window.removeEventListener('stayhub_rooms_updated', handleForceSync);
+      window.removeEventListener('stayhub_admin_sync', handleForceSync);
+      window.removeEventListener('focus', handlePassiveSync);
+      socket.off('stay:updated', handleForceSync);
+      socket.off('stay:approved', handleForceSync);
+      if (bc) bc.close();
+    };
+  }, []);
 
    const handleHostAction = (e) => {
     if (e) {

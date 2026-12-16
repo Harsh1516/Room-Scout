@@ -24,8 +24,9 @@ const GOOGLE_CLIENT_ID =
  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
  '206140766993-caova3o2u7mf54osrklq1d31p3ktq9v2.apps.googleusercontent.com';
 
+import Homepage from './pages/Homepage';
+
 // Dynamic Lazy-Loaded Page Chunks
-const Homepage = lazy(() => import('./pages/Homepage').then((m) => ({ default: m.Homepage || m.default })));
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m.DataPage })));
@@ -85,7 +86,7 @@ function AppContent() {
  const [loginRole, setLoginRole] = useState('user');
  const [loginPromptMessage, setLoginPromptMessage] = useState('');
  const [pendingAction, setPendingAction] = useState(null);
- const [leftPanelOpen, setLeftPanelOpen] = useState(false);
+ const [, setLeftPanelOpen] = useState(false);
 
  useEffect(() => {
  const handler = (e) => setLeftPanelOpen(Boolean(e?.detail?.open));
@@ -163,7 +164,7 @@ function AppContent() {
 					navigate('/host/dashboard');
 				} else {
 	 try {
-	 const check = await adminAPI.getHostByEmail(user?.email);
+	 const check = await adminAPI.getHostByEmail(user?.email, { summary: 'true' });
 	 if (check?.hasProperty) {
 	 navigate('/host/dashboard');
 	 } else {
@@ -220,7 +221,7 @@ function AppContent() {
       return;
     }
     triggerGlobalLoader();
-    adminAPI.getHostByEmail(user?.email)
+    adminAPI.getHostByEmail(user?.email, { summary: 'true' })
       .then((check) => {
         if (check?.hasProperty) {
           navigate('/host/dashboard');
@@ -233,9 +234,11 @@ function AppContent() {
   };
 
  const onSearch = (searchData) => {
- triggerGlobalLoader();
  handleSearchSubmit(searchData);
+ const currentPath = location.pathname.replace(/\/+$/, '') || '/';
+ if (currentPath !== '/search') {
  navigate('/search');
+ }
  };
 
  const handleOpenDetail = (stay) => {

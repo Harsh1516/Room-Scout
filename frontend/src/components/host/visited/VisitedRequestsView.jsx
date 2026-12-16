@@ -860,7 +860,15 @@ export function VisitedRequestsView({
                     onVerifyPayment={onVerifyPayment}
                     onOpenAadharPhoto={openAadharPhoto}
                     aadharLoadingId={aadharLoadingId}
-                    isSlotSelected={isGuestSlotActive(g)}
+                    isSlotSelected={
+                      isGuestSlotActive(g) ||
+                      Boolean(
+                        slotModalGuest &&
+                        (slotModalGuest === g ||
+                          (slotModalGuest._id && g._id && String(slotModalGuest._id) === String(g._id)) ||
+                          (slotModalGuest.bookingReferenceId && g.bookingReferenceId && String(slotModalGuest.bookingReferenceId) === String(g.bookingReferenceId)))
+                      )
+                    }
                     hostProperty={hostProperty}
                   />
                 );

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ImagePlus, Minus, Plus, X } from 'lucide-react';
+import { Minus, Plus, X } from 'lucide-react';
 import { compressImage } from '../../../utils/imageUtils';
 import { toast } from '../../../context/ToastContext';
 import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
@@ -76,51 +76,40 @@ export function HostBookingForm({
  const formContent = (
  <section className={`w-full flex flex-col overflow-hidden transition-all select-none relative ${
  isModal
- ? 'rounded-[28px] bg-white text-[#1f1b16] border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] max-w-[365px] sm:max-w-[375px] w-full my-auto'
+ ? 'rounded-[28px] bg-white text-[#1f1b16] border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] max-w-[365px] sm:max-w-[375px] w-full my-auto max-h-[90vh]'
  : isWhite
  ? 'rounded-[28px] bg-white text-[#1f1b16] border border-slate-200/80 shadow-xl'
  : isBlack
  ? 'rounded-[28px] bg-black text-white border border-neutral-800 shadow-2xl'
- : 'max-xl:rounded-t-[28px] max-xl:sm:rounded-t-[36px] max-xl:rounded-b-none xl:rounded-[26px] max- max- max- max- max-xl:border-t max-xl:border-x max-xl:border-emerald-500/30 max-xl:border-b-0 max-xl:text-white max-xl:min-h-[560px] max-xl:pb-32 sm:max-xl:pb-36 bg-white border border-slate-200/90 shadow-[0_16px_40px_rgba(2,44,34,0.35)] text-[#1f1b16]'
+ : 'max-xl:rounded-t-[28px] max-xl:sm:rounded-t-[36px] max-xl:rounded-b-none xl:rounded-[26px] max-xl:border-t max-xl:border-x max-xl:border-emerald-500/30 max-xl:border-b-0 max-xl:text-white max-xl:min-h-[560px] max-xl:pb-32 sm:max-xl:pb-36 bg-white border border-slate-200/90 shadow-[0_16px_40px_rgba(2,44,34,0.35)] text-[#1f1b16]'
  }`}>
- {/* Header */}
- <div className={`px-4 pt-3 pb-2 border-b relative z-10 ${
+ {/* Header matching User-side Guest Details & Wishlist heading configuration */}
+ <div className={`flex items-center justify-center px-4 py-3.5 sm:py-4 border-b shrink-0 relative z-10 ${
  isWhite
  ? 'bg-white border-slate-100 text-[#1f1b16]'
  : isBlack
  ? 'bg-black border-neutral-800 text-white'
- : 'max-xl:border-emerald-500/20 max-xl:bg-black/15 max- max-xl:text-white border-slate-200/90 bg-white text-[#1f1b16]'
+ : 'max-xl:border-emerald-500/20 max-xl:bg-black/15 max-xl:text-white border-slate-200/90 bg-white text-[#1f1b16]'
  }`}>
- <div className="flex flex-col gap-1.5 w-full">
- {/* Row 1: Centered "Guest Details" Title */}
- <div className="flex items-center justify-center w-full">
- <h3 className={`font-medium tracking-tight text-[16px] sm:text-[17px] text-center leading-none ${
+ <h2 className={`text-[24px] font-bold tracking-tight leading-none ${
  isWhite ? 'text-[#1f1b16]' : isBlack ? 'text-white' : 'max-xl:text-white text-[#1f1b16]'
  }`}>
  {isExpiredRequest ? 'Request Expired' : isUserRequestSelection ? 'Review Request' : 'Guest Details'}
- </h3>
+ </h2>
  </div>
 
- {/* Row 2: Room info + category centered (matching user-side Guest Details) */}
- <div className={`flex items-center justify-center gap-2 w-full pt-1.5 border-t text-xs leading-tight font-semibold text-center ${
- isWhite
- ? 'border-slate-100 text-slate-500'
- : isBlack
- ? 'border-neutral-800 text-neutral-400'
- : 'max-xl:border-emerald-500/20 border-slate-100 max-xl:text-emerald-200/90 text-slate-500'
+ <div className={`px-4 pb-4 pt-2.5 flex flex-col gap-2 relative z-10 overflow-y-auto ${
+ isWhite ? 'bg-white' : isBlack ? 'bg-black' : 'max-xl:bg-transparent bg-white'
  }`}>
- <span className={`font-medium text-[10.5px] truncate ${
+ <div className={`flex items-center justify-center w-full text-xs leading-tight font-semibold text-center ${
+ isWhite ? 'text-slate-500' : isBlack ? 'text-neutral-400' : 'max-xl:text-emerald-200/90 text-slate-500'
+ }`}>
+ <span className={`font-medium text-[11px] truncate ${
  isWhite ? 'text-slate-600' : isBlack ? 'text-neutral-400' : 'max-xl:text-white'
  }`}>
  {cleanRoomName || 'Room'} • {roomTypeDisplay || (isUserRequestSelection ? 'Online' : 'Offline Entry')}
  </span>
  </div>
- </div>
- </div>
-
- <div className={`px-4 pb-4 pt-2.5 flex flex-col gap-2 relative z-10 ${
- isWhite ? 'bg-white' : isBlack ? 'bg-black' : 'max-xl:bg-transparent bg-white'
- }`}>
  {/* Request Expired Banner */}
  {isUserRequestSelection && isExpiredRequest && (
  <div className="p-3 rounded-2xl bg-rose-600 text-white border border-rose-400 flex items-center justify-between gap-2.5 shadow-md">
@@ -375,8 +364,8 @@ export function HostBookingForm({
 								</div>
 							</div>
 
-							{/* Field 4: Aadhar Card Photo Upload */}
-							<div>
+							{/* Field 4 & 5: Aadhar Card Photo Upload (Dashed Square Tile) + Rightmost Soft Emerald Paid Pill (matching User side) */}
+							<div className="flex items-stretch gap-2 sm:gap-2.5">
 								<input
 									ref={aadharPhotoInputRef}
 									type="file"
@@ -385,119 +374,142 @@ export function HostBookingForm({
 									disabled={!isPropertyApproved || isUserRequestSelection || compressingAadharPhoto}
 									className="hidden"
 								/>
-								<div
-									onClick={() => {
-										if (isPropertyApproved && !isUserRequestSelection && !compressingAadharPhoto) {
-											aadharPhotoInputRef.current?.click();
-										}
-									}}
-									className={`relative flex items-center justify-between gap-2 min-h-[38px] sm:min-h-[40px] px-3 py-1.5 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
-										isUserRequestSelection
-											? 'bg-slate-100 border border-slate-200 cursor-default select-none'
-											: isWhite
-											? 'bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 cursor-pointer'
-											: 'bg-[#26282e] hover:bg-[#2d3038] border border-[#3a3e47] cursor-pointer'
-									}`}
-								>
-									<div className="flex items-center gap-2 min-w-0">
+
+								<div className="relative flex-1 min-w-0">
+									<button
+										type="button"
+										disabled={(!isPropertyApproved || compressingAadharPhoto) || (isUserRequestSelection && !hostUserAadharPhoto)}
+										onClick={() => {
+											if (isUserRequestSelection) {
+												if (hostUserAadharPhoto) setPreviewPhotoUrl(hostUserAadharPhoto);
+												return;
+											}
+											if (isPropertyApproved && !compressingAadharPhoto) {
+												aadharPhotoInputRef.current?.click();
+											}
+										}}
+										className={`w-full h-full flex items-center gap-2.5 p-1.5 rounded-2xl transition-all text-left shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+											hostUserAadharPhoto && !isUserRequestSelection ? 'pr-9' : 'pr-3'
+										} ${
+											isUserRequestSelection
+												? 'bg-slate-100 border border-slate-200 select-none'
+												: isWhite
+												? 'bg-[#f7f4ee]/75 hover:bg-[#f7f4ee] border border-slate-200/90 hover:border-slate-300 cursor-pointer active:scale-[0.99]'
+												: 'bg-[#26282e] hover:bg-[#2d3038] border border-[#3a3e47] cursor-pointer active:scale-[0.99]'
+										}`}
+									>
 										{hostUserAadharPhoto ? (
 											<img
 												src={hostUserAadharPhoto}
 												alt="Aadhar card preview"
-												className="w-7 h-7 rounded-lg object-cover border border-slate-300 shrink-0"
-											/>
-										) : (
-											<ImagePlus className={`w-4 h-4 shrink-0 ${isWhite ? 'text-slate-500' : 'text-zinc-400'}`} />
-										)}
-										<span
-											className={`text-xs sm:text-[13px] truncate ${
-												hostUserAadharPhoto
-													? isWhite
-														? 'font-medium text-[#1f1b16]'
-														: 'font-medium text-white'
-													: isWhite
-													? 'text-slate-400'
-													: 'text-zinc-400'
-											}`}
-										>
-											{compressingAadharPhoto
-												? 'Processing photo...'
-												: hostUserAadharPhoto
-												? 'Aadhar card photo added'
-												: isUserRequestSelection
-												? 'No Aadhar photo uploaded'
-												: 'Upload Aadhar photo (optional)'}
-										</span>
-									</div>
-
-									<div className="flex items-center gap-1.5 shrink-0">
-										{hostUserAadharPhoto && (
-											<button
-												type="button"
 												onClick={(e) => {
 													e.stopPropagation();
 													setPreviewPhotoUrl(hostUserAadharPhoto);
 												}}
-												className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 px-1.5 py-0.5 cursor-pointer"
+												title="Tap to preview Aadhar photo"
+												className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-[1.5px] border-emerald-500 shadow-2xs shrink-0 cursor-zoom-in"
+											/>
+										) : (
+											<span
+												aria-hidden="true"
+												className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-[1.5px] border-dashed flex items-center justify-center shadow-2xs shrink-0 ${
+													isWhite
+														? 'border-slate-400 bg-white text-slate-700'
+														: 'border-zinc-500 bg-[#1f2126] text-zinc-200'
+												} ${compressingAadharPhoto ? 'animate-pulse' : ''}`}
 											>
-												View
-											</button>
-										)}
-										{hostUserAadharPhoto && !isUserRequestSelection && (
-											<button
-												type="button"
-												onClick={(e) => {
-													e.stopPropagation();
-													setHostUserAadharPhoto?.('');
-												}}
-												className="w-6 h-6 rounded-full bg-slate-200/80 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-												title="Remove Aadhar photo"
-												aria-label="Remove Aadhar photo"
-											>
-												<X className="w-3.5 h-3.5" />
-											</button>
-										)}
-										{!isUserRequestSelection && isPropertyApproved && (
-											<span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 shadow-2xs">
-												{hostUserAadharPhoto ? 'Change' : 'Upload'}
+												<Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.3]" />
 											</span>
 										)}
-									</div>
-								</div>
-							</div>
 
- {/* Field 5: Paid Amount */}
- <div className={`relative flex items-center justify-between min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
- isUserRequestSelection
- ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
- : isWhite
- ? 'bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white border border-slate-200/90 focus-within:border-slate-800 focus-within:ring-2 focus-within:ring-slate-900/5'
- : 'bg-[#26282e] hover:bg-[#2d3038] focus-within:bg-[#222429] border border-[#3a3e47] focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-white/10'
- }`}>
- <div className="flex items-center flex-1 min-w-0">
- <input
- type="text"
- required
- readOnly={isUserRequestSelection}
- disabled={!isPropertyApproved || isUserRequestSelection}
- value={hostPaidAmount}
- onChange={(e) => setHostPaidAmount(e.target.value.replace(/\D/g, ''))}
- placeholder="Paid Amount (₹)"
- className={`w-full bg-transparent text-xs sm:text-[13px] font-medium placeholder:font-normal placeholder:text-[11px] sm:placeholder:text-[12px] focus:outline-none ${
- isWhite
- ? 'text-[#1f1b16] placeholder:text-slate-400'
- : 'text-white placeholder:text-zinc-400'
- }`}
- />
- </div>
- <span className={`text-[11px] font-medium select-none shrink-0 ${
- isWhite
- ? 'text-slate-400'
- : 'text-zinc-400'
- }`}>
- {isUserRequestSelection ? 'Locked' : 'Editable'}
- </span>
- </div>
+										<span className="min-w-0 flex-1">
+											<span
+												className={`block text-xs sm:text-[13px] font-semibold leading-tight truncate ${
+													hostUserAadharPhoto
+														? isWhite ? 'text-[#1f1b16]' : 'text-white'
+														: isWhite ? 'text-slate-700' : 'text-zinc-200'
+												}`}
+											>
+												{compressingAadharPhoto
+													? 'Processing photo...'
+													: hostUserAadharPhoto
+													? 'Aadhar added'
+													: 'Aadhar Photo'}
+											</span>
+											<span
+												className={`block text-[10.5px] leading-tight truncate mt-0.5 ${
+													hostUserAadharPhoto
+														? isWhite ? 'text-emerald-700 font-medium' : 'text-emerald-400 font-medium'
+														: isWhite ? 'text-slate-400' : 'text-zinc-400'
+												}`}
+											>
+												{compressingAadharPhoto
+													? 'Compressing image'
+													: hostUserAadharPhoto
+													? isUserRequestSelection
+														? 'Tap photo to view'
+														: 'Tap to change'
+													: isUserRequestSelection
+													? 'Not uploaded'
+													: 'Optional upload'}
+											</span>
+										</span>
+									</button>
+
+									{hostUserAadharPhoto && !isUserRequestSelection && (
+										<button
+											type="button"
+											onClick={() => setHostUserAadharPhoto?.('')}
+											className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+											title="Remove Aadhar photo"
+											aria-label="Remove Aadhar photo"
+										>
+											<X className="w-3.5 h-3.5" />
+										</button>
+									)}
+								</div>
+
+								<label
+									title={isUserRequestSelection ? 'Payable amount locked' : 'Editable paid amount'}
+									className={`shrink-0 flex flex-col justify-center items-end px-3.5 py-1.5 rounded-2xl border shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors ${
+										isWhite
+											? 'bg-emerald-50/90 border-emerald-200/80 text-emerald-950'
+											: 'bg-emerald-950/60 border-emerald-700/60 text-emerald-100'
+									} ${
+										isUserRequestSelection
+											? 'cursor-not-allowed'
+											: 'cursor-text focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15'
+									}`}
+								>
+									<span className={`text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider leading-none ${
+										isWhite ? 'text-emerald-700/80' : 'text-emerald-300/80'
+									}`}>
+										{isUserRequestSelection ? 'Payable' : 'Paid'}
+									</span>
+									<div className="flex items-center justify-end gap-0.5 mt-0.5">
+										<span className={`text-sm sm:text-[15px] font-extrabold leading-tight select-none ${
+											isWhite ? 'text-emerald-900' : 'text-emerald-100'
+										}`}>
+											₹
+										</span>
+										<input
+											type="text"
+											inputMode="numeric"
+											required
+											readOnly={isUserRequestSelection}
+											disabled={!isPropertyApproved || isUserRequestSelection}
+											value={hostPaidAmount}
+											onChange={(e) => setHostPaidAmount(e.target.value.replace(/\D/g, ''))}
+											placeholder="0"
+											aria-label="Paid amount in rupees"
+											style={{ width: `${Math.min(7, Math.max(2, String(hostPaidAmount || '0').length))}ch` }}
+											className={`min-w-[2.5ch] bg-transparent text-right text-sm sm:text-[15px] font-extrabold tabular-nums leading-tight focus:outline-none ${
+												isWhite ? 'text-emerald-900 placeholder:text-emerald-700/40' : 'text-emerald-100 placeholder:text-emerald-300/40'
+											}`}
+										/>
+									</div>
+								</label>
+							</div>
  </fieldset>
 
  {/* Bottom Action Bar */}
@@ -581,8 +593,7 @@ export function HostBookingForm({
 
  if (isModal && typeof document !== 'undefined') {
     return createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-        {/* Backdrop matching Pic 3 blur intensity without dark brightness dimming */}
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
         <div
           onClick={onClose}
           className="fixed inset-0 bg-black/20 backdrop-blur-xs cursor-pointer transition-opacity"

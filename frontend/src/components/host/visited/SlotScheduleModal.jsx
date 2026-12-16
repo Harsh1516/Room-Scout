@@ -40,14 +40,10 @@ export function SlotScheduleModal({
       onClick={onClose}
     >
       <div
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
-        style={{
-          backdropFilter: 'blur(4px)',
-          WebkitBackdropFilter: 'blur(4px)',
-        }}
+        className="fixed inset-0 bg-[#121418]/60 backdrop-blur-xs transition-opacity cursor-pointer"
       />
       <div
-        className="relative z-10 w-full max-w-[460px] bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.25)] border border-slate-200/90 overflow-hidden my-auto flex flex-col max-h-[88vh] select-none"
+        className="relative z-10 w-full max-w-[460px] bg-white text-[#1f1b16] rounded-[28px] sm:rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.22)] border border-slate-200/90 overflow-hidden my-auto flex flex-col max-h-[88vh] select-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

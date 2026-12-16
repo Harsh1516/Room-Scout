@@ -1106,6 +1106,7 @@ export function PaidUsersList({
  subTab="paid"
  hostProperty={hostProperty}
  onOpenModal={handleOpenOccupantModal}
+ onOpenSlotModal={(guestItem) => setSlotModalGuest(guestItem)}
  onSelectSlot={(guestItem) => setSlotModalGuest(guestItem)}
  onSelectUserRequest={handleOpenOccupantModal}
  onOpenAadharPhoto={openAadharPhoto}

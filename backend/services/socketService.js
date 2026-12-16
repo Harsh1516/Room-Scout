@@ -5,6 +5,7 @@ import { createCorsOriginChecker } from '../utils/corsConfig.js';
 import { adminKeyIsValid } from '../middleware/authMiddleware.js';
 import { User } from '../models/User.js';
 import { Host } from '../models/Host.js';
+import { invalidateStayCache } from '../utils/stayCache.js';
 
 let ioInstance = null;
 
@@ -193,6 +194,14 @@ export function emitToAdmin(eventName, payload) {
  * Emits an event globally to all connected clients (e.g. property list updates).
  */
 export function emitToGlobal(eventName, payload) {
+  if (
+    eventName === 'stay:updated' ||
+    eventName === 'stay:availability_changed' ||
+    eventName === 'stay:approved' ||
+    eventName === 'host:approved'
+  ) {
+    invalidateStayCache();
+  }
   if (!ioInstance) return;
   try {
     ioInstance.to('room:global').emit(eventName, payload);
