@@ -21,12 +21,10 @@ export function HostDashboardNavbar({
   setActiveTab,
   isApproved = false,
   onBack,
-  propertyType = 'PG',
-  todayCheckInsCount = 0,
   activePaidCount = 0,
+  pendingRequestsCount = 0,
   visitedSubTab = 'requests',
   onVisitedSubTabChange = () => {},
-  propertyOccupancyRate = '0.0',
   subscription,
   subscriptionInfo,
   hostProperty,
@@ -305,15 +303,15 @@ export function HostDashboardNavbar({
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
             <span className="relative z-10">User Visited</span>
-            {isApproved && todayCheckInsCount > 0 && (
+            {isApproved && pendingRequestsCount > 0 && (
               <span
-                className={`relative z-10 inline-flex items-center justify-center min-w-[22px] h-[22px] sm:min-w-[24px] sm:h-[24px] px-1.5 rounded-full font-mono text-xs font-semibold leading-none ${
+                className={`relative z-10 inline-flex items-center justify-center min-w-[22px] h-[22px] sm:min-w-[24px] sm:h-[24px] px-1.5 rounded-full font-mono text-xs font-bold leading-none ${
                   activeTab === 'users'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 border border-slate-200 text-slate-700'
+                    ? 'bg-amber-400 text-[#1f1b16]'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300/60'
                 }`}
               >
-                {todayCheckInsCount}
+                {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
               </span>
             )}
             {!isApproved && (
@@ -453,7 +451,7 @@ export function HostDashboardNavbar({
           <button
             type="button"
             onClick={() => handleSelectTab('users')}
-            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center select-none ${
+            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center gap-1 select-none ${
               !isApproved
                 ? 'cursor-not-allowed opacity-50 text-slate-400'
                 : activeTab === 'users'
@@ -469,11 +467,16 @@ export function HostDashboardNavbar({
               />
             )}
             <span className="relative z-10">Users</span>
-            {isApproved && todayCheckInsCount > 0 && (
-              <span className={`relative z-10 ml-0.5 px-1 py-0.2 rounded-full text-[9px] font-semibold ${
-                activeTab === 'users' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-              }`}>
-                {todayCheckInsCount}
+            {isApproved && pendingRequestsCount > 0 && (
+              <span
+                className={`relative z-10 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-bold inline-flex items-center justify-center leading-none shrink-0 ${
+                  activeTab === 'users'
+                    ? 'bg-amber-400 text-[#1f1b16]'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300/60'
+                }`}
+                aria-label={`${pendingRequestsCount} pending requests`}
+              >
+                {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
               </span>
             )}
           </button>

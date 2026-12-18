@@ -133,9 +133,10 @@ export function useHostDashboardMetrics({ hostProperty, guests }) {
 
  const pendingRequestsCount = useMemo(() => {
  return (Array.isArray(guests) ? guests : []).filter((g) => {
- const gRoomNum = String(g.roomNumber || '').replace(/[^0-9]/g, '');
- if (activeRoomNumbersSet.size > 0 && (!gRoomNum || !activeRoomNumbersSet.has(gRoomNum))) return false;
  const isPendingExt = g.activeExtension?.status === 'PENDING_VERIFICATION';
+ const effectiveRoom = isPendingExt ? (g.activeExtension?.targetRoomNumber || g.roomNumber) : g.roomNumber;
+ const gRoomNum = String(effectiveRoom || '').replace(/[^0-9]/g, '');
+ if (activeRoomNumbersSet.size > 0 && (!gRoomNum || !activeRoomNumbersSet.has(gRoomNum))) return false;
  if (isPendingExt) return true;
  const st = String(g.status || '').toUpperCase();
  if (st === 'REJECTED' || st === 'CANCELLED' || st === 'EXPIRED' || st === 'CONFIRMED' || st === 'CHECKED_IN') return false;
