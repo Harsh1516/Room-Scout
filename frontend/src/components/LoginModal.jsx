@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { z } from 'zod';
 import { useAuth } from '../context/AuthContext';
-import { authAPI, adminAPI } from '../services/api';
+import { authAPI, adminAPI, warmUpServer } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { LoginFormTab } from './auth/LoginFormTab';
 import { RegisterFormTab } from './auth/RegisterFormTab';
@@ -148,9 +148,10 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
   const hasMeasuredHeightRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
 
-  // Sync initial configuration
+  // Sync initial configuration & pre-warm remote backend while user types
   useEffect(() => {
     if (isOpen) {
+      warmUpServer();
       setAccountType(initialRole || 'user');
       setErrorMessage('');
       setSuccessMessage('');

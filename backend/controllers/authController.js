@@ -7,7 +7,7 @@ import { Booking } from '../models/Booking.js';
 import { Payment } from '../models/Payment.js';
 import { Wishlist } from '../models/Wishlist.js';
 import { generateToken } from '../middleware/authMiddleware.js';
-import { sendPasswordResetEmail, testEmailConnection, sendEmailVerificationOtp, getTransporter } from '../services/emailService.js';
+import { sendPasswordResetEmail, testEmailConnection, sendEmailVerificationOtp } from '../services/emailService.js';
 import { EmailOtp } from '../models/EmailOtp.js';
 import { uploadSecureImage } from '../utils/imageSecurity.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
@@ -150,13 +150,22 @@ export const sendRegisterOtp = async (req, res, next) => {
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-    await sendEmailVerificationOtp({
+    const emailResult = await sendEmailVerificationOtp({
       to: cleanEmail,
       name: name.trim(),
       otp,
       purpose: 'Registration',
       role: cleanRole,
     });
+
+    if (!emailResult?.success) {
+      await EmailOtp.deleteMany({ email: cleanEmail, purpose: 'register' });
+      return res.status(503).json({
+        success: false,
+        emailDeliveryFailed: true,
+        message: 'Could not send verification email right now. Please try again shortly or use Sign up with Google.',
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -379,19 +388,29 @@ export const loginUser = async (req, res, next) => {
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-    await sendEmailVerificationOtp({
+    const loginRole = targetRole || account.role || detectedRole;
+    const emailResult = await sendEmailVerificationOtp({
       to: cleanEmail,
       name: account.name,
       otp: generatedOtp,
       purpose: 'Login',
-      role: targetRole || account.role || detectedRole,
+      role: loginRole,
     });
+
+    if (!emailResult?.success) {
+      await EmailOtp.deleteMany({ email: cleanEmail, purpose: 'login' });
+      return res.status(503).json({
+        success: false,
+        emailDeliveryFailed: true,
+        message: 'Could not send login verification email right now. Please try again shortly or use Sign in with Google.',
+      });
+    }
 
     return res.status(200).json({
       success: true,
       requiresOtp: true,
       email: cleanEmail,
-      role: targetRole || account.role || detectedRole,
+      role: loginRole,
       name: account.name,
       message: `A 6-digit verification code has been sent to ${cleanEmail}.`,
     });
@@ -543,13 +562,21 @@ export const resendOtp = async (req, res, next) => {
       existingRecord.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
       await existingRecord.save();
 
-      await sendEmailVerificationOtp({
+      const emailResult = await sendEmailVerificationOtp({
         to: cleanEmail,
         name: existingRecord.tempData?.name || 'Guest',
         otp,
         purpose: 'Registration',
         role: existingRecord.tempData?.role || 'user',
       });
+
+      if (!emailResult?.success) {
+        return res.status(503).json({
+          success: false,
+          emailDeliveryFailed: true,
+          message: 'Could not resend verification email right now. Please try again shortly.',
+        });
+      }
 
       return res.json({
         success: true,
@@ -578,13 +605,22 @@ export const resendOtp = async (req, res, next) => {
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
 
-      await sendEmailVerificationOtp({
+      const emailResult = await sendEmailVerificationOtp({
         to: cleanEmail,
         name: account.name,
         otp,
         purpose: 'Login',
         role: role || account.role || detectedRole,
       });
+
+      if (!emailResult?.success) {
+        await EmailOtp.deleteMany({ email: cleanEmail, purpose: 'login' });
+        return res.status(503).json({
+          success: false,
+          emailDeliveryFailed: true,
+          message: 'Could not resend login verification email right now. Please try again shortly.',
+        });
+      }
 
       return res.json({
         success: true,
@@ -829,51 +865,29 @@ export const forgotPassword = async (req, res, next) => {
     let emailSent = false;
     let deliveryError = null;
 
-    const transporter = await getTransporter();
-    if (transporter) {
-      try {
-        await transporter.sendMail({
-          from: `"Stay In Support" <${process.env.EMAIL_USER}>`,
-          to: cleanEmail,
-          subject: 'Your Stay In Temporary Password',
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;">
-              <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Stay In Password Reset</h2>
-              <p style="color: #475569; font-size: 14px; line-height: 1.5;">Hello ${userName},</p>
-              <p style="color: #475569; font-size: 14px; line-height: 1.5;">We received a request to reset the password for your ${isHostTarget ? 'Host' : 'Guest'} account. Use the temporary password below to sign in:</p>
-              <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 14px 20px; font-size: 20px; font-weight: bold; letter-spacing: 2px; color: #15803d; border-radius: 10px; text-align: center; margin: 20px 0;">
-                ${newPassword}
-              </div>
-              <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin-bottom: 0;">Once logged in, navigate to your Account Settings to set your permanent password.</p>
-            </div>
-          `,
-        });
+    try {
+      const emailResult = await sendPasswordResetEmail({
+        to: cleanEmail,
+        name: userName,
+        tempPassword: newPassword,
+        role: role || 'user',
+      });
+      if (emailResult?.success) {
         emailSent = true;
-      } catch (err) {
-        deliveryError = err.message;
+      } else {
+        deliveryError = emailResult?.error || 'Email delivery failed';
       }
-    }
-
-    if (!emailSent && typeof sendPasswordResetEmail === 'function') {
-      try {
-        const emailResult = await sendPasswordResetEmail({
-          to: cleanEmail,
-          name: userName,
-          tempPassword: newPassword,
-          role: role || 'user',
-        });
-        if (emailResult && emailResult.success) emailSent = true;
-      } catch (svcErr) {
-        deliveryError = deliveryError || svcErr.message;
-      }
+    } catch (svcErr) {
+      deliveryError = svcErr.message;
     }
 
     if (!emailSent) {
-      return res.status(500).json({
+      return res.status(503).json({
         success: false,
+        emailDeliveryFailed: true,
         message: deliveryError
-          ? `Failed to deliver email: ${deliveryError}`
-          : 'SMTP transporter not configured. Please verify EMAIL_USER and EMAIL_PASS in backend/.env.',
+          ? `Could not deliver password reset email (${deliveryError}).`
+          : 'Email service unavailable. Please try again shortly.',
       });
     }
 

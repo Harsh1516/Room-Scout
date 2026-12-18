@@ -5,7 +5,7 @@ import { WishlistProvider, useWishlist } from './context/WishlistContext';
 import { BookingsProvider, useBookings } from './context/BookingsContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { adminAPI } from './services/api';
+import { adminAPI, warmUpServer } from './services/api';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ToastProvider, toast } from './context/ToastContext';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
@@ -89,6 +89,7 @@ function AppContent() {
  const [, setLeftPanelOpen] = useState(false);
 
  useEffect(() => {
+ warmUpServer();
  const handler = (e) => setLeftPanelOpen(Boolean(e?.detail?.open));
  window.addEventListener('leftpanel:toggle', handler);
  return () => window.removeEventListener('leftpanel:toggle', handler);

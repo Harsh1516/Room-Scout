@@ -324,9 +324,9 @@ export function PaidUsersList({
  setActionLoadingId(bookingId);
  try {
  if (booking._id && /^[0-9a-fA-F]{24}$/.test(booking._id)) {
- await bookingsAPI.updateBookingStatus(booking._id, { status: 'CHECKED_IN' }).catch(() => {});
+ await bookingsAPI.updateBookingStatus(booking._id, { status: 'CHECKED_IN' });
  } else if (bookingId && !String(bookingId).startsWith('res_')) {
- await bookingsAPI.updateBookingStatus(bookingId, { status: 'CHECKED_IN' }).catch(() => {});
+ await bookingsAPI.updateBookingStatus(bookingId, { status: 'CHECKED_IN' });
  }
  setGuests((prev) =>
  prev.map((item) => {
@@ -344,8 +344,8 @@ export function PaidUsersList({
  localStorage.setItem('stayhub_admin_sync_ts', String(Date.now()));
  showToast('Guest checked in', 'success');
  refreshGuests();
- } catch {
- showToast('Check-in failed', 'error');
+ } catch (err) {
+ showToast(err?.message || 'Check-in failed', 'error');
  } finally {
  setActionLoadingId(null);
  }

@@ -442,7 +442,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
             <span>Slot</span>
           </button>
 
-          {canViewAadharPhoto && (
+          {canViewAadharPhoto && subTab !== 'requests' && (
             <button
               type="button"
               disabled={isLoadingAadhar}
@@ -465,36 +465,43 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
         {/* Bottom Right Corner: Quick Action + View Details > Button */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
-          {/* Quick Action: Accept UTR (once UTR is submitted) OR Approve Request */}
+          {/* Quick Action: Accept / Reject UTR (with confirmation modal) OR Approve Request */}
           {subTab === 'requests' && (!isCheckedIn || isExtensionPending) && (
-            hasPendingUtr && onAcceptUtr ? (
+            hasPendingUtr && (typeof onVerifyPayment === 'function' || onAcceptUtr) ? (
               <div className="flex items-center gap-1.5">
-                {isExtensionPending && onRejectRequest && (
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRejectRequest(guest);
-                    }}
-                    className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
-                    title="Flag incorrect extension UTR"
-                  >
-                    <X className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">Flag UTR</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   disabled={isLoading}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onAcceptUtr(guest);
+                    if (typeof onVerifyPayment === 'function') {
+                      onVerifyPayment(guest, 'reject');
+                    } else if (onRejectRequest) {
+                      onRejectRequest(guest);
+                    }
+                  }}
+                  className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
+                  title="Reject submitted UTR payment"
+                >
+                  <X className="w-4 h-4 shrink-0" />
+                  <span>Reject</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (typeof onVerifyPayment === 'function') {
+                      onVerifyPayment(guest, 'verify');
+                    } else if (onAcceptUtr) {
+                      onAcceptUtr(guest);
+                    }
                   }}
                   className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
+                  title="Verify and accept submitted UTR payment"
                 >
                   <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-                  <span>{isLoading ? '...' : 'Accept UTR'}</span>
+                  <span>{isLoading ? '...' : 'Accept'}</span>
                 </button>
               </div>
             ) : isPending && !isAwaitingPayment && !isPendingVerification && onApproveRequest ? (

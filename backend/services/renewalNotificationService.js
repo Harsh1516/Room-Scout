@@ -163,7 +163,7 @@ export async function processExtendValidityNotifications(now = new Date(), { ign
       );
 
       try {
-        await sendExtendValidityReminderEmail({
+        const mailRes = await sendExtendValidityReminderEmail({
           guestEmail: booking.email,
           guestName: booking.fullName || 'Guest',
           stayTitle: booking.stayTitle || stay.title || 'Stay In Property',
@@ -176,6 +176,10 @@ export async function processExtendValidityNotifications(now = new Date(), { ign
           daysLeft: reminder.daysLeft,
           daysUntilEnd: reminder.daysUntilEnd,
         });
+
+        if (!mailRes?.success) {
+          throw new Error(mailRes?.error || mailRes?.reason || 'Extend validity email delivery failed');
+        }
 
         summary.sent += 1;
       } catch (mailErr) {

@@ -277,6 +277,8 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  g._id === nextG._id &&
  g.status === nextG.status &&
  g.paymentStatus === nextG.paymentStatus &&
+ Number(g.paidAmount ?? 0) === Number(nextG.paidAmount ?? 0) &&
+ Number(g.balanceDue ?? 0) === Number(nextG.balanceDue ?? 0) &&
  (g.paymentDeadline || '') === (nextG.paymentDeadline || '') &&
  g.updatedAt === nextG.updatedAt &&
  (g.upiPayment?.verificationStatus || '') === (nextG.upiPayment?.verificationStatus || '') &&
@@ -327,6 +329,8 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  g._id === nextG._id &&
  g.status === nextG.status &&
  g.paymentStatus === nextG.paymentStatus &&
+ Number(g.paidAmount ?? 0) === Number(nextG.paidAmount ?? 0) &&
+ Number(g.balanceDue ?? 0) === Number(nextG.balanceDue ?? 0) &&
  (g.paymentDeadline || '') === (nextG.paymentDeadline || '') &&
  g.updatedAt === nextG.updatedAt &&
  (g.upiPayment?.verificationStatus || '') === (nextG.upiPayment?.verificationStatus || '') &&

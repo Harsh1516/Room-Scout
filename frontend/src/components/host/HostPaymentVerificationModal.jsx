@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ZoomIn, Receipt, ExternalLink, X } from 'lucide-react';
+import { ZoomIn, Receipt, ExternalLink, X, ShieldCheck, AlertTriangle, Check } from 'lucide-react';
 import { paymentsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
@@ -9,58 +10,77 @@ import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
 export function HostPaymentVerificationModal(props) {
   if (!props.isOpen || !props.booking) return null;
   const bookingKey = props.booking._id || props.booking.bookingId || 'verify';
-  return <HostPaymentVerificationModalContent key={bookingKey} {...props} />;
+  const intentKey = props.initialIntent || 'verify';
+  return <HostPaymentVerificationModalContent key={`${bookingKey}-${intentKey}`} {...props} />;
 }
+
+const REJECT_REASON_PRESETS = [
+  'UTR not found in bank statement',
+  'Incorrect amount received',
+  'Invalid or unreadable UTR number',
+];
 
 function HostPaymentVerificationModalContent({
   isOpen,
   onClose,
   booking,
+  initialIntent = 'verify',
   onSuccess,
 }) {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
-  const [showRejectInput, setShowRejectInput] = useState(false);
+  const [showRejectInput, setShowRejectInput] = useState(initialIntent === 'reject');
   const [rejectionReason, setRejectionReason] = useState('');
-  const [verificationNote, setVerificationNote] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
-  const bookingId = booking?._id || booking?.bookingId;
+  const rawId = booking?._id;
+  const bookingId =
+    rawId && /^[0-9a-fA-F]{24}$/.test(String(rawId))
+      ? rawId
+      : booking?.bookingId || booking?.bookingReferenceId || rawId;
 
   useEffect(() => {
- const handleKeyDown = (e) => {
- if (e.key === 'Escape') {
- if (isLightboxOpen) {
- setIsLightboxOpen(false);
- } else {
- onClose();
- }
- }
- };
- window.addEventListener('keydown', handleKeyDown);
- return () => window.removeEventListener('keydown', handleKeyDown);
- }, [isLightboxOpen, onClose]);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isVerifying && !isRejecting) {
+        if (isLightboxOpen) {
+          setIsLightboxOpen(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLightboxOpen, isVerifying, isRejecting, onClose]);
 
-  if (!isOpen || !booking) return null;
+  if (!isOpen || !booking || typeof document === 'undefined') return null;
 
-   const transactionRef = booking.upiPayment?.transactionRef || booking.transactionRef || '';
+  const isExtension = booking.activeExtension?.status === 'PENDING_VERIFICATION';
+  const extInfo = isExtension ? booking.activeExtension : null;
+
+  const transactionRef = isExtension
+    ? String(extInfo?.transactionRef || '').trim()
+    : String(booking.upiPayment?.transactionRef || booking.transactionRef || '').trim();
   const totalBookingAmount = Number(booking.totalAmount || booking.paidAmount || booking.amount || 0);
   const expectedAmt = Number(booking.upiPayment?.expectedAmount || 0);
   const isAdvanceVerify = Boolean(
-    booking.upiPayment?.paymentMode === 'ADVANCE_500' ||
-      booking.paymentPlan === 'ADVANCE_500' ||
-      (expectedAmt > 0 && expectedAmt < totalBookingAmount)
+    !isExtension &&
+      (booking.upiPayment?.paymentMode === 'ADVANCE_500' ||
+        booking.paymentPlan === 'ADVANCE_500' ||
+        (expectedAmt > 0 && expectedAmt < totalBookingAmount))
   );
-  const amount =
-    isAdvanceVerify && expectedAmt > 0
-      ? expectedAmt
-      : isAdvanceVerify && totalBookingAmount > 500
-      ? 500
-      : totalBookingAmount;
+  const amount = isExtension
+    ? Number(extInfo?.amount || 0)
+    : isAdvanceVerify && expectedAmt > 0
+    ? expectedAmt
+    : isAdvanceVerify && totalBookingAmount > 500
+    ? 500
+    : totalBookingAmount;
   const balanceAtCheckIn = isAdvanceVerify ? Math.max(0, totalBookingAmount - amount) : 0;
-  const guestName = booking.fullName || booking.userName || booking.guestName || 'Guest';
-  const roomNumber = booking.roomNumber || 'Room';
+  const guestName = booking.fullName || booking.userName || booking.guestName || booking.name || 'Guest';
+  const rawRoom = (isExtension ? extInfo?.targetRoomNumber : null) || booking.roomNumber || 'Room';
+  const roomNumber = String(rawRoom).replace(/\D/g, '') || rawRoom;
   const receiptUrl = booking.upiPayment?.receiptUrl || booking.receiptUrl || '';
 
  const handleCopyRef = () => {
@@ -77,7 +97,9 @@ function HostPaymentVerificationModalContent({
  const res = await paymentsAPI.verifyReference({
  bookingId,
  action: 'VERIFY',
- verificationNote: verificationNote.trim() || 'Verified in host bank/UPI statement',
+ verificationNote: isExtension
+ ? 'Verified Extend Validity UTR by host'
+ : 'Verified in host bank/UPI statement',
  });
 
  toast.success(
@@ -89,11 +111,12 @@ function HostPaymentVerificationModalContent({
  paymentStatus: res.booking?.paymentStatus || 'PAID',
  paidAmount: res.booking?.paidAmount,
  balanceDue: res.booking?.balanceDue,
+ checkInCode: res.checkInCode || res.booking?.checkInCode,
  verificationStatus: 'VERIFIED',
  sender: 'HostPaymentModalVerify',
  });
 
- if (onSuccess) onSuccess(res.booking || res);
+ if (onSuccess) onSuccess(res.booking || res, 'VERIFY');
  onClose();
  } catch (err) {
  console.error('Payment Verification Error:', err);
@@ -104,29 +127,31 @@ function HostPaymentVerificationModalContent({
  };
 
  const handleReject = async () => {
- if (!rejectionReason.trim()) {
- toast.error('Enter a rejection reason');
- return;
- }
+ const cleanReason =
+ rejectionReason.trim() || 'Payment could not be verified in host bank statement';
 
  setIsRejecting(true);
  try {
  const res = await paymentsAPI.verifyReference({
  bookingId,
  action: 'REJECT',
- rejectionReason: rejectionReason.trim(),
+ rejectionReason: cleanReason,
  });
 
- toast.info('Payment rejected. Guest notified');
+ toast.info(
+ isExtension
+ ? 'Extension UTR rejected — guest can re-submit'
+ : 'Payment rejected. Guest notified'
+ );
  broadcastBookingChange({
  bookingId,
- status: 'REJECTED',
+ status: isExtension ? booking.status : 'FAILED',
  verificationStatus: 'REJECTED',
- rejectionReason: rejectionReason.trim(),
+ rejectionReason: cleanReason,
  sender: 'HostPaymentModalReject',
  });
 
- if (onSuccess) onSuccess(res.booking || res);
+ if (onSuccess) onSuccess(res.booking || res, 'REJECT');
  onClose();
  } catch (err) {
  console.error('Payment Rejection Error:', err);
@@ -136,43 +161,61 @@ function HostPaymentVerificationModalContent({
  }
  };
 
- return (
+ return createPortal(
  <AnimatePresence>
- <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-[#1f1b16]/70 ">
+ <div
+ className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-[#1f1b16]/60 backdrop-blur-md"
+ onClick={() => {
+ if (!isVerifying && !isRejecting) onClose();
+ }}
+ >
  <motion.div
  initial={{ opacity: 0, scale: 0.95, y: 15 }}
  animate={{ opacity: 1, scale: 1, y: 0 }}
  exit={{ opacity: 0, scale: 0.95, y: 15 }}
- className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-6"
+ transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+ onClick={(e) => e.stopPropagation()}
+ className="relative w-full max-w-md sm:max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-6"
  >
  {/* Header */}
  <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-[#f7f4ee]/80 shrink-0">
  <div className="flex items-center gap-2.5 min-w-0">
- <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 shrink-0">
- <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
- <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
- <polyline points="22 4 12 14.01 9 11.01" />
- </svg>
+ <div
+ className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 ${
+ showRejectInput
+ ? 'bg-rose-500/15 border-rose-500/30 text-rose-600'
+ : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600'
+ }`}
+ >
+ {showRejectInput ? (
+ <AlertTriangle className="w-4 h-4" />
+ ) : (
+ <ShieldCheck className="w-4.5 h-4.5" />
+ )}
  </div>
  <div className="min-w-0">
- <h3 className="font-medium text-[#1f1b16] text-sm sm:text-base truncate">
- Verify Incoming UPI Payment
+ <h3 className="font-semibold text-[#1f1b16] text-sm sm:text-base truncate">
+ {showRejectInput
+ ? 'Confirm Reject Payment?'
+ : isExtension
+ ? 'Confirm Validity Extension Payment?'
+ : 'Confirm Accept Payment?'}
  </h3>
  <p className="text-[11px] sm:text-xs text-slate-500 truncate">
  Room {roomNumber} • {guestName}
+ {isExtension && extInfo?.targetMonthLabel ? ` • ${extInfo.targetMonthLabel}` : ''}
  </p>
  </div>
  </div>
 
  <button
  type="button"
+ disabled={isVerifying || isRejecting}
  onClick={onClose}
- className="w-11 h-11 sm:w-12 sm:h-12 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 flex items-center justify-center transition-colors shrink-0"
+ className="w-10 h-10 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+ aria-label="Close"
  >
- <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
- <line x1="18" y1="6" x2="6" y2="18" />
- <line x1="6" y1="6" x2="18" y2="18" />
- </svg>
+ <X className="w-4.5 h-4.5" />
  </button>
  </div>
 
@@ -187,8 +230,13 @@ function HostPaymentVerificationModalContent({
  Advance ₹500
  </span>
  )}
+ {isExtension && (
+ <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+ Extending Validity
+ </span>
+ )}
  </div>
- <span className="text-xl font-medium text-emerald-600 font-mono">
+ <span className="text-xl font-semibold text-emerald-600 font-mono">
  ₹{amount.toLocaleString('en-IN')}
  </span>
  </div>
@@ -263,71 +311,118 @@ function HostPaymentVerificationModalContent({
  </div>
  )}
 
- {/* Host Security Warning */}
+ {/* Host Security Warning (shown in Verify flow) */}
+ {!showRejectInput && (
  <div className="rounded-xl p-3 bg-amber-500/10 border border-amber-500/20 text-[11.5px] text-amber-900 leading-relaxed">
- <strong className="font-medium">Important Host Instruction: </strong>
- Open your Google Pay, PhonePe, Paytm, or bank app and confirm that{' '}
- <strong>₹{amount.toLocaleString('en-IN')}</strong> was credited with UTR reference{' '}
- <span className="font-mono font-medium">{formatUtrNumber(transactionRef)}</span>. Do not approve without verifying actual bank balance.
+ <strong className="font-semibold">Confirm Bank Receipt: </strong>
+ Verify in your UPI app (GPay, PhonePe, Paytm) or bank statement that{' '}
+ <strong>₹{amount.toLocaleString('en-IN')}</strong> was credited with UTR{' '}
+ <span className="font-mono font-semibold">{formatUtrNumber(transactionRef)}</span> before accepting.
  </div>
+ )}
 
- {/* Reject Form Input */}
+ {/* Reject Form Confirmation View */}
  {showRejectInput && (
- <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2">
- <label className="block text-xs font-medium text-rose-900">
- Reason for Rejection *
+ <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50/90 border border-rose-200 space-y-3">
+ <div>
+ <label className="block text-xs font-semibold text-rose-900 mb-1.5">
+ Reason for Rejecting Payment <span className="font-normal text-rose-600">(Optional)</span>
  </label>
+ <div className="flex flex-wrap gap-1.5 mb-2">
+ {REJECT_REASON_PRESETS.map((preset) => (
+ <button
+ key={preset}
+ type="button"
+ onClick={() => setRejectionReason(preset)}
+ className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+ rejectionReason === preset
+ ? 'bg-rose-600 text-white border-rose-600'
+ : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-100/70'
+ }`}
+ >
+ {preset}
+ </button>
+ ))}
+ </div>
  <textarea
  value={rejectionReason}
  onChange={(e) => setRejectionReason(e.target.value)}
- placeholder="e.g. Transaction reference not found in bank statement, or incorrect amount received."
+ placeholder="Optional note (defaults to: Payment could not be verified in host bank statement)"
  rows={2}
  className="w-full p-2.5 text-xs rounded-xl bg-white border border-rose-300 text-[#1f1b16] focus:outline-none focus:ring-2 focus:ring-rose-500"
  />
- <div className="flex justify-end gap-2 pt-1">
+ </div>
+ <div className="flex items-center gap-2.5 pt-1">
  <button
  type="button"
- onClick={() => setShowRejectInput(false)}
- className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white/10"
+ disabled={isRejecting}
+ onClick={() => {
+ if (initialIntent === 'reject') {
+ onClose();
+ } else {
+ setShowRejectInput(false);
+ }
+ }}
+ className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
  >
- Cancel
+ {initialIntent === 'reject' ? 'Cancel' : 'Back'}
  </button>
  <button
  type="button"
- disabled={isRejecting || !rejectionReason.trim()}
+ disabled={isRejecting}
  onClick={handleReject}
- className="px-4 py-1.5 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50"
+ className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-sm"
  >
- {isRejecting ? 'Rejecting...' : 'Confirm Rejection'}
+ {isRejecting ? (
+ <>
+ <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+ <span>Rejecting...</span>
+ </>
+ ) : (
+ <>
+ <X className="w-3.5 h-3.5 stroke-[2.5]" />
+ <span>Confirm Reject</span>
+ </>
+ )}
  </button>
  </div>
  </div>
  )}
 
- {/* Action Buttons */}
+ {/* Accept / Switch-to-Reject Action Buttons */}
  {!showRejectInput && (
- <div className="flex items-center gap-3 pt-2">
+ <div className="flex items-center gap-2.5 pt-1">
  <button
  type="button"
- onClick={() => setShowRejectInput(true)}
- className="flex-1 py-3 rounded-2xl font-medium text-xs border border-rose-300 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+ disabled={isVerifying}
+ onClick={() => {
+ if (initialIntent === 'verify') {
+ setShowRejectInput(true);
+ } else {
+ onClose();
+ }
+ }}
+ className="py-3 px-4 rounded-2xl font-semibold text-xs border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
  >
- Reject Reference
+ Reject Payment
  </button>
 
  <button
  type="button"
  disabled={isVerifying || !transactionRef}
  onClick={handleVerify}
- className="flex-1 py-3 rounded-2xl font-medium text-xs bg-[#0f766e] hover:bg-[#115e59] active:scale-95 text-white shadow-md shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+ className="flex-1 py-3 px-4 rounded-2xl font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-md shadow-emerald-600/25 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
  >
  {isVerifying ? (
  <>
  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
- Verifying...
+ <span>Confirming...</span>
  </>
  ) : (
- 'Verify & Confirm Booking'
+ <>
+ <Check className="w-4 h-4 stroke-[2.5]" />
+ <span>{isExtension ? 'Confirm Extend Stay' : 'Confirm Accept Payment'}</span>
+ </>
  )}
  </button>
  </div>
@@ -418,7 +513,8 @@ function HostPaymentVerificationModalContent({
  )}
  </AnimatePresence>
  </div>
- </AnimatePresence>
+ </AnimatePresence>,
+ document.body
  );
 }
 

@@ -12,7 +12,11 @@ import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authM
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
 import { isBookingRequestExpired } from './bookingController.js';
-import { sendPropertyApprovedToHostEmail } from '../services/emailService.js';
+import {
+  sendPropertyApprovedToHostEmail,
+  sendPropertyRejectedToHostEmail,
+  getPublicClientBaseUrl,
+} from '../services/emailService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 
@@ -797,6 +801,7 @@ export const bulkApproveHosts = async (req, res, next) => {
               propertyName: st?.propertyName || st?.title || 'Your Property',
               propertyType: st?.type || st?.propertyType || 'Stay',
               isLive,
+              dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
             }).catch((err) => console.warn('[Email Warning] Bulk property approval email failed:', err.message));
           }
         });
@@ -882,6 +887,7 @@ export const approveHost = async (req, res, next) => {
         propertyName: existingStay.propertyName || existingStay.title || 'Your Property',
         propertyType: existingStay.type || existingStay.propertyType || 'Stay',
         isLive: hasActiveSub,
+        dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
       }).catch((emailErr) => {
         console.warn('[Email Warning] Property approval email to host failed:', emailErr.message);
       });
@@ -921,6 +927,20 @@ export const rejectHost = async (req, res, next) => {
     }
 
     await Stay.updateMany({ hostId: host._id }, { $set: { isApproved: false, isPublished: false } });
+
+    if (host.email) {
+      const rejectedStay = await Stay.findOne({ hostId: host._id }).select('propertyName title type propertyType').lean();
+      sendPropertyRejectedToHostEmail({
+        hostEmail: host.email,
+        hostName: host.name || 'Host',
+        propertyName: rejectedStay?.propertyName || rejectedStay?.title || 'Your Property',
+        propertyType: rejectedStay?.type || rejectedStay?.propertyType || 'Stay',
+        rejectionReason: req.body?.reason || 'Please review your property details and re-submit for verification.',
+        dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
+      }).catch((emailErr) => {
+        console.warn('[Email Warning] Property rejection email to host failed:', emailErr.message);
+      });
+    }
 
     // Real-time synchronization to host & admin
     emitToHost([host.email, host._id.toString()], 'host:status_updated', {
@@ -1045,6 +1065,8 @@ export const getHostGuests = async (req, res, next) => {
       durationDisplay: b.durationDisplay || (b.rateUnit && b.rateUnit.includes('night') ? '1 Night' : '1 Month'),
       totalAmount: b.totalAmount,
       paidAmount: b.paidAmount !== undefined ? b.paidAmount : b.totalAmount,
+      balanceDue: Number(b.balanceDue || 0),
+      paymentPlan: b.paymentPlan || 'FULL',
       stayTitle: b.stayTitle,
       status: b.status,
       paymentStatus: b.paymentStatus || (b.bookingSource === 'OFFLINE_HOST' ? 'PAID' : 'PENDING'),

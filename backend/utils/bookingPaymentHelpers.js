@@ -51,6 +51,77 @@ export function getRemainingBookingBalance(booking) {
 }
 
 /**
+ * Evaluates whether a booking is authorized to transition to CHECKED_IN.
+ * Supports fully paid, verified ₹500 advance (PARTIALLY_PAID), and Pay-at-Property/Offline bookings,
+ * while strictly blocking unconfirmed bookings and unverified/pending/rejected UPI payments.
+ */
+export function evaluateCheckInAuthorization(booking) {
+  if (!booking) {
+    return {
+      allowed: false,
+      alreadyCheckedIn: false,
+      reason: 'Booking record not found.',
+    };
+  }
+
+  const rawStatus = String(booking.status || '').toUpperCase().trim();
+  const rawPayStatus = String(booking.paymentStatus || '').toUpperCase().trim();
+  const rawPayMethod = String(booking.paymentMethod || '').toUpperCase().trim();
+  const rawUpiStatus = String(booking.upiPayment?.verificationStatus || '').toUpperCase().trim();
+  const rawSource = String(booking.bookingSource || booking.source || '').toUpperCase().trim();
+
+  if (rawStatus === 'CHECKED_IN') {
+    return { allowed: true, alreadyCheckedIn: true, reason: '' };
+  }
+
+  const isConfirmedStatus = rawStatus === 'CONFIRMED' || rawStatus === 'PAID';
+  if (!isConfirmedStatus) {
+    return {
+      allowed: false,
+      alreadyCheckedIn: false,
+      reason:
+        'Check-in cannot be authorized: booking must be confirmed and payment verified by the host prior to room allocation.',
+    };
+  }
+
+  const isPayAtProperty =
+    ['PAY_ON_ARRIVAL', 'OFFLINE', 'CASH'].includes(rawPayMethod) ||
+    rawSource === 'OFFLINE_HOST' ||
+    rawSource === 'OFFLINE' ||
+    rawSource === 'WALK_IN';
+
+  const isExplicitlyBlockedPayment =
+    rawPayStatus === 'FAILED' ||
+    rawPayStatus === 'REFUND_PENDING' ||
+    rawPayStatus === 'REFUNDED' ||
+    rawUpiStatus === 'PENDING_VERIFICATION' ||
+    rawUpiStatus === 'REJECTED';
+
+  const hasVerifiedPaymentStatus =
+    rawPayStatus === 'PAID' ||
+    rawPayStatus === 'PARTIALLY_PAID' ||
+    rawPayStatus === 'COMPLETED' ||
+    rawPayStatus === 'VERIFIED';
+
+  const isUpiExplicitlyVerified = rawUpiStatus === 'VERIFIED';
+
+  const isAuthorized =
+    isPayAtProperty ||
+    (!isExplicitlyBlockedPayment && (isUpiExplicitlyVerified || hasVerifiedPaymentStatus));
+
+  if (!isAuthorized) {
+    return {
+      allowed: false,
+      alreadyCheckedIn: false,
+      reason:
+        'Check-in cannot be authorized: booking must be confirmed and payment verified by the host prior to room allocation.',
+    };
+  }
+
+  return { allowed: true, alreadyCheckedIn: false, reason: '' };
+}
+
+/**
  * Settles remaining check-in balance in-place on a Booking document,
  * seeding the advance entry if missing and appending the balance receipt entry.
  */

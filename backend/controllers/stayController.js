@@ -7,7 +7,7 @@ import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
 import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
-import { sendPropertySubmissionToAdminEmail } from '../services/emailService.js';
+import { sendPropertySubmissionToAdminEmail, getPublicClientBaseUrl } from '../services/emailService.js';
 import { emitToAdmin, emitToGlobal } from '../services/socketService.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 import {
@@ -610,6 +610,7 @@ export const createStay = async (req, res, next) => {
       propertyType: newStay.type || newStay.propertyType,
       location: newStay.location || newStay.city,
       roomCount: Array.isArray(newStay.roomGrid) ? newStay.roomGrid.length : 0,
+      adminUrl: `${getPublicClientBaseUrl(req)}/admin`,
     }).catch((emailErr) => {
       console.warn('[Email Warning] Admin property submission email failed:', emailErr.message);
     });

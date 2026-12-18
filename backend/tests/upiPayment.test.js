@@ -17,6 +17,7 @@ import { isBookingVerifiedPaid } from '../utils/bookingExtensionHelpers.js';
 import {
   ADVANCE_BOOKING_AMOUNT,
   applyBalanceSettlementToBooking,
+  evaluateCheckInAuthorization,
   getRemainingBookingBalance,
   resolveBookingPaymentAmounts,
 } from '../utils/bookingPaymentHelpers.js';
@@ -480,6 +481,71 @@ describe('Direct UPI Payment System Tests', () => {
           balancePaymentMethod: 'CASH',
         }).success,
         true
+      );
+    });
+
+    it('should authorize check-in for verified advance ₹500 and paid bookings while blocking pending/unverified ones', () => {
+      // Verified ₹500 advance booking (PARTIALLY_PAID + VERIFIED) -> allowed even before balance settlement
+      assert.deepEqual(
+        evaluateCheckInAuthorization({
+          status: 'CONFIRMED',
+          bookingSource: 'ONLINE',
+          paymentMethod: 'UPI',
+          paymentStatus: 'PARTIALLY_PAID',
+          paidAmount: 500,
+          balanceDue: 15500,
+          upiPayment: { verificationStatus: 'VERIFIED' },
+        }),
+        { allowed: true, alreadyCheckedIn: false, reason: '' }
+      );
+
+      // Legacy/unbackfilled verified PARTIALLY_PAID booking -> allowed
+      assert.equal(
+        evaluateCheckInAuthorization({
+          status: 'CONFIRMED',
+          bookingSource: 'ONLINE',
+          paymentMethod: 'UPI',
+          paymentStatus: 'PARTIALLY_PAID',
+          paidAmount: 500,
+          balanceDue: 15500,
+          upiPayment: { verificationStatus: 'UNSUBMITTED' },
+        }).allowed,
+        true
+      );
+
+      // Idempotent CHECKED_IN re-check -> allowed
+      assert.equal(
+        evaluateCheckInAuthorization({
+          status: 'CHECKED_IN',
+          bookingSource: 'ONLINE',
+          paymentMethod: 'UPI',
+          paymentStatus: 'PARTIALLY_PAID',
+        }).alreadyCheckedIn,
+        true
+      );
+
+      // Unverified pending UPI -> strictly rejected
+      assert.equal(
+        evaluateCheckInAuthorization({
+          status: 'CONFIRMED',
+          bookingSource: 'ONLINE',
+          paymentMethod: 'UPI',
+          paymentStatus: 'PENDING',
+          upiPayment: { verificationStatus: 'PENDING_VERIFICATION' },
+        }).allowed,
+        false
+      );
+
+      // Unconfirmed request -> strictly rejected
+      assert.equal(
+        evaluateCheckInAuthorization({
+          status: 'PENDING',
+          bookingSource: 'ONLINE',
+          paymentMethod: 'UPI',
+          paymentStatus: 'PAID',
+          upiPayment: { verificationStatus: 'VERIFIED' },
+        }).allowed,
+        false
       );
     });
   });

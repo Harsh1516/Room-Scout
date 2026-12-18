@@ -73,6 +73,7 @@ import {
   sendSubscriptionRequestToAdminEmail,
   sendSubscriptionActivatedToHostEmail,
   sendSubscriptionRejectedToHostEmail,
+  getPublicClientBaseUrl,
 } from '../services/emailService.js';
 
 // Helper: Calculate dynamic room-based subscription plans based on property type and room count
@@ -729,6 +730,7 @@ export async function submitHostSubscriptionPayment(req, res, next) {
       amount: planObj.price,
       transactionRef: cleanRef,
       startMonthLabel: emailScheduleLabel,
+      adminUrl: `${getPublicClientBaseUrl(req)}/admin`,
     }).catch((err) => {
       console.warn('[Email Warning] Could not send subscription request to admin:', err.message);
     });
@@ -981,6 +983,7 @@ export async function verifySubscriptionRequest(req, res, next) {
           amount: request.amount,
           transactionRef: request.transactionRef,
           rejectionReason: request.rejectionReason,
+          retryUrl: `${getPublicClientBaseUrl(req)}/host-dashboard?tab=subscription`,
         }).catch((err) => {
           console.warn('[Email Warning] Could not send subscription rejection email to host:', err.message);
         });
@@ -1341,6 +1344,20 @@ export async function bulkRejectSubscriptions(req, res, next) {
         id: request._id,
         transactionRef: request.transactionRef,
       });
+
+      if (host?.email) {
+        sendSubscriptionRejectedToHostEmail({
+          hostEmail: host.email,
+          hostName: host.name || 'Host Partner',
+          planLabel: request.planLabel,
+          amount: request.amount,
+          transactionRef: request.transactionRef,
+          rejectionReason: request.rejectionReason,
+          retryUrl: `${getPublicClientBaseUrl(req)}/host-dashboard?tab=subscription`,
+        }).catch((err) => {
+          console.warn('[Email Warning] Bulk subscription rejection email failed:', err.message);
+        });
+      }
     }
 
     emitToAdmin('admin:subscription_rejected', { count: rejectedRecords.length });

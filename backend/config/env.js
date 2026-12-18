@@ -61,6 +61,10 @@ export const envSchema = z
     EMAIL_USER: z.string().trim().optional(),
     EMAIL_PASS: z.string().trim().optional(),
     EMAIL_FROM: z.string().trim().optional(),
+    EMAIL_REPLY_TO: z.string().trim().optional(),
+    ADMIN_EMAIL: z.string().trim().optional(),
+    PUBLIC_CLIENT_URL: z.string().trim().optional(),
+    WEBSITE_URL: z.string().trim().optional(),
     RESEND_API_KEY: z.string().trim().optional(),
     BREVO_API_KEY: z.string().trim().optional(),
 

@@ -5,9 +5,32 @@ import { Booking } from '../models/Booking.js';
 import { Payment } from '../models/Payment.js';
 import { Host } from '../models/Host.js';
 import { Stay } from '../models/Stay.js';
+import { User } from '../models/User.js';
 import { idsMatch, isAdminUser } from '../middleware/authMiddleware.js';
 import { isBookingRequestExpired } from './bookingController.js';
-import { sendBookingConfirmedEmail, sendPaymentSubmittedToHostEmail, getPublicClientBaseUrl } from '../services/emailService.js';
+import {
+  sendBookingConfirmedEmail,
+  sendPaymentSubmittedToHostEmail,
+  sendPaymentRejectedToGuestEmail,
+  getPublicClientBaseUrl,
+} from '../services/emailService.js';
+
+async function resolvePaymentGuestRecipient(booking) {
+  let guestEmail = (booking?.email || '').trim();
+  let guestName = (booking?.fullName || '').trim();
+  if (!guestEmail && booking?.userId) {
+    try {
+      const userDoc = await User.findById(booking.userId).select('name email').lean();
+      if (userDoc?.email) {
+        guestEmail = userDoc.email.trim();
+        if (!guestName) guestName = userDoc.name || 'Guest';
+      }
+    } catch (err) {
+      console.warn('[Email Warning] Could not resolve guest user for payment alert:', err.message);
+    }
+  }
+  return { guestEmail, guestName: guestName || 'Guest' };
+}
 import { uploadSecureImage } from '../utils/imageSecurity.js';
 import { emitToHost, emitToUser, emitToGlobal } from '../services/socketService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
@@ -635,20 +658,24 @@ export const verifyHostPayment = async (req, res, next) => {
           console.warn('Extension Payment record note:', payCreateErr.message);
         }
 
-        if (booking.email) {
-          sendBookingConfirmedEmail({
-            guestEmail: booking.email,
-            guestName: booking.fullName,
-            stayTitle: booking.stayTitle,
-            roomNumber: booking.roomNumber,
-            totalAmount: extAmount,
-            checkInCode: booking.checkInCode || booking.bookingReferenceId,
-            bookingId: booking._id,
-            bookingReferenceId: booking.bookingReferenceId,
-          }).catch((err) => {
+        resolvePaymentGuestRecipient(booking)
+          .then(({ guestEmail, guestName }) => {
+            if (!guestEmail) return null;
+            return sendBookingConfirmedEmail({
+              guestEmail,
+              guestName,
+              stayTitle: booking.stayTitle,
+              roomNumber: booking.roomNumber,
+              totalAmount: extAmount,
+              checkInCode: booking.checkInCode || booking.bookingReferenceId,
+              bookingId: booking._id,
+              bookingReferenceId: booking.bookingReferenceId,
+              bookingUrl: `${getPublicClientBaseUrl(req)}/booking/${booking._id}`,
+            });
+          })
+          .catch((err) => {
             console.warn('[Email Warning] Could not send extension confirmation email:', err.message);
           });
-        }
 
         emitToUser([booking.userId, booking.email], 'payment:verified', {
           bookingId: booking._id,
@@ -786,20 +813,24 @@ export const verifyHostPayment = async (req, res, next) => {
       );
 
       // Automated Branded Booking Confirmation Email to guest with Check-In pass
-      if (booking.email) {
-        sendBookingConfirmedEmail({
-          guestEmail: booking.email,
-          guestName: booking.fullName,
-          stayTitle: booking.stayTitle,
-          roomNumber: booking.roomNumber,
-          totalAmount: verifiedPaidAmount,
-          checkInCode: booking.checkInCode || booking.bookingReferenceId,
-          bookingId: booking._id,
-          bookingReferenceId: booking.bookingReferenceId,
-        }).catch((err) => {
+      resolvePaymentGuestRecipient(booking)
+        .then(({ guestEmail, guestName }) => {
+          if (!guestEmail) return null;
+          return sendBookingConfirmedEmail({
+            guestEmail,
+            guestName,
+            stayTitle: booking.stayTitle,
+            roomNumber: booking.roomNumber,
+            totalAmount: verifiedPaidAmount,
+            checkInCode: booking.checkInCode || booking.bookingReferenceId,
+            bookingId: booking._id,
+            bookingReferenceId: booking.bookingReferenceId,
+            bookingUrl: `${getPublicClientBaseUrl(req)}/booking/${booking._id}`,
+          });
+        })
+        .catch((err) => {
           console.warn('[Email Warning] Could not send booking confirmation email:', err.message);
         });
-      }
 
       // Real-time WebSockets dispatch to Guest & Host
       emitToUser([booking.userId, booking.email], 'payment:verified', {
@@ -862,6 +893,25 @@ export const verifyHostPayment = async (req, res, next) => {
           note: `Host rejected Extend Validity UTR without affecting active stay: ${cleanReason}`,
         });
         await booking.save();
+
+        resolvePaymentGuestRecipient(booking)
+          .then(({ guestEmail, guestName }) => {
+            if (!guestEmail) return null;
+            return sendPaymentRejectedToGuestEmail({
+              guestEmail,
+              guestName,
+              stayTitle: booking.stayTitle,
+              roomNumber: booking.activeExtension?.targetRoomNumber || booking.roomNumber,
+              transactionRef: booking.activeExtension?.transactionRef,
+              rejectionReason: cleanReason,
+              canResubmit: true,
+              bookingId: booking._id,
+              bookingReferenceId: booking.bookingReferenceId,
+              isExtension: true,
+              bookingUrl: `${getPublicClientBaseUrl(req)}/booking-details/${booking._id}`,
+            });
+          })
+          .catch((err) => console.warn('[Email Warning] Guest extension payment rejection email:', err.message));
 
         emitToUser([booking.userId, booking.email], 'payment:rejected', {
           bookingId: booking._id,
@@ -938,6 +988,25 @@ export const verifyHostPayment = async (req, res, next) => {
           },
         }
       );
+
+      resolvePaymentGuestRecipient(booking)
+        .then(({ guestEmail, guestName }) => {
+          if (!guestEmail) return null;
+          return sendPaymentRejectedToGuestEmail({
+            guestEmail,
+            guestName,
+            stayTitle: booking.stayTitle,
+            roomNumber: booking.roomNumber,
+            transactionRef: booking.upiPayment?.transactionRef,
+            rejectionReason: cleanReason,
+            canResubmit,
+            bookingId: booking._id,
+            bookingReferenceId: booking.bookingReferenceId,
+            isExtension: false,
+            bookingUrl: `${getPublicClientBaseUrl(req)}/booking/${booking._id}`,
+          });
+        })
+        .catch((err) => console.warn('[Email Warning] Guest payment rejection email:', err.message));
 
       // Real-time WebSockets dispatch to Guest & Host
       emitToUser([booking.userId, booking.email], 'payment:rejected', {

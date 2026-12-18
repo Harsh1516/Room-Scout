@@ -8,6 +8,7 @@ import { User } from '../models/User.js';
 import { actorId, assertSelfHostOrAdmin, idsMatch, isAdminUser } from '../middleware/authMiddleware.js';
 import {
   sendBookingRequestToHostEmail,
+  sendBookingSubmittedToGuestEmail,
   sendBookingApprovedToGuestEmail,
   sendBookingRejectedToGuestEmail,
   sendBookingConfirmedEmail,
@@ -29,6 +30,7 @@ import {
 } from '../utils/bookingExtensionHelpers.js';
 import {
   applyBalanceSettlementToBooking,
+  evaluateCheckInAuthorization,
   getRemainingBookingBalance,
 } from '../utils/bookingPaymentHelpers.js';
 
@@ -674,6 +676,8 @@ export const createBooking = async (req, res, next) => {
 
         return createdBooking;
       });
+      const clientBaseUrl = getPublicClientBaseUrl(req);
+
       // Send automated branded email alert to host (new booking request)
       if (hostDoc?.email) {
         sendBookingRequestToHostEmail({
@@ -691,8 +695,26 @@ export const createBooking = async (req, res, next) => {
           checkOut: newBooking.checkOut,
           bookingId: newBooking._id,
           bookingReferenceId: newBooking.bookingReferenceId,
+          dashboardUrl: `${clientBaseUrl}/host-dashboard`,
         }).catch((err) => {
           console.warn('[Email Warning] Could not send host booking request alert:', err.message);
+        });
+      }
+
+      // Send confirmation email to guest acknowledging pending review
+      const guestSubmitEmail = (newBooking.email || req.user?.email || '').trim();
+      if (guestSubmitEmail) {
+        sendBookingSubmittedToGuestEmail({
+          guestEmail: guestSubmitEmail,
+          guestName: newBooking.fullName || req.user?.name || 'Guest',
+          stayTitle: stay.title,
+          roomNumber: newBooking.roomNumber,
+          totalAmount: newBooking.totalAmount,
+          bookingId: newBooking._id,
+          bookingReferenceId: newBooking.bookingReferenceId,
+          bookingUrl: `${clientBaseUrl}/booking/${newBooking._id}`,
+        }).catch((err) => {
+          console.warn('[Email Warning] Could not send guest booking submission alert:', err.message);
         });
       }
 
@@ -1366,7 +1388,7 @@ export const updateBookingStatus = async (req, res, next) => {
     }
 
     const targetStatus = (req.body.status || '').toUpperCase();
-    const isApprovalAction = targetStatus === 'AWAITING_PAYMENT' || targetStatus === 'CONFIRMED' || targetStatus === 'CHECKED_IN';
+    const isApprovalAction = targetStatus === 'AWAITING_PAYMENT' || targetStatus === 'CONFIRMED';
 
     // Guard: Prevent host or admin from approving/confirming an already-expired booking request
     if (isApprovalAction) {
@@ -1445,35 +1467,22 @@ export const updateBookingStatus = async (req, res, next) => {
     let balanceCheckInMethod = 'CASH';
     let balanceCheckInRef = '';
 
-    // Check-in Authorization Guard: Require confirmed booking & verified payment (and collect any remaining advance balance)
-    if (req.body.status === 'CHECKED_IN') {
-      const remainingBalance = getRemainingBookingBalance(booking);
-      const isAdvanceConfirmed =
-        booking.paymentStatus === 'PARTIALLY_PAID' &&
-        booking.upiPayment?.verificationStatus === 'VERIFIED';
-      const isPaid =
-        booking.paymentStatus === 'PAID' ||
-        isAdvanceConfirmed ||
-        booking.paymentMethod === 'PAY_ON_ARRIVAL' ||
-        booking.paymentMethod === 'OFFLINE' ||
-        booking.paymentMethod === 'CASH';
-      const isUpiVerified =
-        booking.paymentMethod !== 'UPI' || booking.upiPayment?.verificationStatus === 'VERIFIED';
+    // Check-in Authorization Guard: Require confirmed booking & verified payment
+    // Remaining advance balance can be collected directly at check-in or settled explicitly when collectRemainingBalance === true
+    if (targetStatus === 'CHECKED_IN') {
+      req.body.status = 'CHECKED_IN';
+      updateFields.status = 'CHECKED_IN';
 
-      if (booking.status !== 'CONFIRMED' || !isPaid || !isUpiVerified) {
+      const checkInAuth = evaluateCheckInAuthorization(booking);
+      if (!checkInAuth.allowed) {
         return res.status(400).json({
           success: false,
-          message: 'Check-in cannot be authorized: booking must be confirmed and payment verified by the host prior to room allocation.',
+          message: checkInAuth.reason,
         });
       }
 
-      if (remainingBalance > 0) {
-        if (req.body.collectRemainingBalance !== true) {
-          return res.status(400).json({
-            success: false,
-            message: `Remaining balance of ₹${remainingBalance.toLocaleString('en-IN')} must be collected and verified before check-in.`,
-          });
-        }
+      const remainingBalance = getRemainingBookingBalance(booking);
+      if (remainingBalance > 0 && req.body.collectRemainingBalance === true) {
         balanceCheckInMethod = String(req.body.balancePaymentMethod || 'CASH').toUpperCase();
         balanceCheckInRef = String(req.body.balanceTransactionRef || '').trim().replace(/[\s\-_]/g, '').toUpperCase();
         if (balanceCheckInMethod === 'UPI' && balanceCheckInRef && !/^\d{12}$/.test(balanceCheckInRef)) {
@@ -1662,8 +1671,13 @@ export const updateBookingStatus = async (req, res, next) => {
 
     // Send automated Email alerts based on host status action
     if (updatedBooking) {
-      if (req.body.status === 'AWAITING_PAYMENT' || updateFields.status === 'AWAITING_PAYMENT') {
-        const dispatchApprovedEmail = async () => {
+      const targetEmailStatus = req.body.status || updateFields.status;
+      if (
+        targetEmailStatus === 'AWAITING_PAYMENT' ||
+        req.body.status === 'CONFIRMED' ||
+        req.body.status === 'REJECTED'
+      ) {
+        const dispatchStatusEmail = async () => {
           let recipientEmail = (updatedBooking.email || booking.email || '').trim();
           let recipientName = (updatedBooking.fullName || booking.fullName || '').trim();
 
@@ -1679,9 +1693,12 @@ export const updateBookingStatus = async (req, res, next) => {
             }
           }
 
-          if (recipientEmail) {
-            const originUrl = req.get('origin') || process.env.CLIENT_URL || 'http://localhost:5173';
-            const directBookingUrl = `${originUrl}/booking/${updatedBooking._id}`;
+          if (!recipientEmail) return;
+
+          const clientBaseUrl = getPublicClientBaseUrl(req);
+          const directBookingUrl = `${clientBaseUrl}/booking/${updatedBooking._id}`;
+
+          if (targetEmailStatus === 'AWAITING_PAYMENT') {
             await sendBookingApprovedToGuestEmail({
               guestEmail: recipientEmail,
               guestName: recipientName || 'Guest',
@@ -1693,39 +1710,33 @@ export const updateBookingStatus = async (req, res, next) => {
               bookingReferenceId: updatedBooking.bookingReferenceId,
               bookingUrl: directBookingUrl,
             });
+          } else if (req.body.status === 'CONFIRMED') {
+            await sendBookingConfirmedEmail({
+              guestEmail: recipientEmail,
+              guestName: recipientName || 'Guest',
+              stayTitle: updatedBooking.stayTitle || booking.stayTitle,
+              roomNumber: updatedBooking.roomNumber || booking.roomNumber,
+              totalAmount: updatedBooking.totalAmount || booking.totalAmount,
+              checkInCode: updatedBooking.checkInCode || updatedBooking.bookingReferenceId,
+              bookingId: updatedBooking._id,
+              bookingReferenceId: updatedBooking.bookingReferenceId,
+              bookingUrl: directBookingUrl,
+            });
+          } else if (req.body.status === 'REJECTED') {
+            await sendBookingRejectedToGuestEmail({
+              guestEmail: recipientEmail,
+              guestName: recipientName || 'Guest',
+              stayTitle: updatedBooking.stayTitle || booking.stayTitle,
+              roomNumber: updatedBooking.roomNumber || booking.roomNumber,
+              bookingReferenceId: updatedBooking.bookingReferenceId,
+              exploreUrl: clientBaseUrl,
+            });
           }
         };
 
-        dispatchApprovedEmail().catch((err) => {
-          console.warn('[Email Warning] Could not send guest booking approved alert:', err.message);
+        dispatchStatusEmail().catch((err) => {
+          console.warn('[Email Warning] Could not send guest booking status alert:', err.message);
         });
-      } else if (req.body.status === 'CONFIRMED') {
-        if (updatedBooking.email) {
-          sendBookingConfirmedEmail({
-            guestEmail: updatedBooking.email,
-            guestName: updatedBooking.fullName,
-            stayTitle: updatedBooking.stayTitle,
-            roomNumber: updatedBooking.roomNumber,
-            totalAmount: updatedBooking.totalAmount,
-            checkInCode: updatedBooking.checkInCode || updatedBooking.bookingReferenceId,
-            bookingId: updatedBooking._id,
-            bookingReferenceId: updatedBooking.bookingReferenceId,
-          }).catch((err) => {
-            console.warn('[Email Warning] Could not send guest booking confirmed alert:', err.message);
-          });
-        }
-      } else if (req.body.status === 'REJECTED') {
-        if (updatedBooking.email) {
-          sendBookingRejectedToGuestEmail({
-            guestEmail: updatedBooking.email,
-            guestName: updatedBooking.fullName,
-            stayTitle: updatedBooking.stayTitle,
-            roomNumber: updatedBooking.roomNumber,
-            bookingReferenceId: updatedBooking.bookingReferenceId,
-          }).catch((err) => {
-            console.warn('[Email Warning] Could not send guest booking rejected alert:', err.message);
-          });
-        }
       }
 
       // Real-time synchronization to guest and host via WebSockets

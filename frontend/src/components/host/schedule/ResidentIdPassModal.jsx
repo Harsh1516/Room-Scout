@@ -477,7 +477,7 @@ export function ResidentIdPassModal({
  if (!code) return null;
 
  return (
- <div className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
+ <div className="flex items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
  <span className="text-[11.5px] sm:text-xs font-medium text-emerald-800">
  Entry Pass Code:
@@ -486,7 +486,7 @@ export function ResidentIdPassModal({
  (Verify face-)
  </span>
  </div>
- <span className="font-mono text-xs sm:text-[13px] font-semibold text-emerald-900 select-all shrink-0">
+ <span className="font-mono text-[17px] sm:text-[19px] font-bold tracking-wide text-emerald-900 select-all shrink-0 tabular-nums leading-none">
  {formatEntryPassCode(code)}
  </span>
  </div>

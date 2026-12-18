@@ -234,6 +234,19 @@ export function VisitedRequestsView({
  [isGuestSlotActive, onRejectRequest]
  );
 
+ const handleVerifyPaymentWithClear = useCallback(
+ (guest, intent = 'verify') => {
+ if (isGuestSlotActive(guest)) {
+ setActiveSlotGuest(null);
+ }
+ setSlotModalGuest(null);
+ if (typeof onVerifyPayment === 'function') {
+ return onVerifyPayment(guest, intent);
+ }
+ },
+ [isGuestSlotActive, onVerifyPayment]
+ );
+
  // Wrapped checkout handler that immediately clears active slot when guest checks out
  const handleCheckOutWithClear = useCallback(
  async (guest) => {
@@ -857,7 +870,7 @@ export function VisitedRequestsView({
                     onRejectRequest={handleRejectWithClear}
                     onMarkCheckIn={onMarkCheckIn}
                     onMarkCheckOut={handleCheckOutWithClear}
-                    onVerifyPayment={onVerifyPayment}
+                    onVerifyPayment={handleVerifyPaymentWithClear}
                     onOpenAadharPhoto={openAadharPhoto}
                     aadharLoadingId={aadharLoadingId}
                     isSlotSelected={

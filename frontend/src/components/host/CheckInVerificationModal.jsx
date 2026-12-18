@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Key, LogOut, ShieldCheck, X } from 'lucide-react';
+import { Key, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
 import { bookingsAPI, paymentsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
@@ -59,7 +59,6 @@ export function CheckInVerificationModal({
   onCheckInSuccess,
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [balanceConfirmed, setBalanceConfirmed] = useState(false);
   const [balanceMethod, setBalanceMethod] = useState('CASH');
   const [balanceUtr, setBalanceUtr] = useState('');
 
@@ -67,7 +66,6 @@ export function CheckInVerificationModal({
   const [prevKey, setPrevKey] = useState(modalKey);
   if (prevKey !== modalKey) {
     setPrevKey(modalKey);
-    setBalanceConfirmed(false);
     setBalanceMethod('CASH');
     setBalanceUtr('');
   }
@@ -114,17 +112,14 @@ export function CheckInVerificationModal({
   const totalBookingAmount = Math.max(0, Number(booking.totalAmount || 0));
   const paidSoFar = getCollectedPaidAmount(booking);
   const remainingBalance = getRemainingBalance(booking);
-  const requiresBalanceCollection =
+  const showPendingBalanceInfo =
     remainingBalance > 0 && (mode === 'checkin' || mode === 'settle');
 
   const handleConfirm = async () => {
     if (!bookingId || isSubmitting) return;
-    if (requiresBalanceCollection && !balanceConfirmed) {
-      toast.error(`Confirm receiving remaining ₹${remainingBalance.toLocaleString('en-IN')}`);
-      return;
-    }
     if (
-      requiresBalanceCollection &&
+      mode === 'settle' &&
+      remainingBalance > 0 &&
       balanceMethod === 'UPI' &&
       balanceUtr.trim() &&
       !/^\d{12}$/.test(balanceUtr.trim())
@@ -145,13 +140,6 @@ export function CheckInVerificationModal({
       } else {
         res = await bookingsAPI.updateBookingStatus(bookingId, {
           status: cfg.nextStatus,
-          ...(requiresBalanceCollection
-            ? {
-                collectRemainingBalance: true,
-                balancePaymentMethod: balanceMethod,
-                balanceTransactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
-              }
-            : {}),
         });
       }
       const updatedBooking = res?.booking || booking;
@@ -226,7 +214,7 @@ export function CheckInVerificationModal({
           </p>
         </div>
 
-        {requiresBalanceCollection && (
+        {showPendingBalanceInfo && (
           <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-3 text-left">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 font-medium">Advance Paid Online:</span>
@@ -243,56 +231,48 @@ export function CheckInVerificationModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-0.5">
-              {[
-                { id: 'CASH', label: 'Cash / Desk' },
-                { id: 'UPI', label: 'Desk UPI' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setBalanceMethod(opt.id)}
-                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                    balanceMethod === opt.id
-                      ? 'bg-[#1f1b16] text-white border-[#1f1b16]'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            {mode === 'settle' ? (
+              <>
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  {[
+                    { id: 'CASH', label: 'Cash / Desk' },
+                    { id: 'UPI', label: 'Desk UPI' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setBalanceMethod(opt.id)}
+                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                        balanceMethod === opt.id
+                          ? 'bg-[#1f1b16] text-white border-[#1f1b16]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
 
-            {balanceMethod === 'UPI' && (
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={14}
-                value={formatUtrNumber(balanceUtr)}
-                onChange={(e) => setBalanceUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                placeholder="Optional 12-digit UPI UTR"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-semibold text-[#1f1b16] focus:outline-none focus:border-slate-700"
-              />
+                {balanceMethod === 'UPI' && (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={14}
+                    value={formatUtrNumber(balanceUtr)}
+                    onChange={(e) => setBalanceUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                    placeholder="Optional 12-digit UPI UTR"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-semibold text-[#1f1b16] focus:outline-none focus:border-slate-700"
+                  />
+                )}
+              </>
+            ) : (
+              <div className="flex items-start gap-2 p-2.5 rounded-xl bg-white/90 border border-amber-200/80 text-xs font-medium text-amber-900">
+                <Wallet className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  Collect pending amount through UPI or cash directly from user.
+                </span>
+              </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setBalanceConfirmed((prev) => !prev)}
-              className={`w-full flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer text-left ${
-                balanceConfirmed
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                  : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-50'
-              }`}
-            >
-              <CheckCircle2
-                className={`w-4 h-4 shrink-0 ${
-                  balanceConfirmed ? 'text-emerald-600' : 'text-slate-300'
-                }`}
-              />
-              <span>
-                Collected ₹{remainingBalance.toLocaleString('en-IN')} remaining amount
-              </span>
-            </button>
           </div>
         )}
 
@@ -308,7 +288,7 @@ export function CheckInVerificationModal({
 
           <button
             type="button"
-            disabled={isSubmitting || (requiresBalanceCollection && !balanceConfirmed)}
+            disabled={isSubmitting}
             onClick={handleConfirm}
             className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${cfg.confirmBtnClass}`}
           >

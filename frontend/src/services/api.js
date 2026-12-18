@@ -27,6 +27,34 @@ const getApiBaseUrl = () => {
 
 export const API_BASE_URL = getApiBaseUrl();
 
+const IS_REMOTE_BACKEND =
+  typeof API_BASE_URL === 'string' &&
+  !/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/i.test(API_BASE_URL);
+
+// Background warm-up tracker so Render free-tier wakes before form submission
+let lastWarmUpAt = 0;
+let inFlightWarmUp = null;
+
+export function warmUpServer() {
+  if (typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return Promise.resolve();
+  const now = Date.now();
+  if (inFlightWarmUp) return inFlightWarmUp;
+  if (now - lastWarmUpAt < 30000) return Promise.resolve();
+
+  lastWarmUpAt = now;
+  inFlightWarmUp = fetch(`${API_BASE_URL}/health`, {
+    method: 'GET',
+    credentials: 'include',
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(65000) : undefined,
+  })
+    .catch(() => {})
+    .finally(() => {
+      inFlightWarmUp = null;
+    });
+
+  return inFlightWarmUp;
+}
+
 // In-flight request deduplication registry for simultaneous GET calls
 const inFlightRequests = new Map();
 
@@ -39,7 +67,10 @@ async function request(endpoint, options = {}) {
  return inFlightRequests.get(dedupeKey);
  }
 
- const executeRequest = async () => {
+ const maxAttempts = options.retryOnWake === false ? 1 : 2;
+ const timeoutMs = options.timeoutMs || (IS_REMOTE_BACKEND ? 65000 : 25000);
+
+ const executeRequest = async (attempt = 0) => {
  const token = localStorage.getItem('stayin_token') || localStorage.getItem('stayhub_jwt_token');
  const adminKey = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('stayin_admin_key') : null;
 
@@ -50,10 +81,9 @@ async function request(endpoint, options = {}) {
  ...options.headers,
  };
 
- // Prevent hanging requests with a 15-second timeout signal
  const timeoutSignal =
  typeof AbortSignal !== 'undefined' && AbortSignal.timeout
- ? AbortSignal.timeout(45000)
+ ? AbortSignal.timeout(timeoutMs)
  : undefined;
 
  const config = {
@@ -68,7 +98,8 @@ async function request(endpoint, options = {}) {
 
  let data = {};
  const contentType = response.headers.get('content-type') || '';
- if (contentType.includes('application/json')) {
+ const isJson = contentType.includes('application/json');
+ if (isJson) {
  try {
  data = await response.json();
  } catch {
@@ -80,6 +111,20 @@ async function request(endpoint, options = {}) {
  }
 
  if (!response.ok) {
+ const isGatewayWakeResponse =
+ !isJson &&
+ ([502, 503, 504].includes(response.status) || /<html|<!doctype|<body/i.test(data.message || ''));
+
+ if (isGatewayWakeResponse) {
+ if (attempt + 1 < maxAttempts) {
+ await new Promise((resolve) => setTimeout(resolve, 2500));
+ return executeRequest(attempt + 1);
+ }
+ const wakeError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
+ wakeError.status = 504;
+ throw wakeError;
+ }
+
  if (response.status === 429) {
  const rateLimitMessage = data.message || 'Too many requests from this IP. Please slow down.';
  const error = new Error(rateLimitMessage);
@@ -118,12 +163,17 @@ async function request(endpoint, options = {}) {
 
  return data;
  } catch (error) {
- if (
+ const isTimeout =
  error.name === 'TimeoutError' ||
  error.name === 'AbortError' ||
  error.message?.includes('timed out') ||
- error.message?.includes('timeout')
- ) {
+ error.message?.includes('timeout');
+
+ if (isTimeout) {
+ if (isGet && IS_REMOTE_BACKEND && !options.signal && attempt + 1 < maxAttempts) {
+ await new Promise((resolve) => setTimeout(resolve, 1500));
+ return executeRequest(attempt + 1);
+ }
  const timeoutError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
  timeoutError.status = 504;
  throw timeoutError;
@@ -133,7 +183,11 @@ async function request(endpoint, options = {}) {
  error.message?.includes('NetworkError') ||
  error.message?.includes('Failed to fetch')
  ) {
- const friendlyError = new Error('Cannot connect to server. Please verify the backend is running on port 5000.');
+ const friendlyError = new Error(
+ IS_REMOTE_BACKEND
+ ? 'Server is waking up or unreachable right now. Please try again in a few seconds.'
+ : 'Cannot connect to server. Please verify the backend is running on port 5000.'
+ );
  friendlyError.status = 503;
  throw friendlyError;
  }

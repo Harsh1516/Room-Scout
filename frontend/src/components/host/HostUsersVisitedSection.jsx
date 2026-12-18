@@ -124,7 +124,7 @@ export function HostUsersVisitedSection({
  const [isSavingModalOccupant, setIsSavingModalOccupant] = useState(false);
  const [confirmModalDelete, setConfirmModalDelete] = useState(false);
  const [isRemovingModalOccupant, setIsRemovingModalOccupant] = useState(false);
- const [verifyingPaymentBooking, setVerifyingPaymentBooking] = useState(null);
+ const [verifyingPaymentModal, setVerifyingPaymentModal] = useState(null);
  const [checkActionModal, setCheckActionModal] = useState(null);
 
  // Current Local Date ISO
@@ -903,20 +903,43 @@ export function HostUsersVisitedSection({
  onRejectRequest={handleRejectRequest}
  onMarkCheckIn={handleMarkCheckIn}
  onMarkCheckOut={handleMarkCheckOut}
- onVerifyPayment={(booking) => setVerifyingPaymentBooking(booking)}
+ onVerifyPayment={(booking, intent = 'verify') =>
+   setVerifyingPaymentModal({ booking, initialIntent: intent })
+ }
  scope={scope}
  />
  </div>
  )}
 
- {/* UPI Host Payment Verification Modal */}
- {verifyingPaymentBooking && (
+ {/* UPI Host Payment Verification / Rejection Confirmation Modal */}
+ {verifyingPaymentModal?.booking && (
  <HostPaymentVerificationModal
- isOpen={Boolean(verifyingPaymentBooking)}
- booking={verifyingPaymentBooking}
- onClose={() => setVerifyingPaymentBooking(null)}
- onSuccess={() => {
- setVerifyingPaymentBooking(null);
+ isOpen={Boolean(verifyingPaymentModal?.booking)}
+ booking={verifyingPaymentModal.booking}
+ initialIntent={verifyingPaymentModal.initialIntent || 'verify'}
+ onClose={() => setVerifyingPaymentModal(null)}
+ onSuccess={(updatedServerBooking) => {
+ if (updatedServerBooking) {
+   setGuests((prev) =>
+     prev.map((item) => {
+       const match =
+         (item._id && item._id === updatedServerBooking._id) ||
+         (item.bookingId && item.bookingId === updatedServerBooking._id) ||
+         (item.bookingReferenceId &&
+           item.bookingReferenceId === updatedServerBooking.bookingReferenceId);
+       return match
+         ? {
+             ...item,
+             ...updatedServerBooking,
+             bookingId: updatedServerBooking._id || item.bookingId,
+             userName: updatedServerBooking.fullName || item.userName,
+           }
+         : item;
+     })
+   );
+ }
+ if (hostProperty?._id) broadcastStayUpdate(hostProperty._id);
+ setVerifyingPaymentModal(null);
  refreshGuests();
  }}
  />

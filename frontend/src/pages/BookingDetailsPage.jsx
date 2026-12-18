@@ -680,7 +680,7 @@ export function BookingDetailsPage({ onLoginClick }) {
               {[
                 { num: 1, title: 'Requested' },
                 { num: 2, title: 'Payment' },
-                { num: 3, title: 'Pass' },
+                { num: 3, title: 'Completed' },
               ].map((step) => {
                 const isPast = statusMeta.step > step.num;
                 const isCurrent = statusMeta.step === step.num;
@@ -949,7 +949,7 @@ export function BookingDetailsPage({ onLoginClick }) {
             <hr className="border-black border-t" />
 
             <span className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider block px-1">
-              # Step 3. Pass
+              # Step 3. Completed
             </span>
 
             <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 py-1">
