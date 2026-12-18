@@ -8,6 +8,7 @@ import {
 } from '../../utils/bookingPayment';
 import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
 import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
+import { SplitPaymentModeSelector } from '../booking/SplitPaymentModeSelector';
 
 export function DirectUpiPaymentModal(props) {
   if (!props.isOpen) return null;
@@ -30,54 +31,84 @@ function DirectUpiPaymentModalContent({
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [statusState, setStatusState] = useState('UNSUBMITTED');
   const [errorMsg, setErrorMsg] = useState('');
+  const [paymentMode, setPaymentMode] = useState('FULL');
+  const [isSwitchingMode, setIsSwitchingMode] = useState(false);
 
   const bookingId = booking?._id || booking?.bookingReferenceId;
 
   useEffect(() => {
     if (!isOpen || !bookingId) return;
 
- let isMounted = true;
- setLoading(true);
- setErrorMsg('');
+    let isMounted = true;
+    setLoading(true);
+    setErrorMsg('');
 
- paymentsAPI
- .getBookingUpiDetails(bookingId)
- .then((res) => {
- if (!isMounted) return;
- if (res.success && res.isConfigured) {
- setDetails(res);
- setStatusState(res.verificationStatus || 'UNSUBMITTED');
- if (res.submittedReference) {
- setTransactionRef(res.submittedReference);
- }
- if (res.receiptUrl) {
- setReceiptPreview(res.receiptUrl);
- }
- } else {
- setDetails(res);
- setStatusState('NOT_CONFIGURED');
- setErrorMsg(res.message || 'Host has not configured direct UPI payment details.');
- }
- })
- .catch((err) => {
- if (!isMounted) return;
- console.error('Failed to load UPI payment details:', err);
- setErrorMsg(err.message || 'Failed to load payment details from server.');
- })
- .finally(() => {
- if (isMounted) setLoading(false);
- });
+    const initMode =
+      booking?.upiPayment?.paymentMode || booking?.paymentPlan || 'FULL';
 
- return () => {
- isMounted = false;
- };
- }, [isOpen, bookingId]);
+    paymentsAPI
+      .getBookingUpiDetails(bookingId, initMode)
+      .then((res) => {
+        if (!isMounted) return;
+        if (res.success && res.isConfigured) {
+          setDetails(res);
+          setStatusState(res.verificationStatus || 'UNSUBMITTED');
+          if (res.paymentMode) {
+            setPaymentMode(res.paymentMode);
+          }
+          if (res.submittedReference) {
+            setTransactionRef(res.submittedReference);
+          }
+          if (res.receiptUrl) {
+            setReceiptPreview(res.receiptUrl);
+          }
+        } else {
+          setDetails(res);
+          setStatusState('NOT_CONFIGURED');
+          setErrorMsg(res.message || 'Host has not configured direct UPI payment details.');
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.error('Failed to load UPI payment details:', err);
+        setErrorMsg(err.message || 'Failed to load payment details from server.');
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
 
- if (!isOpen) return null;
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, bookingId, booking?.upiPayment?.paymentMode, booking?.paymentPlan]);
 
- const totalAmount = Number(
- details?.totalAmount || booking?.totalAmount || booking?.price || 0
- );
+  if (!isOpen) return null;
+
+  const totalAmount = Number(
+    details?.totalAmount || booking?.totalAmount || booking?.price || 0
+  );
+  const payableNow = Number(
+    details?.payableNow ?? (paymentMode === 'ADVANCE_500' && totalAmount > 500 ? 500 : totalAmount)
+  );
+  const balanceAfterPayment = Math.max(0, totalAmount - payableNow);
+
+  const handleSelectMode = async (nextMode) => {
+    const cleanMode = nextMode === 'ADVANCE_500' ? 'ADVANCE_500' : 'FULL';
+    setPaymentMode(cleanMode);
+    if (!bookingId) return;
+    setIsSwitchingMode(true);
+    try {
+      const res = await paymentsAPI.getBookingUpiDetails(bookingId, cleanMode);
+      if (res?.success && res?.isConfigured) {
+        setDetails(res);
+        if (res.paymentMode) setPaymentMode(res.paymentMode);
+      }
+    } catch {
+      /* keep current mode */
+    } finally {
+      setIsSwitchingMode(false);
+    }
+  };
 
  const handleCopyUpi = () => {
  if (!details?.recipientUpiId) return;
@@ -129,6 +160,7 @@ function DirectUpiPaymentModalContent({
  bookingId: details?.bookingId || booking?._id,
  bookingReferenceId: details?.bookingReferenceId || booking?.bookingReferenceId,
  transactionRef: cleanRef,
+ paymentMode,
  receiptImage: receiptImage || undefined,
  onSuccess: (response) => {
  setStatusState('PENDING_VERIFICATION');
@@ -223,10 +255,13 @@ function DirectUpiPaymentModalContent({
  Room {details?.roomNumber || booking?.roomNumber || 'Reservation'} • {details?.stayTitle || booking?.stayTitle || 'Stay'}
  </span>
  <h2 className="text-2xl sm:text-3xl font-medium text-[#1f1b16] mt-0.5">
- ₹{totalAmount.toLocaleString('en-IN')}
+ ₹{payableNow.toLocaleString('en-IN')}
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
- Exact amount • Booking ID: <span className="font-mono font-semibold text-slate-700">{details?.bookingReferenceId || booking?.bookingReferenceId}</span>
+ {balanceAfterPayment > 0
+ ? `Advance now • ₹${balanceAfterPayment.toLocaleString('en-IN')} at check-in • `
+ : 'Exact amount • '}
+ Booking ID: <span className="font-mono font-semibold text-slate-700">{details?.bookingReferenceId || booking?.bookingReferenceId}</span>
  </p>
  </div>
 
@@ -283,6 +318,17 @@ function DirectUpiPaymentModalContent({
  Please check the 12-digit UTR/RRN in your UPI app (Google Pay, PhonePe, Paytm, BHIM) and submit the updated details below. You can also upload a payment screenshot receipt.
  </p>
  </div>
+ )}
+
+ {/* Pay Full vs Pay ₹500 Now Selector */}
+ {(statusState === 'UNSUBMITTED' || statusState === 'REJECTED') && (
+ <SplitPaymentModeSelector
+ totalAmount={totalAmount}
+ paymentMode={paymentMode}
+ onSelectMode={handleSelectMode}
+ disabled={isSubmitting}
+ isSwitching={isSwitchingMode}
+ />
  )}
 
  {/* QR Code & Payee Details Section */}

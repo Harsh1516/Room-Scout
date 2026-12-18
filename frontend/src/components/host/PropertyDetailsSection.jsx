@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { toast } from '../../context/ToastContext';
-import { isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
+import { getCollectedPaidAmount, isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
 import { isRoomMatchingCategory, isRoomOccupiedInMonth } from '../../utils/dateUtils';
 import { computeStayRating } from '../../utils/ratingUtils';
 
@@ -118,8 +118,8 @@ export function PropertyDetailsSection({
     const onlineBookings = sourceGuests.filter(isOnlineGuest);
     const offlineBookings = sourceGuests.filter((g) => !isOnlineGuest(g));
 
-    const rawOnlineRevenue = onlineBookings.reduce((sum, g) => sum + (Number(g.totalAmount || g.paidAmount) || 0), 0);
-    const rawOfflineRevenue = offlineBookings.reduce((sum, g) => sum + (Number(g.totalAmount || g.paidAmount) || 0), 0);
+    const rawOnlineRevenue = onlineBookings.reduce((sum, g) => sum + getCollectedPaidAmount(g), 0);
+    const rawOfflineRevenue = offlineBookings.reduce((sum, g) => sum + getCollectedPaidAmount(g), 0);
     const rawTotalRevenue = rawOnlineRevenue + rawOfflineRevenue;
 
     const resetInfo = hostProperty?.revenueReset;

@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { ExternalLink, Image as ImageIcon } from 'lucide-react';
 import { computeDuration, formatBookedMonths, formatEntryPassCode, formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 import { getBookingPaymentLedger } from '../../../utils/bookingExtension';
+import { getCollectedPaidAmount, getRemainingBalance } from '../../../utils/guestFilters';
 import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
 import {
   isOnlineRecord,
@@ -140,6 +141,11 @@ export function ResidentIdPassModal({
  }
 
  // Amount field label & badge
+ const occCollectedPaid = getCollectedPaidAmount(selectedOccupantForModal);
+ const occRemainingBal = getRemainingBalance(selectedOccupantForModal);
+ const occTotalTariff = Math.max(0, Number(selectedOccupantForModal.totalAmount || occCollectedPaid || 0));
+ const isAdvanceBooking = occRemainingBal > 0;
+
  let amountFieldLabel = 'PAID AMOUNT';
  let amountTextColor = 'text-emerald-600';
  let amountStatusPill = (
@@ -161,7 +167,11 @@ export function ResidentIdPassModal({
  </span>
  );
  } else if (isUpiVerificationPending) {
- amountFieldLabel = 'UPI PAYMENT SUBMITTED';
+ amountFieldLabel =
+ selectedOccupantForModal.upiPayment?.paymentMode === 'ADVANCE_500' ||
+ selectedOccupantForModal.paymentPlan === 'ADVANCE_500'
+ ? 'ADVANCE UPI SUBMITTED'
+ : 'UPI PAYMENT SUBMITTED';
  amountTextColor = 'text-violet-600';
  amountStatusPill = (
  <span className="text-[11px] sm:text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-800 border border-violet-200/80">
@@ -174,6 +184,14 @@ export function ResidentIdPassModal({
  amountStatusPill = (
  <span className="text-[11px] sm:text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200/80">
  REJECTED
+ </span>
+ );
+ } else if (isAdvanceBooking) {
+ amountFieldLabel = 'ADVANCE PAID';
+ amountTextColor = 'text-emerald-600';
+ amountStatusPill = (
+ <span className="text-[11px] sm:text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+ DUE ₹{occRemainingBal.toLocaleString('en-IN')}
  </span>
  );
  }
@@ -433,10 +451,20 @@ export function ResidentIdPassModal({
  </span>
  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
  <span className={`font-medium block text-[13px] sm:text-[14px] ${amountTextColor}`}>
- {`₹${Number(selectedOccupantForModal.totalAmount || selectedOccupantForModal.paidAmount || 0).toLocaleString('en-IN')}`}
+ {`₹${(isUpiVerificationPending
+ ? Number(selectedOccupantForModal.upiPayment?.expectedAmount || occTotalTariff)
+ : isAdvanceBooking
+ ? occCollectedPaid
+ : occTotalTariff
+ ).toLocaleString('en-IN')}`}
  </span>
  {amountStatusPill}
  </div>
+ {isAdvanceBooking && (
+ <span className="text-[11px] text-amber-700 font-medium block mt-0.5">
+ Total: ₹{occTotalTariff.toLocaleString('en-IN')} • Rest at check-in
+ </span>
+ )}
  </div>
  </div>
 

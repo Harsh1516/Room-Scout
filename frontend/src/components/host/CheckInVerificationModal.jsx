@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Key, LogOut, X } from 'lucide-react';
-import { bookingsAPI } from '../../services/api';
+import { CheckCircle2, Key, LogOut, ShieldCheck, X } from 'lucide-react';
+import { bookingsAPI, paymentsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
+import { getCollectedPaidAmount, getRemainingBalance } from '../../utils/guestFilters';
+import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
 
 const MODE_CONFIG = {
   checkin: {
@@ -34,6 +36,19 @@ const MODE_CONFIG = {
       roomNumber ? `${guestName} checked out from Room ${roomNumber}` : `${guestName} checked out`,
     errorFallback: 'Check-out failed',
   },
+  settle: {
+    nextStatus: null,
+    title: 'Verify Complete Payment?',
+    verb: 'Verify remaining payment for',
+    preposition: 'in',
+    loadingText: 'Verifying...',
+    sender: 'HostSettleBalance',
+    Icon: ShieldCheck,
+    iconBoxClass: 'bg-amber-50 text-amber-600 border-amber-200/70',
+    confirmBtnClass: 'bg-[#1f1b16] hover:bg-[#0f766e]',
+    successMessage: (guestName) => `Complete payment verified for ${guestName}`,
+    errorFallback: 'Balance verification failed',
+  },
 };
 
 export function CheckInVerificationModal({
@@ -44,6 +59,18 @@ export function CheckInVerificationModal({
   onCheckInSuccess,
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [balanceConfirmed, setBalanceConfirmed] = useState(false);
+  const [balanceMethod, setBalanceMethod] = useState('CASH');
+  const [balanceUtr, setBalanceUtr] = useState('');
+
+  const modalKey = `${mode}-${booking?._id || booking?.bookingReferenceId || ''}`;
+  const [prevKey, setPrevKey] = useState(modalKey);
+  if (prevKey !== modalKey) {
+    setPrevKey(modalKey);
+    setBalanceConfirmed(false);
+    setBalanceMethod('CASH');
+    setBalanceUtr('');
+  }
 
   useEffect(() => {
     if (!isOpen) return;
@@ -84,18 +111,62 @@ export function CheckInVerificationModal({
       : `Room ${roomNumber}`
     : roomType;
 
+  const totalBookingAmount = Math.max(0, Number(booking.totalAmount || 0));
+  const paidSoFar = getCollectedPaidAmount(booking);
+  const remainingBalance = getRemainingBalance(booking);
+  const requiresBalanceCollection =
+    remainingBalance > 0 && (mode === 'checkin' || mode === 'settle');
+
   const handleConfirm = async () => {
     if (!bookingId || isSubmitting) return;
+    if (requiresBalanceCollection && !balanceConfirmed) {
+      toast.error(`Confirm receiving remaining ₹${remainingBalance.toLocaleString('en-IN')}`);
+      return;
+    }
+    if (
+      requiresBalanceCollection &&
+      balanceMethod === 'UPI' &&
+      balanceUtr.trim() &&
+      !/^\d{12}$/.test(balanceUtr.trim())
+    ) {
+      toast.error('Enter valid 12-digit UTR');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await bookingsAPI.updateBookingStatus(bookingId, { status: cfg.nextStatus });
-      toast.success(cfg.successMessage(guestName, roomNumber));
+      let res;
+      if (mode === 'settle') {
+        res = await paymentsAPI.settleBalance({
+          bookingId,
+          paymentMethod: balanceMethod,
+          transactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
+        });
+      } else {
+        res = await bookingsAPI.updateBookingStatus(bookingId, {
+          status: cfg.nextStatus,
+          ...(requiresBalanceCollection
+            ? {
+                collectRemainingBalance: true,
+                balancePaymentMethod: balanceMethod,
+                balanceTransactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
+              }
+            : {}),
+        });
+      }
+      const updatedBooking = res?.booking || booking;
+      toast.success(res?.message || cfg.successMessage(guestName, roomNumber));
       broadcastBookingChange({
         bookingId,
-        status: cfg.nextStatus,
+        status: updatedBooking?.status || cfg.nextStatus || booking.status,
+        paymentStatus: updatedBooking?.paymentStatus,
+        paidAmount: updatedBooking?.paidAmount,
+        balanceDue: updatedBooking?.balanceDue,
         sender: cfg.sender,
       });
-      if (onCheckInSuccess) onCheckInSuccess(booking, cfg.nextStatus);
+      if (onCheckInSuccess) {
+        onCheckInSuccess(updatedBooking, updatedBooking?.status || cfg.nextStatus || booking.status);
+      }
       onClose();
     } catch (err) {
       console.error(`${cfg.title} Error:`, err);
@@ -155,6 +226,76 @@ export function CheckInVerificationModal({
           </p>
         </div>
 
+        {requiresBalanceCollection && (
+          <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-3 text-left">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-600 font-medium">Advance Paid Online:</span>
+              <span className="font-mono font-bold text-emerald-700">
+                ₹{paidSoFar.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-200/70">
+              <span className="text-amber-900 font-bold">
+                Balance Due Now (of ₹{totalBookingAmount.toLocaleString('en-IN')}):
+              </span>
+              <span className="font-mono text-sm font-black text-amber-800">
+                ₹{remainingBalance.toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-0.5">
+              {[
+                { id: 'CASH', label: 'Cash / Desk' },
+                { id: 'UPI', label: 'Desk UPI' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setBalanceMethod(opt.id)}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                    balanceMethod === opt.id
+                      ? 'bg-[#1f1b16] text-white border-[#1f1b16]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {balanceMethod === 'UPI' && (
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={14}
+                value={formatUtrNumber(balanceUtr)}
+                onChange={(e) => setBalanceUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                placeholder="Optional 12-digit UPI UTR"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-semibold text-[#1f1b16] focus:outline-none focus:border-slate-700"
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() => setBalanceConfirmed((prev) => !prev)}
+              className={`w-full flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer text-left ${
+                balanceConfirmed
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-50'
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 ${
+                  balanceConfirmed ? 'text-emerald-600' : 'text-slate-300'
+                }`}
+              />
+              <span>
+                Collected ₹{remainingBalance.toLocaleString('en-IN')} remaining amount
+              </span>
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2.5 mt-5">
           <button
             type="button"
@@ -167,9 +308,9 @@ export function CheckInVerificationModal({
 
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={isSubmitting || (requiresBalanceCollection && !balanceConfirmed)}
             onClick={handleConfirm}
-            className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap ${cfg.confirmBtnClass}`}
+            className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${cfg.confirmBtnClass}`}
           >
             {isSubmitting ? (
               <>

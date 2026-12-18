@@ -44,11 +44,24 @@ function HostPaymentVerificationModalContent({
 
   if (!isOpen || !booking) return null;
 
-  const transactionRef = booking.upiPayment?.transactionRef || booking.transactionRef || '';
- const amount = Number(booking.totalAmount || booking.paidAmount || booking.amount || 0);
- const guestName = booking.fullName || booking.userName || booking.guestName || 'Guest';
- const roomNumber = booking.roomNumber || 'Room';
- const receiptUrl = booking.upiPayment?.receiptUrl || booking.receiptUrl || '';
+   const transactionRef = booking.upiPayment?.transactionRef || booking.transactionRef || '';
+  const totalBookingAmount = Number(booking.totalAmount || booking.paidAmount || booking.amount || 0);
+  const expectedAmt = Number(booking.upiPayment?.expectedAmount || 0);
+  const isAdvanceVerify = Boolean(
+    booking.upiPayment?.paymentMode === 'ADVANCE_500' ||
+      booking.paymentPlan === 'ADVANCE_500' ||
+      (expectedAmt > 0 && expectedAmt < totalBookingAmount)
+  );
+  const amount =
+    isAdvanceVerify && expectedAmt > 0
+      ? expectedAmt
+      : isAdvanceVerify && totalBookingAmount > 500
+      ? 500
+      : totalBookingAmount;
+  const balanceAtCheckIn = isAdvanceVerify ? Math.max(0, totalBookingAmount - amount) : 0;
+  const guestName = booking.fullName || booking.userName || booking.guestName || 'Guest';
+  const roomNumber = booking.roomNumber || 'Room';
+  const receiptUrl = booking.upiPayment?.receiptUrl || booking.receiptUrl || '';
 
  const handleCopyRef = () => {
  if (!transactionRef) return;
@@ -67,11 +80,15 @@ function HostPaymentVerificationModalContent({
  verificationNote: verificationNote.trim() || 'Verified in host bank/UPI statement',
  });
 
- toast.success(`Payment verified! Room ${roomNumber} confirmed`);
+ toast.success(
+ res.message || `Payment verified! Room ${roomNumber} confirmed`
+ );
  broadcastBookingChange({
  bookingId,
- status: 'CONFIRMED',
- paymentStatus: 'PAID',
+ status: res.booking?.status || 'CONFIRMED',
+ paymentStatus: res.booking?.paymentStatus || 'PAID',
+ paidAmount: res.booking?.paidAmount,
+ balanceDue: res.booking?.balanceDue,
  verificationStatus: 'VERIFIED',
  sender: 'HostPaymentModalVerify',
  });
@@ -162,12 +179,24 @@ function HostPaymentVerificationModalContent({
  <div className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
  {/* Amount & Transaction Ref Summary Box */}
  <div className="p-4 rounded-2xl bg-[#f7f4ee] border border-slate-200/80 space-y-3">
- <div className="flex items-center justify-between">
+ <div className="flex items-center justify-between gap-2 flex-wrap">
+ <div className="flex items-center gap-2">
  <span className="text-xs text-slate-500 font-medium">Expected Amount:</span>
+ {isAdvanceVerify && (
+ <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+ Advance ₹500
+ </span>
+ )}
+ </div>
  <span className="text-xl font-medium text-emerald-600 font-mono">
  ₹{amount.toLocaleString('en-IN')}
  </span>
  </div>
+ {isAdvanceVerify && balanceAtCheckIn > 0 && (
+ <p className="text-[11.5px] text-amber-800 font-medium">
+ Remaining ₹{balanceAtCheckIn.toLocaleString('en-IN')} (out of ₹{totalBookingAmount.toLocaleString('en-IN')}) will be collected at check-in.
+ </p>
+ )}
 
  <div className="pt-2 border-t border-slate-200/60">
  <span className="text-[11px] text-slate-400 font-medium block mb-1">

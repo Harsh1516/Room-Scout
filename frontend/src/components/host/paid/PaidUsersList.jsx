@@ -10,6 +10,7 @@ import {
 import { bookingsAPI, staysAPI } from '../../../services/api';
 import { VisitedGuestCard } from '../visited/VisitedGuestCard';
 import { SlotScheduleModal } from '../visited/SlotScheduleModal';
+import { CheckInVerificationModal } from '../CheckInVerificationModal';
 import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
 import { useAadharPhotoViewer } from '../../../utils/aadharPhotoUtils';
@@ -99,6 +100,7 @@ export function PaidUsersList({
  // Modal occupant state
  const [selectedOccupantForModal, setSelectedOccupantForModal] = useState(null);
  const [slotModalGuest, setSlotModalGuest] = useState(null);
+ const [settleBalanceGuest, setSettleBalanceGuest] = useState(null);
  const [isModalEditing, setIsModalEditing] = useState(false);
  const [modalName, setModalName] = useState('');
  const [modalPhone, setModalPhone] = useState('');
@@ -1109,6 +1111,7 @@ export function PaidUsersList({
  onOpenSlotModal={(guestItem) => setSlotModalGuest(guestItem)}
  onSelectSlot={(guestItem) => setSlotModalGuest(guestItem)}
  onSelectUserRequest={handleOpenOccupantModal}
+ onSettleBalance={(guestItem) => setSettleBalanceGuest(guestItem)}
  onOpenAadharPhoto={openAadharPhoto}
  aadharLoadingId={aadharLoadingId}
  />
@@ -1258,6 +1261,35 @@ export function PaidUsersList({
  />
  </Suspense>
  )}
+
+      <CheckInVerificationModal
+        isOpen={Boolean(settleBalanceGuest)}
+        mode="settle"
+        booking={settleBalanceGuest}
+        onClose={() => setSettleBalanceGuest(null)}
+        onCheckInSuccess={(updatedBooking) => {
+          if (updatedBooking) {
+            setGuests((prev) =>
+              prev.map((item) => {
+                const match =
+                  (item.bookingId && item.bookingId === updatedBooking.bookingId) ||
+                  (item._id && item._id === updatedBooking._id) ||
+                  (item.bookingReferenceId && item.bookingReferenceId === updatedBooking.bookingReferenceId);
+                return match
+                  ? {
+                      ...item,
+                      ...updatedBooking,
+                      bookingId: updatedBooking._id || item.bookingId,
+                    }
+                  : item;
+              })
+            );
+          }
+          if (hostProperty?._id) broadcastStayUpdate(hostProperty._id);
+          setSettleBalanceGuest(null);
+          refreshGuests();
+        }}
+      />
 
       <SlotScheduleModal
         isOpen={Boolean(slotModalGuest)}

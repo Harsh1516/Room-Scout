@@ -27,6 +27,10 @@ import {
   isValidUpiVpa,
   resolveRoomMonthlyPrice,
 } from '../utils/bookingExtensionHelpers.js';
+import {
+  applyBalanceSettlementToBooking,
+  getRemainingBookingBalance,
+} from '../utils/bookingPaymentHelpers.js';
 
 const BOOKING_STATUS_ENUM = [
   'PENDING',
@@ -605,6 +609,9 @@ export const createBooking = async (req, res, next) => {
       bookingReferenceId: finalRefId,
       bookingSource: 'ONLINE',
       status: 'PENDING',
+      paymentPlan: 'FULL',
+      paidAmount: 0,
+      balanceDue: serverTotal,
       paymentStatus: isPayOnArrival ? 'PENDING' : 'UNPAID',
       paymentMethod: isPayOnArrival ? 'PAY_ON_ARRIVAL' : 'UPI',
     };
@@ -900,6 +907,9 @@ export const createOfflineBooking = async (req, res, next) => {
       bookedDates: isMonthlyRoom ? [] : (cleanDates.length > 0 ? cleanDates : (timings.cleanDates || [])),
       bookedMonths: isMonthlyRoom ? (Array.isArray(req.body.bookedMonths) && req.body.bookedMonths.length > 0 ? req.body.bookedMonths : (timings.cleanMonths || [])) : [],
       totalAmount: finalTotalAmount,
+      paidAmount: finalTotalAmount,
+      balanceDue: 0,
+      paymentPlan: 'FULL',
       bookingReferenceId: refId,
       status: 'CHECKED_IN',
       isOccupied: true,
@@ -1426,19 +1436,68 @@ export const updateBookingStatus = async (req, res, next) => {
 
     const isOnlineBooking = booking.bookingSource === 'ONLINE' || booking.isOnline === true;
     const isPayOnArrival = ['PAY_ON_ARRIVAL', 'OFFLINE', 'CASH'].includes(String(booking.paymentMethod || '').toUpperCase());
-    const isUnpaid = booking.paymentStatus !== 'PAID' && req.body.paymentStatus !== 'PAID';
+    const isUnpaid =
+      booking.paymentStatus !== 'PAID' &&
+      booking.paymentStatus !== 'PARTIALLY_PAID' &&
+      req.body.paymentStatus !== 'PAID';
 
-    // Check-in Authorization Guard: Require valid confirmed booking and verified payment
+    let settledBalanceAmount = 0;
+    let balanceCheckInMethod = 'CASH';
+    let balanceCheckInRef = '';
+
+    // Check-in Authorization Guard: Require confirmed booking & verified payment (and collect any remaining advance balance)
     if (req.body.status === 'CHECKED_IN') {
-      const isConfirmed = booking.status === 'CONFIRMED';
-      const isPaid = booking.paymentStatus === 'PAID' || booking.paymentMethod === 'PAY_ON_ARRIVAL' || booking.paymentMethod === 'OFFLINE' || booking.paymentMethod === 'CASH';
-      const isUpiVerified = booking.paymentMethod !== 'UPI' || booking.upiPayment?.verificationStatus === 'VERIFIED';
+      const remainingBalance = getRemainingBookingBalance(booking);
+      const isAdvanceConfirmed =
+        booking.paymentStatus === 'PARTIALLY_PAID' &&
+        booking.upiPayment?.verificationStatus === 'VERIFIED';
+      const isPaid =
+        booking.paymentStatus === 'PAID' ||
+        isAdvanceConfirmed ||
+        booking.paymentMethod === 'PAY_ON_ARRIVAL' ||
+        booking.paymentMethod === 'OFFLINE' ||
+        booking.paymentMethod === 'CASH';
+      const isUpiVerified =
+        booking.paymentMethod !== 'UPI' || booking.upiPayment?.verificationStatus === 'VERIFIED';
 
-      if (!isConfirmed || !isPaid || !isUpiVerified) {
+      if (booking.status !== 'CONFIRMED' || !isPaid || !isUpiVerified) {
         return res.status(400).json({
           success: false,
           message: 'Check-in cannot be authorized: booking must be confirmed and payment verified by the host prior to room allocation.',
         });
+      }
+
+      if (remainingBalance > 0) {
+        if (req.body.collectRemainingBalance !== true) {
+          return res.status(400).json({
+            success: false,
+            message: `Remaining balance of ₹${remainingBalance.toLocaleString('en-IN')} must be collected and verified before check-in.`,
+          });
+        }
+        balanceCheckInMethod = String(req.body.balancePaymentMethod || 'CASH').toUpperCase();
+        balanceCheckInRef = String(req.body.balanceTransactionRef || '').trim().replace(/[\s\-_]/g, '').toUpperCase();
+        if (balanceCheckInMethod === 'UPI' && balanceCheckInRef && !/^\d{12}$/.test(balanceCheckInRef)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Please enter a valid 12-digit UTR for balance UPI payment.',
+          });
+        }
+
+        const freshDoc = await Booking.findById(booking._id);
+        if (freshDoc) {
+          settledBalanceAmount = applyBalanceSettlementToBooking(freshDoc, {
+            hostUser: actorId(req) || booking.hostId,
+            paymentMethod: balanceCheckInMethod,
+            transactionRef: balanceCheckInRef,
+            now: new Date(),
+          });
+          updateFields.paymentHistory = freshDoc.paymentHistory;
+          updateFields.paidAmount = freshDoc.paidAmount;
+          updateFields.balanceDue = 0;
+          updateFields.paymentStatus = 'PAID';
+          updateFields.lastPaymentVerifiedAt = freshDoc.lastPaymentVerifiedAt;
+          updateFields.auditLog = freshDoc.auditLog;
+        }
       }
     }
 
@@ -1474,7 +1533,10 @@ export const updateBookingStatus = async (req, res, next) => {
     }
 
     if (req.body.status === 'REJECTED' || req.body.status === 'CANCELLED') {
-      const hasPaid = booking.paymentStatus === 'PAID';
+      const hasPaid =
+        booking.paymentStatus === 'PAID' ||
+        booking.paymentStatus === 'PARTIALLY_PAID' ||
+        Number(booking.paidAmount || 0) > 0;
       updateFields.paymentStatus = hasPaid ? 'REFUND_PENDING' : 'FAILED';
       if (!hasPaid) {
         await Payment.updateMany(
@@ -1574,6 +1636,26 @@ export const updateBookingStatus = async (req, res, next) => {
     }
 
     updatedBooking = await Booking.findByIdAndUpdate(booking._id, { $set: updateFields }, { new: true });
+
+    if (updatedBooking && settledBalanceAmount > 0) {
+      await Payment.create({
+        bookingId: updatedBooking._id,
+        bookingReferenceId: updatedBooking.bookingReferenceId,
+        stayId: updatedBooking.stayId,
+        hostId: updatedBooking.hostId,
+        userId: updatedBooking.userId || null,
+        amount: settledBalanceAmount,
+        currency: 'INR',
+        paymentMethod: balanceCheckInMethod === 'CASH' ? 'CASH' : balanceCheckInMethod === 'OFFLINE' ? 'OFFLINE' : 'UPI',
+        paymentStatus: 'COMPLETED',
+        transactionId: `BAL-${balanceCheckInRef || Date.now().toString().slice(-8)}`,
+        transactionRef: balanceCheckInRef,
+        verificationStatus: 'VERIFIED',
+        verifiedBy: actorId(req) || updatedBooking.hostId,
+        verifiedAt: new Date(),
+        auditNotes: `Collected remaining balance of ₹${settledBalanceAmount} during check-in (${balanceCheckInMethod})`,
+      }).catch((err) => console.warn('Check-in balance Payment record note:', err.message));
+    }
     } finally {
       if (releaseApprovalLock) releaseApprovalLock();
     }

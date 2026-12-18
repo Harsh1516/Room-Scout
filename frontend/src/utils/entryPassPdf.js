@@ -121,7 +121,22 @@ export function generateEntryPassPdf({ booking = {}, stay = {}, host = {}, check
  const formattedHostPhone = cleanHostPhone ? `+91 ${cleanHostPhone.slice(0, 5)} ${cleanHostPhone.slice(5)}` : 'Provided upon booking';
  const hostEmail = host.email || stay.hostId?.email || '';
 
- const totalAmount = Number(booking.totalAmount || booking.paidAmount || 0).toLocaleString('en-IN');
+ const rawTotalAmount = Number(booking.totalAmount || booking.paidAmount || 0);
+ const remainingBalance =
+ Number(booking.balanceDue || 0) > 0
+ ? Number(booking.balanceDue)
+ : String(booking.paymentStatus || '').toUpperCase() === 'PARTIALLY_PAID'
+ ? Math.max(0, rawTotalAmount - Number(booking.paidAmount || 0))
+ : 0;
+ const collectedPaid =
+ remainingBalance > 0
+ ? Math.max(0, Number(booking.paidAmount || 0))
+ : Number(booking.paidAmount || 0) > 0
+ ? Number(booking.paidAmount)
+ : rawTotalAmount;
+ const totalAmount = rawTotalAmount.toLocaleString('en-IN');
+ const paidAmountStr = collectedPaid.toLocaleString('en-IN');
+ const balanceDueStr = remainingBalance.toLocaleString('en-IN');
  const paymentMethod = booking.paymentDetails?.gateway || (booking.paymentMethod === 'UPI' ? 'Direct Host UPI' : booking.paymentMethod || 'Direct Host UPI');
  const rawUtrRef =
  booking.upiPayment?.transactionRef ||
@@ -505,11 +520,17 @@ export function generateEntryPassPdf({ booking = {}, stay = {}, host = {}, check
  doc.setFont('helvetica', 'bold');
  doc.setFontSize(7.5);
  doc.setTextColor(...C_TEXT_MUTED);
- doc.text('TOTAL AMOUNT PAID', 108, y + 14);
+ doc.text(remainingBalance > 0 ? 'ADVANCE PAID / CHECK-IN DUE' : 'TOTAL AMOUNT PAID', 108, y + 14);
  doc.setFont('helvetica', 'bold');
- doc.setFontSize(10.5);
- doc.setTextColor(...C_EMERALD);
- doc.text(`INR ${totalAmount} (PAID IN FULL)`, 108, y + 19);
+ doc.setFontSize(remainingBalance > 0 ? 9 : 10.5);
+ doc.setTextColor(...(remainingBalance > 0 ? C_GOLD : C_EMERALD));
+ doc.text(
+ remainingBalance > 0
+ ? `INR ${paidAmountStr} PAID (INR ${balanceDueStr} DUE)`
+ : `INR ${totalAmount} (PAID IN FULL)`,
+ 108,
+ y + 19
+ );
 
  doc.setFont('helvetica', 'bold');
  doc.setFontSize(7.5);

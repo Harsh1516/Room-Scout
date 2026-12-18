@@ -9,8 +9,17 @@ import {
   hostUpiSettingsSchema,
   submitUpiPaymentSchema,
   verifyUpiPaymentSchema,
+  settleRemainingBalanceSchema,
 } from '../validators/paymentValidator.js';
+import { updateBookingStatusSchema } from '../validators/bookingValidator.js';
 import { isBookingRequestExpired } from '../controllers/bookingController.js';
+import { isBookingVerifiedPaid } from '../utils/bookingExtensionHelpers.js';
+import {
+  ADVANCE_BOOKING_AMOUNT,
+  applyBalanceSettlementToBooking,
+  getRemainingBookingBalance,
+  resolveBookingPaymentAmounts,
+} from '../utils/bookingPaymentHelpers.js';
 
 describe('Direct UPI Payment System Tests', () => {
   describe('UPI URI Generator & Format Enforcement', () => {
@@ -384,6 +393,93 @@ describe('Direct UPI Payment System Tests', () => {
       assert.throws(
         () => registerPaymentRef('booking-B', '4123-4567-8901'),
         /has already been submitted for another booking/
+      );
+    });
+  });
+
+  describe('Pay ₹500 Advance & Remaining Balance Settlement', () => {
+    it('should split total > ₹500 into ₹500 payable now and rest at check-in when ADVANCE_500 selected', () => {
+      const adv = resolveBookingPaymentAmounts({ totalAmount: 4000 }, 'ADVANCE_500');
+      assert.equal(adv.advanceAllowed, true);
+      assert.equal(adv.paymentMode, 'ADVANCE_500');
+      assert.equal(adv.payableNow, ADVANCE_BOOKING_AMOUNT);
+      assert.equal(adv.balanceAfterPayment, 3500);
+
+      const full = resolveBookingPaymentAmounts({ totalAmount: 4000 }, 'FULL');
+      assert.equal(full.paymentMode, 'FULL');
+      assert.equal(full.payableNow, 4000);
+      assert.equal(full.balanceAfterPayment, 0);
+    });
+
+    it('should fall back to FULL payment when totalAmount <= ₹500', () => {
+      const small = resolveBookingPaymentAmounts({ totalAmount: 450 }, 'ADVANCE_500');
+      assert.equal(small.advanceAllowed, false);
+      assert.equal(small.paymentMode, 'FULL');
+      assert.equal(small.payableNow, 450);
+      assert.equal(small.balanceAfterPayment, 0);
+    });
+
+    it('should settle remaining check-in balance atomically, update paymentHistory, and unlock Extend Validity', () => {
+      const mockBooking = {
+        totalAmount: 4000,
+        paidAmount: 500,
+        balanceDue: 3500,
+        paymentPlan: 'ADVANCE_500',
+        paymentStatus: 'PARTIALLY_PAID',
+        status: 'CONFIRMED',
+        paymentMethod: 'UPI',
+        roomNumber: '101',
+        roomType: 'Double Bed',
+        bookedMonths: ['2026-12'],
+        upiPayment: { verificationStatus: 'VERIFIED', transactionRef: '412345678901' },
+        paymentHistory: [],
+        auditLog: [],
+      };
+
+      assert.equal(getRemainingBookingBalance(mockBooking), 3500);
+      assert.equal(isBookingVerifiedPaid(mockBooking), false, 'Advance booking cannot extend before balance is settled');
+
+      const settled = applyBalanceSettlementToBooking(mockBooking, {
+        paymentMethod: 'CASH',
+        note: 'Collected balance at desk',
+      });
+
+      assert.equal(settled, 3500);
+      assert.equal(mockBooking.paidAmount, 4000);
+      assert.equal(mockBooking.balanceDue, 0);
+      assert.equal(mockBooking.paymentStatus, 'PAID');
+      assert.equal(getRemainingBookingBalance(mockBooking), 0);
+      assert.equal(isBookingVerifiedPaid(mockBooking), true, 'Settled booking is fully paid and eligible');
+      assert.equal(mockBooking.paymentHistory.length, 2);
+      assert.equal(mockBooking.paymentHistory[0].amount, 500);
+      assert.equal(mockBooking.paymentHistory[1].amount, 3500);
+      assert.equal(mockBooking.paymentHistory[1].paymentMethod, 'CASH');
+    });
+
+    it('should validate paymentMode and balance settlement Zod schemas', () => {
+      assert.equal(
+        submitUpiPaymentSchema.safeParse({
+          bookingId: '507f1f77bcf86cd799439011',
+          transactionRef: '412345678901',
+          paymentMode: 'ADVANCE_500',
+        }).success,
+        true
+      );
+      assert.equal(
+        settleRemainingBalanceSchema.safeParse({
+          bookingId: '507f1f77bcf86cd799439011',
+          paymentMethod: 'UPI',
+          transactionRef: '512345678902',
+        }).success,
+        true
+      );
+      assert.equal(
+        updateBookingStatusSchema.safeParse({
+          status: 'CHECKED_IN',
+          collectRemainingBalance: true,
+          balancePaymentMethod: 'CASH',
+        }).success,
+        true
       );
     });
   });

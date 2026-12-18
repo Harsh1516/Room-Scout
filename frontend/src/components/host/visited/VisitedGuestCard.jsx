@@ -14,7 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
-import { isPaidGuest } from '../../../utils/guestFilters';
+import {
+  getCollectedPaidAmount,
+  getRemainingBalance,
+  isPaidGuest,
+  isPartiallyPaidGuest,
+} from '../../../utils/guestFilters';
 import { LivePaymentTimer } from '../../common/LivePaymentTimer';
 import {
   isOnlineRecord,
@@ -108,6 +113,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   onMarkCheckIn,
   onMarkCheckOut,
   onVerifyPayment,
+  onSettleBalance,
   onOpenAadharPhoto,
   aadharLoadingId = '',
   isSlotSelected = false,
@@ -164,15 +170,46 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   const rawRoomVal = (isExtensionPending ? extInfo?.targetRoomNumber : null) || guest.roomNumber;
   const roomNumber = rawRoomVal ? String(rawRoomVal).replace(/\D/g, '') : '';
   const roomTitle = roomNumber ? `Room ${roomNumber} • ${roomType}` : roomType;
-  const amountValue = isExtensionPending
-    ? Number(extInfo?.amount ?? 0)
-    : Number(guest.totalAmount ?? guest.paidAmount ?? guest.price ?? 0) || 0;
+  const totalBookingAmount = Number(guest.totalAmount ?? guest.paidAmount ?? guest.price ?? 0) || 0;
+  const collectedPaidAmount = getCollectedPaidAmount(guest);
+  const remainingBalance = getRemainingBalance(guest);
   const isPaid =
     !isExtensionPending &&
     (isPaidGuest(guest) ||
       guest.isPaid === true ||
       String(guest.paymentStatus || '').toUpperCase() === 'PAID');
-  const amountLabel = isExtensionPending ? 'Extend Payable' : isPaid ? 'Paid' : 'Payable';
+  const isAdvancePartial = Boolean(!isExtensionPending && isPaid && isPartiallyPaidGuest(guest));
+  const pendingUtrExpectedAmt = Number(guest.upiPayment?.expectedAmount || 0);
+  const isPendingAdvanceUtr = Boolean(
+    hasPendingUtr &&
+      (guest.upiPayment?.paymentMode === 'ADVANCE_500' ||
+        guest.paymentPlan === 'ADVANCE_500' ||
+        (pendingUtrExpectedAmt > 0 && pendingUtrExpectedAmt < totalBookingAmount))
+  );
+  const pendingVerifyAmount = isPendingAdvanceUtr
+    ? pendingUtrExpectedAmt > 0
+      ? pendingUtrExpectedAmt
+      : 500
+    : totalBookingAmount;
+
+  const amountValue = isExtensionPending
+    ? Number(extInfo?.amount ?? 0)
+    : hasPendingUtr
+    ? pendingVerifyAmount
+    : isPaid
+    ? collectedPaidAmount
+    : totalBookingAmount;
+  const amountLabel = isExtensionPending
+    ? 'Extend Payable'
+    : hasPendingUtr
+    ? isPendingAdvanceUtr
+      ? 'Verify Advance'
+      : 'Verify'
+    : isAdvancePartial
+    ? 'Advance Paid'
+    : isPaid
+    ? 'Paid'
+    : 'Payable';
   const formattedAmount = `₹${amountValue.toLocaleString('en-IN')}`;
 
   // 3. Date & Duration Info
@@ -212,6 +249,13 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
           <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white" />
           <span>Checked In</span>
+        </span>
+      );
+    } else if (isAdvancePartial) {
+      statusBadge = (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+          <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>Advance • Due ₹{remainingBalance.toLocaleString('en-IN')}</span>
         </span>
       );
     } else {
@@ -353,7 +397,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         <div className="h-5 w-px bg-slate-200 shrink-0 hidden sm:block" />
 
         {/* Right: Paid / Payable Amount */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
           <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
             {amountLabel}:
           </span>
@@ -364,6 +408,11 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
           >
             {formattedAmount}
           </span>
+          {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
+            <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+              Due ₹{remainingBalance.toLocaleString('en-IN')}
+            </span>
+          )}
         </div>
       </div>
 
@@ -477,6 +526,23 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
             >
               <Key className="w-4 h-4 stroke-[2.5] shrink-0" />
               <span>{isLoading ? '...' : 'Check In'}</span>
+            </button>
+          )}
+
+          {/* Quick Action: Settle Remaining Balance from Paid Users / Check-In */}
+          {isAdvancePartial && remainingBalance > 0 && typeof onSettleBalance === 'function' && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSettleBalance(guest);
+              }}
+              className={`${CARD_ACTION_BTN_BASE} bg-amber-600 hover:bg-amber-700 text-white shadow-xs disabled:opacity-60`}
+              title={`Verify remaining ₹${remainingBalance.toLocaleString('en-IN')} balance`}
+            >
+              <ShieldCheck className="w-4 h-4 stroke-[2.3] shrink-0" />
+              <span>{subTab === 'paid' ? 'Complete Pay' : 'Verify Rest'}</span>
             </button>
           )}
 

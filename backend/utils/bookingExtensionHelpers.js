@@ -123,6 +123,9 @@ export function isBookingVerifiedPaid(booking) {
   const st = String(booking.status || '').toUpperCase().trim();
   if (!['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes(st)) return false;
 
+  const ps = String(booking.paymentStatus || '').toUpperCase().trim();
+  if (ps === 'PARTIALLY_PAID' || Number(booking.balanceDue || 0) > 0) return false;
+
   const isOffline = Boolean(
     booking.bookingSource === 'OFFLINE_HOST' ||
     booking.source === 'offline' ||
@@ -131,7 +134,6 @@ export function isBookingVerifiedPaid(booking) {
   );
   if (isOffline) return true;
 
-  const ps = String(booking.paymentStatus || '').toUpperCase().trim();
   const upiSt = String(booking.upiPayment?.verificationStatus || '').toUpperCase().trim();
   return ps === 'PAID' || ps === 'COMPLETED' || upiSt === 'VERIFIED';
 }
@@ -296,15 +298,23 @@ export function getExtensionReminderToSend(booking, now = new Date()) {
 /**
  * Ensures Month 1+ initial payment is present in paymentHistory for backward compatibility.
  */
-export function buildSeededPaymentHistory(booking) {
+export function buildSeededPaymentHistory(booking, options = {}) {
   const existing = Array.isArray(booking?.paymentHistory) ? [...booking.paymentHistory] : [];
   if (existing.length > 0) return existing;
 
   const months = getBookedMonthsList(booking);
   const monthKey = months[0] || (booking?.checkIn ? new Date(booking.checkIn).toISOString().slice(0, 7) : '');
-  const monthLabel = months.length > 1
+  const baseLabel = months.length > 1
     ? months.map(formatMonthKeyLabel).join(', ')
     : formatMonthKeyLabel(monthKey) || booking?.durationDisplay || 'Initial Stay';
+  const monthLabel = options.labelSuffix ? `${baseLabel} (${options.labelSuffix})` : baseLabel;
+
+  const resolvedAmount =
+    options.amount !== undefined
+      ? Number(options.amount)
+      : Number(booking?.paidAmount || 0) > 0
+      ? Number(booking.paidAmount)
+      : Number(booking?.totalAmount || 0);
 
   return [
     {
@@ -312,7 +322,7 @@ export function buildSeededPaymentHistory(booking) {
       monthLabel,
       roomNumber: String(booking?.roomNumber || '').trim(),
       roomType: String(booking?.roomType || 'Standard').trim(),
-      amount: Number(booking?.totalAmount || 0),
+      amount: resolvedAmount,
       transactionRef: String(booking?.upiPayment?.transactionRef || booking?.transactionRef || '').trim(),
       paymentMethod: String(booking?.paymentMethod || 'UPI').toUpperCase(),
       status: 'VERIFIED',

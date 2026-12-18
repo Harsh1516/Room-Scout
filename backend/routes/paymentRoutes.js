@@ -3,6 +3,7 @@ import {
   getBookingUpiPaymentDetails,
   submitUpiPayment,
   verifyHostPayment,
+  settleBookingBalance,
   getHostUpiSettings,
   updateHostUpiSettings,
   processManualRefund,
@@ -18,6 +19,7 @@ import {
   hostUpiSettingsSchema,
   submitUpiPaymentSchema,
   verifyUpiPaymentSchema,
+  settleRemainingBalanceSchema,
   recordRefundSchema,
 } from '../validators/paymentValidator.js';
 
@@ -53,6 +55,16 @@ router.post(
   paymentLimiter,
   validate(verifyUpiPaymentSchema),
   verifyHostPayment
+);
+
+// Host Verifies & Settles Remaining Check-In Balance
+router.post(
+  '/settle-balance',
+  protect,
+  requireHost,
+  paymentLimiter,
+  validate(settleRemainingBalanceSchema),
+  settleBookingBalance
 );
 
 // Host Records Manual UPI Refund

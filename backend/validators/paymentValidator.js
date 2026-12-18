@@ -31,11 +31,20 @@ export const submitUpiPaymentSchema = z.object({
     .regex(/^[a-zA-Z0-9\-_/]+$/, {
       message: 'Transaction reference can only contain letters, numbers, hyphens, and slashes',
     }),
+  paymentMode: z.enum(['FULL', 'ADVANCE_500']).optional(),
   receiptImage: z.string().trim().optional(),
   receiptUrl: z.string().trim().optional(),
 }).refine((data) => data.bookingId || data.bookingReferenceId, {
   message: 'Either bookingId or bookingReferenceId is required',
   path: ['bookingId'],
+});
+
+// Host Balance Settlement Schema (Collect rest amount at check-in or counter)
+export const settleRemainingBalanceSchema = z.object({
+  bookingId: mongoIdSchema,
+  paymentMethod: z.enum(['CASH', 'UPI', 'OFFLINE']).default('CASH'),
+  transactionRef: z.string().trim().max(40).optional(),
+  note: z.string().trim().max(500).optional(),
 });
 
 // Host UPI Reference Verification / Rejection Schema

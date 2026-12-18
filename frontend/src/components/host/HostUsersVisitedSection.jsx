@@ -691,6 +691,9 @@ export function HostUsersVisitedSection({
  const updatedServerBooking = res?.booking || null;
  const passKey = res?.checkInCode || updatedServerBooking?.checkInCode || request.checkInCode || '';
 
+ const nextPaymentStatus = updatedServerBooking?.paymentStatus || 'PAID';
+ const isAdvanceApproved = nextPaymentStatus === 'PARTIALLY_PAID';
+
  setGuests((prev) =>
  prev.map((item) => {
  const isTarget =
@@ -708,7 +711,7 @@ export function HostUsersVisitedSection({
  return {
  ...item,
  status: 'CONFIRMED',
- paymentStatus: 'PAID',
+ paymentStatus: nextPaymentStatus,
  checkInCode: passKey,
  upiPayment: {
  ...(item.upiPayment || {}),
@@ -723,7 +726,9 @@ export function HostUsersVisitedSection({
  broadcastBookingChange({
  bookingId: mongoBookingId,
  status: updatedServerBooking?.status || 'CONFIRMED',
- paymentStatus: 'PAID',
+ paymentStatus: nextPaymentStatus,
+ paidAmount: updatedServerBooking?.paidAmount,
+ balanceDue: updatedServerBooking?.balanceDue,
  verificationStatus: 'VERIFIED',
  checkInCode: passKey,
  stayId: propId,
@@ -733,6 +738,8 @@ export function HostUsersVisitedSection({
  showToast(
  res?.isExtension
  ? res?.message || `Validity extended for Room ${updatedServerBooking?.roomNumber || request.roomNumber}`
+ : isAdvanceApproved
+ ? `₹${Number(updatedServerBooking?.paidAmount || 500).toLocaleString('en-IN')} advance verified! Added to Paid Users (₹${Number(updatedServerBooking?.balanceDue || 0).toLocaleString('en-IN')} due at check-in)`
  : passKey
  ? `UTR accepted! Confirmation & Pass Key (${passKey}) sent`
  : `UTR accepted! Room ${request.roomNumber} confirmed`,
@@ -930,7 +937,14 @@ export function HostUsersVisitedSection({
  (item.bookingId && item.bookingId === updatedBooking.bookingId) ||
  (item._id && item._id === updatedBooking._id) ||
  (item.bookingReferenceId && item.bookingReferenceId === updatedBooking.bookingReferenceId);
- return match ? { ...item, status: nextStatus } : item;
+ return match
+ ? {
+ ...item,
+ ...updatedBooking,
+ bookingId: updatedBooking._id || item.bookingId,
+ status: nextStatus,
+ }
+ : item;
  })
  );
  }

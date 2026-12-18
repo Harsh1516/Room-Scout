@@ -171,9 +171,24 @@ const bookingSchema = new mongoose.Schema(
     // Payment Tracking
     paymentStatus: {
       type: String,
-      enum: ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_PENDING', 'REFUNDED', 'COMPLETED'],
+      enum: ['UNPAID', 'PENDING', 'PARTIALLY_PAID', 'PAID', 'FAILED', 'REFUND_PENDING', 'REFUNDED', 'COMPLETED'],
       default: 'UNPAID',
       index: true,
+    },
+    paymentPlan: {
+      type: String,
+      enum: ['FULL', 'ADVANCE_500'],
+      default: 'FULL',
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    balanceDue: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     paymentMethod: {
       type: String,
@@ -183,6 +198,12 @@ const bookingSchema = new mongoose.Schema(
     upiPayment: {
       upiId: { type: String, trim: true, default: '' },
       payeeName: { type: String, trim: true, default: '' },
+      paymentMode: {
+        type: String,
+        enum: ['FULL', 'ADVANCE_500'],
+        default: 'FULL',
+      },
+      expectedAmount: { type: Number, default: 0, min: 0 },
       transactionRef: { type: String, trim: true, uppercase: true, default: '' },
       receiptUrl: { type: String, default: '' },
       verificationStatus: {

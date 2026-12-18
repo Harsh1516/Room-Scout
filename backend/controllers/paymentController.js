@@ -16,6 +16,12 @@ import {
   computeNextExtensionPeriod,
   formatMonthKeyLabel,
 } from '../utils/bookingExtensionHelpers.js';
+import {
+  ADVANCE_BOOKING_AMOUNT,
+  applyBalanceSettlementToBooking,
+  getRemainingBookingBalance,
+  resolveBookingPaymentAmounts,
+} from '../utils/bookingPaymentHelpers.js';
 
 // Normalizes UPI transaction references (UTR / RRN)
 export function normalizeTransactionRef(raw) {
@@ -99,15 +105,27 @@ export const getBookingUpiPaymentDetails = async (req, res, next) => {
       });
     }
 
-    // Exact trusted server amount
-    const exactAmount = Number(booking.totalAmount || 0);
+    // Exact trusted server amount (supports FULL or ADVANCE_500 mode)
+    const upiVerSt = String(booking.upiPayment?.verificationStatus || 'UNSUBMITTED').toUpperCase();
+    const lockedToSubmitted = upiVerSt === 'PENDING_VERIFICATION' || upiVerSt === 'VERIFIED';
+    const requestedMode = lockedToSubmitted
+      ? booking.upiPayment?.paymentMode || booking.paymentPlan || 'FULL'
+      : req.query?.paymentMode || booking.upiPayment?.paymentMode || booking.paymentPlan || 'FULL';
+
+    const breakdown = resolveBookingPaymentAmounts(booking, requestedMode);
+    const exactAmount = breakdown.totalAmount;
+    const payableNow =
+      lockedToSubmitted && Number(booking.upiPayment?.expectedAmount || 0) > 0
+        ? Math.min(exactAmount, Number(booking.upiPayment.expectedAmount))
+        : breakdown.payableNow;
+    const balanceAfterPayment = Math.max(0, exactAmount - payableNow);
     const bookingRef = booking.bookingReferenceId || String(booking._id);
 
     // Build standard UPI URI
     const upiUri = buildUpiPaymentUri({
       upiId: hostUpi,
       payeeName,
-      amount: exactAmount,
+      amount: payableNow,
       bookingRef,
     });
 
@@ -139,12 +157,21 @@ export const getBookingUpiPaymentDetails = async (req, res, next) => {
       checkOut: booking.checkOut,
       durationDisplay: booking.durationDisplay,
       totalAmount: exactAmount,
+      payableNow,
+      balanceAfterPayment,
+      paymentMode: breakdown.paymentMode,
+      advanceAllowed: breakdown.advanceAllowed,
+      advanceAmount: ADVANCE_BOOKING_AMOUNT,
+      paidAmount: Number(booking.paidAmount || 0),
+      balanceDue: Number(booking.balanceDue || 0),
+      expectedAmount: Number(booking.upiPayment?.expectedAmount || payableNow),
       currency: 'INR',
       recipientUpiId: hostUpi,
       recipientPayeeName: payeeName,
       upiUri,
       qrCodeDataUrl,
       paymentStatus: booking.paymentStatus,
+      paymentPlan: booking.paymentPlan || breakdown.paymentMode,
       verificationStatus: booking.upiPayment?.verificationStatus || 'UNSUBMITTED',
       submittedReference: booking.upiPayment?.transactionRef || '',
       submittedAt: booking.upiPayment?.submittedAt || null,
@@ -166,7 +193,7 @@ export const getBookingUpiPaymentDetails = async (req, res, next) => {
 // @access  Private
 export const submitUpiPayment = async (req, res, next) => {
   try {
-    const { bookingId, bookingReferenceId, transactionRef, receiptImage, receiptUrl } = req.body;
+    const { bookingId, bookingReferenceId, transactionRef, receiptImage, receiptUrl, paymentMode } = req.body;
 
     const query = bookingId && mongoose.Types.ObjectId.isValid(bookingId)
       ? { _id: bookingId }
@@ -275,9 +302,16 @@ export const submitUpiPayment = async (req, res, next) => {
     const recipientUpi = stay?.upiSettings?.upiId || host?.upiSettings?.upiId || '';
     const payeeName = stay?.upiSettings?.payeeName || host?.upiSettings?.payeeName || host?.name || '';
 
+    const breakdown = resolveBookingPaymentAmounts(
+      booking,
+      paymentMode || booking.upiPayment?.paymentMode || booking.paymentPlan || 'FULL'
+    );
+    const submittedExpectedAmount = breakdown.payableNow;
+
     // Update Booking Record
     booking.paymentMethod = 'UPI';
     booking.paymentStatus = 'PENDING';
+    booking.paymentPlan = breakdown.paymentMode;
     booking.transactionRef = normalizedRef;
     if (finalReceiptUrl) {
       booking.receiptUrl = finalReceiptUrl;
@@ -287,6 +321,8 @@ export const submitUpiPayment = async (req, res, next) => {
     }
     booking.upiPayment.upiId = recipientUpi;
     booking.upiPayment.payeeName = payeeName;
+    booking.upiPayment.paymentMode = breakdown.paymentMode;
+    booking.upiPayment.expectedAmount = submittedExpectedAmount;
     booking.upiPayment.transactionRef = normalizedRef;
     booking.upiPayment.receiptUrl = finalReceiptUrl || booking.upiPayment.receiptUrl || '';
     booking.upiPayment.verificationStatus = 'PENDING_VERIFICATION';
@@ -308,13 +344,15 @@ export const submitUpiPayment = async (req, res, next) => {
       timestamp: new Date(),
       details: {
         transactionRef: normalizedRef,
-        amount: booking.totalAmount,
+        amount: submittedExpectedAmount,
+        totalBookingAmount: booking.totalAmount,
+        paymentMode: breakdown.paymentMode,
         receiptUrl: finalReceiptUrl,
         submissionAttempt: currentSubmissions + 1,
         maxAttempts: 2,
       },
       note: currentSubmissions === 0
-        ? 'Guest submitted UPI transaction reference for host verification'
+        ? `Guest submitted UPI transaction reference (${breakdown.paymentMode === 'ADVANCE_500' ? 'Advance ₹500' : 'Full Payment'}) for host verification`
         : 'Guest re-submitted corrected UPI transaction reference (Final Attempt)',
     });
 
@@ -330,7 +368,7 @@ export const submitUpiPayment = async (req, res, next) => {
             stayId: booking.stayId,
             hostId: booking.hostId,
             userId: booking.userId || null,
-            amount: booking.totalAmount,
+            amount: submittedExpectedAmount,
             currency: 'INR',
             paymentMethod: 'UPI',
             paymentStatus: 'AWAITING_VERIFICATION',
@@ -339,7 +377,10 @@ export const submitUpiPayment = async (req, res, next) => {
             recipientUpiId: recipientUpi,
             verificationStatus: 'PENDING_VERIFICATION',
             receiptUrl: finalReceiptUrl || booking.upiPayment.receiptUrl,
-            auditNotes: 'Guest submitted UPI reference, awaiting host bank verification',
+            auditNotes:
+              breakdown.paymentMode === 'ADVANCE_500'
+                ? `Guest submitted ₹${submittedExpectedAmount} advance UPI reference (Remaining ₹${breakdown.balanceAfterPayment} due at check-in)`
+                : 'Guest submitted UPI reference, awaiting host bank verification',
           },
           $push: {
             auditLog: {
@@ -383,7 +424,7 @@ export const submitUpiPayment = async (req, res, next) => {
           bookedMonths: booking.bookedMonths,
           checkIn: booking.checkIn,
           checkOut: booking.checkOut,
-          amount: booking.totalAmount,
+          amount: submittedExpectedAmount,
           transactionRef: normalizedRef,
           bookingId: booking._id,
           bookingReferenceId: booking.bookingReferenceId,
@@ -402,7 +443,9 @@ export const submitUpiPayment = async (req, res, next) => {
       bookingReferenceId: booking.bookingReferenceId,
       transactionRef: normalizedRef,
       guestName: booking.fullName,
-      amount: booking.totalAmount,
+      amount: submittedExpectedAmount,
+      totalAmount: booking.totalAmount,
+      paymentMode: breakdown.paymentMode,
       stayTitle: booking.stayTitle,
       roomNumber: booking.roomNumber,
       verificationStatus: 'PENDING_VERIFICATION',
@@ -411,6 +454,7 @@ export const submitUpiPayment = async (req, res, next) => {
       bookingId: booking._id,
       bookingReferenceId: booking.bookingReferenceId,
       paymentStatus: 'AWAITING_VERIFICATION',
+      paymentPlan: booking.paymentPlan,
     });
     emitToUser([booking.userId, booking.email], 'payment:status_updated', {
       bookingId: booking._id,
@@ -507,7 +551,10 @@ export const verifyHostPayment = async (req, res, next) => {
         booking.roomNumber = extRoomNumber || booking.roomNumber;
         booking.roomType = extRoomType || booking.roomType;
         booking.durationDisplay = `${updatedMonths.length} Month${updatedMonths.length > 1 ? 's' : ''}`;
+        const priorPaid = Number(booking.paidAmount || 0) > 0 ? Number(booking.paidAmount) : Number(booking.totalAmount || 0);
         booking.totalAmount = Number(booking.totalAmount || 0) + extAmount;
+        booking.paidAmount = priorPaid + extAmount;
+        booking.balanceDue = 0;
         booking.paymentStatus = 'PAID';
         booking.lastPaymentVerifiedAt = now;
         if (wasCheckedOut) {
@@ -639,17 +686,39 @@ export const verifyHostPayment = async (req, res, next) => {
         });
       }
 
-      booking.paymentStatus = 'PAID';
+      const verifiedMode = booking.upiPayment?.paymentMode || booking.paymentPlan || 'FULL';
+      const totalBookingAmount = Math.max(0, Number(booking.totalAmount || 0));
+      const fallbackAmounts = resolveBookingPaymentAmounts(totalBookingAmount, verifiedMode);
+      const expectedAmt = Number(booking.upiPayment?.expectedAmount || 0);
+      const verifiedPaidAmount =
+        verifiedMode === 'ADVANCE_500' && fallbackAmounts.advanceAllowed
+          ? expectedAmt > 0 && expectedAmt < totalBookingAmount
+            ? expectedAmt
+            : ADVANCE_BOOKING_AMOUNT
+          : totalBookingAmount;
+      const remainingDue = Math.max(0, totalBookingAmount - verifiedPaidAmount);
+      const isAdvancePayment = remainingDue > 0;
+
+      booking.paymentPlan = isAdvancePayment ? 'ADVANCE_500' : 'FULL';
+      booking.paidAmount = verifiedPaidAmount;
+      booking.balanceDue = remainingDue;
+      booking.paymentStatus = isAdvancePayment ? 'PARTIALLY_PAID' : 'PAID';
       booking.status = 'CONFIRMED';
       booking.lastPaymentVerifiedAt = now;
       if (!booking.checkInCode) {
         booking.checkInCode = await generateUniqueBookingPassKey();
       }
       if (!booking.upiPayment) booking.upiPayment = {};
+      booking.upiPayment.paymentMode = booking.paymentPlan;
+      booking.upiPayment.expectedAmount = verifiedPaidAmount;
       booking.upiPayment.verificationStatus = 'VERIFIED';
       booking.upiPayment.verifiedAt = now;
       booking.upiPayment.verifiedBy = hostUser;
-      booking.upiPayment.verificationNote = verificationNote || 'Verified in host bank/UPI statement';
+      booking.upiPayment.verificationNote =
+        verificationNote ||
+        (isAdvancePayment
+          ? `Advance of ₹${verifiedPaidAmount} verified in host bank/UPI statement (₹${remainingDue} due at check-in)`
+          : 'Verified in host bank/UPI statement');
       booking.approvedAt = booking.approvedAt || now;
       if (booking.upiPayment.transactionRef) {
         booking.transactionRef = booking.upiPayment.transactionRef;
@@ -658,7 +727,10 @@ export const verifyHostPayment = async (req, res, next) => {
         booking.receiptUrl = booking.upiPayment.receiptUrl;
       }
       if (!Array.isArray(booking.paymentHistory) || booking.paymentHistory.length === 0) {
-        booking.paymentHistory = buildSeededPaymentHistory(booking);
+        booking.paymentHistory = buildSeededPaymentHistory(booking, {
+          amount: verifiedPaidAmount,
+          labelSuffix: isAdvancePayment ? 'Advance' : '',
+        });
       }
 
       booking.auditLog.push({
@@ -668,10 +740,15 @@ export const verifyHostPayment = async (req, res, next) => {
         timestamp: now,
         details: {
           transactionRef: booking.upiPayment.transactionRef,
-          amount: booking.totalAmount,
+          amount: verifiedPaidAmount,
+          totalAmount: totalBookingAmount,
+          balanceDue: remainingDue,
+          paymentPlan: booking.paymentPlan,
           verificationNote: booking.upiPayment.verificationNote,
         },
-        note: 'Host verified incoming transaction in UPI/bank account and confirmed booking',
+        note: isAdvancePayment
+          ? `Host verified ₹${verifiedPaidAmount} advance and confirmed booking (₹${remainingDue} balance due at check-in)`
+          : 'Host verified incoming transaction in UPI/bank account and confirmed booking',
       });
 
       await booking.save();
@@ -681,11 +758,14 @@ export const verifyHostPayment = async (req, res, next) => {
         { bookingId: booking._id },
         {
           $set: {
+            amount: verifiedPaidAmount,
             paymentStatus: 'COMPLETED',
             verificationStatus: 'VERIFIED',
             verifiedBy: hostUser,
             verifiedAt: now,
-            auditNotes: 'Host verified and confirmed',
+            auditNotes: isAdvancePayment
+              ? `Advance of ₹${verifiedPaidAmount} verified; ₹${remainingDue} balance due at check-in`
+              : 'Host verified and confirmed',
           },
           $push: {
             auditLog: {
@@ -693,8 +773,12 @@ export const verifyHostPayment = async (req, res, next) => {
               performedBy: hostUser,
               performerRole: 'host',
               timestamp: now,
-              details: { transactionRef: booking.upiPayment.transactionRef },
-              note: 'Host confirmed payment',
+              details: {
+                transactionRef: booking.upiPayment.transactionRef,
+                amount: verifiedPaidAmount,
+                balanceDue: remainingDue,
+              },
+              note: isAdvancePayment ? 'Host confirmed advance payment' : 'Host confirmed payment',
             },
           },
         },
@@ -708,7 +792,7 @@ export const verifyHostPayment = async (req, res, next) => {
           guestName: booking.fullName,
           stayTitle: booking.stayTitle,
           roomNumber: booking.roomNumber,
-          totalAmount: booking.totalAmount,
+          totalAmount: verifiedPaidAmount,
           checkInCode: booking.checkInCode || booking.bookingReferenceId,
           bookingId: booking._id,
           bookingReferenceId: booking.bookingReferenceId,
@@ -722,7 +806,11 @@ export const verifyHostPayment = async (req, res, next) => {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         bookingStatus: 'CONFIRMED',
+        paymentStatus: booking.paymentStatus,
+        paidAmount: booking.paidAmount,
+        balanceDue: booking.balanceDue,
         checkInCode: booking.checkInCode,
+        booking,
       });
       emitToUser([booking.userId, booking.email], 'booking:confirmed', {
         bookingId: booking._id,
@@ -734,7 +822,9 @@ export const verifyHostPayment = async (req, res, next) => {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         status: 'CONFIRMED',
-        paymentStatus: 'PAID',
+        paymentStatus: booking.paymentStatus,
+        paidAmount: booking.paidAmount,
+        balanceDue: booking.balanceDue,
         checkInCode: booking.checkInCode,
         booking,
       });
@@ -745,7 +835,9 @@ export const verifyHostPayment = async (req, res, next) => {
 
       return res.json({
         success: true,
-        message: `Payment of ₹${booking.totalAmount.toLocaleString('en-IN')} verified successfully! Booking ${booking.bookingReferenceId} is confirmed.`,
+        message: isAdvancePayment
+          ? `Advance of ₹${verifiedPaidAmount.toLocaleString('en-IN')} verified! Remaining ₹${remainingDue.toLocaleString('en-IN')} due at check-in. Booking ${booking.bookingReferenceId} confirmed.`
+          : `Payment of ₹${totalBookingAmount.toLocaleString('en-IN')} verified successfully! Booking ${booking.bookingReferenceId} is confirmed.`,
         checkInCode: booking.checkInCode,
         booking,
       });
@@ -1160,6 +1252,139 @@ export const getMyPayments = async (req, res, next) => {
     });
   } catch (error) {
     console.error('Get my payments error:', error);
+    return next(error);
+  }
+};
+
+// @desc    Host verifies & settles remaining check-in balance for an ADVANCE_500 booking
+// @route   POST /api/payments/settle-balance
+// @access  Private / Host
+export const settleBookingBalance = async (req, res, next) => {
+  try {
+    const { bookingId, paymentMethod = 'CASH', transactionRef = '', note = '' } = req.body;
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking reservation not found.' });
+    }
+
+    const callerId = req.user?._id?.toString();
+    const isCallerAdmin = isAdminUser(req);
+    const isAuthorized =
+      isCallerAdmin ||
+      idsMatch(callerId, booking.hostId) ||
+      idsMatch(req.hostAccount?._id, booking.hostId);
+
+    if (!isAuthorized) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You are not authorized to verify payments for this property.',
+      });
+    }
+
+    const remaining = getRemainingBookingBalance(booking);
+    if (remaining <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No pending check-in balance remains for this booking.',
+      });
+    }
+
+    const cleanMethod = String(paymentMethod || 'CASH').toUpperCase();
+    const normalizedRef = transactionRef ? normalizeTransactionRef(transactionRef) : '';
+    if (cleanMethod === 'UPI' && normalizedRef && !/^\d{12}$/.test(normalizedRef)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid 12-digit UTR number.',
+      });
+    }
+
+    if (normalizedRef) {
+      const dupBooking = await Booking.findOne({
+        _id: { $ne: booking._id },
+        $or: [
+          {
+            'upiPayment.transactionRef': normalizedRef,
+            status: { $in: ['CONFIRMED', 'AWAITING_PAYMENT', 'CHECKED_IN'] },
+            'upiPayment.verificationStatus': { $in: ['PENDING_VERIFICATION', 'VERIFIED'] },
+          },
+          { 'paymentHistory.transactionRef': normalizedRef },
+        ],
+      }).lean();
+      if (dupBooking) {
+        return res.status(409).json({
+          success: false,
+          message: 'This UPI transaction reference (UTR) is already recorded for another booking.',
+        });
+      }
+    }
+
+    const hostUser = req.user?._id || booking.hostId;
+    const now = new Date();
+    const settledAmount = applyBalanceSettlementToBooking(booking, {
+      hostUser,
+      paymentMethod: cleanMethod,
+      transactionRef: normalizedRef,
+      note,
+      now,
+    });
+
+    await booking.save();
+
+    try {
+      await Payment.create({
+        bookingId: booking._id,
+        bookingReferenceId: booking.bookingReferenceId,
+        stayId: booking.stayId,
+        hostId: booking.hostId,
+        userId: booking.userId || null,
+        amount: settledAmount,
+        currency: 'INR',
+        paymentMethod: cleanMethod === 'CASH' ? 'CASH' : cleanMethod === 'OFFLINE' ? 'OFFLINE' : 'UPI',
+        paymentStatus: 'COMPLETED',
+        transactionId: `BAL-${normalizedRef || Date.now().toString().slice(-8)}`,
+        transactionRef: normalizedRef,
+        verificationStatus: 'VERIFIED',
+        verifiedBy: hostUser,
+        verifiedAt: now,
+        auditNotes: `Host verified check-in balance of ₹${settledAmount} (${cleanMethod})`,
+      });
+    } catch (payCreateErr) {
+      console.warn('Balance settlement Payment record note:', payCreateErr.message);
+    }
+
+    emitToUser([booking.userId, booking.email], 'payment:verified', {
+      bookingId: booking._id,
+      bookingReferenceId: booking.bookingReferenceId,
+      bookingStatus: booking.status,
+      paymentStatus: booking.paymentStatus,
+      paidAmount: booking.paidAmount,
+      balanceDue: booking.balanceDue,
+      isBalanceSettled: true,
+      booking,
+    });
+    emitToHost([booking.hostId], 'booking:updated', {
+      bookingId: booking._id,
+      bookingReferenceId: booking.bookingReferenceId,
+      status: booking.status,
+      paymentStatus: booking.paymentStatus,
+      paidAmount: booking.paidAmount,
+      balanceDue: booking.balanceDue,
+      isBalanceSettled: true,
+      booking,
+    });
+    emitToGlobal('stay:availability_changed', {
+      stayId: booking.stayId,
+      roomNumber: booking.roomNumber,
+    });
+
+    return res.json({
+      success: true,
+      message: `Remaining ₹${settledAmount.toLocaleString('en-IN')} verified! Booking ${booking.bookingReferenceId} is now Paid in Full.`,
+      settledAmount,
+      booking,
+    });
+  } catch (error) {
+    console.error('Settle Booking Balance Error:', error);
     return next(error);
   }
 };

@@ -382,20 +382,30 @@ export const bookingsAPI = {
 };
 
 export const paymentsAPI = {
- getBookingUpiDetails: (bookingId) =>
- request(`/payments/booking-upi-details/${encodeURIComponent(bookingId)}`),
+  getBookingUpiDetails: (bookingId, paymentMode = '') =>
+    request(
+      `/payments/booking-upi-details/${encodeURIComponent(bookingId)}${
+        paymentMode ? `?paymentMode=${encodeURIComponent(paymentMode)}` : ''
+      }`
+    ),
 
- submitUpiReference: (payload) =>
- request('/payments/submit-upi-reference', {
- method: 'POST',
- body: JSON.stringify(payload),
- }),
+  submitUpiReference: (payload) =>
+    request('/payments/submit-upi-reference', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
- verifyReference: (payload) =>
- request('/payments/verify-reference', {
- method: 'POST',
- body: JSON.stringify(payload),
- }),
+  verifyReference: (payload) =>
+    request('/payments/verify-reference', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  settleBalance: (payload) =>
+    request('/payments/settle-balance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
  recordRefund: (payload) =>
  request('/payments/record-refund', {

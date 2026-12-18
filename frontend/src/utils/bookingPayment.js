@@ -68,6 +68,7 @@ export async function submitBookingUpiPayment({
  bookingReferenceId,
  transactionRef,
  receiptImage,
+ paymentMode,
  onSuccess,
  onError,
 }) {
@@ -85,6 +86,7 @@ export async function submitBookingUpiPayment({
  bookingId,
  bookingReferenceId,
  transactionRef: cleanedRef,
+ ...(paymentMode ? { paymentMode } : {}),
  receiptImage: receiptImage || undefined,
  });
 

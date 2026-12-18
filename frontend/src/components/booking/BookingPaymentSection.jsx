@@ -1,5 +1,7 @@
 import { formatCountdown } from '../../utils/bookingPayment';
 import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
+import { getRemainingBalance } from '../../utils/guestFilters';
+import { SplitPaymentModeSelector } from './SplitPaymentModeSelector';
 
 export function BookingPaymentSection({
   booking,
@@ -10,6 +12,11 @@ export function BookingPaymentSection({
   isMaxAttemptsExceeded,
   countdownSec,
   totalAmount,
+  payableNow,
+  balanceAfterPayment,
+  paymentMode = 'FULL',
+  onSelectPaymentMode,
+  isSwitchingPaymentMode = false,
   recipientUpiId,
   recipientPayee,
   copiedUpi,
@@ -25,6 +32,16 @@ export function BookingPaymentSection({
   onReRequestPayment,
   onReceiptFileChange,
 }) {
+  const amountDueNow = Number(payableNow ?? totalAmount ?? 0);
+  const restDueAtCheckIn = Number(balanceAfterPayment ?? Math.max(0, totalAmount - amountDueNow));
+  const isAdvanceSelected = paymentMode === 'ADVANCE_500' && totalAmount > 500;
+  const submittedExpectedAmt = Number(
+    booking?.upiPayment?.expectedAmount || upiDetails?.expectedAmount || amountDueNow
+  );
+  const verifiedPaidSoFar =
+    Number(booking?.paidAmount || 0) > 0 ? Number(booking.paidAmount) : Number(totalAmount || 0);
+  const verifiedRemainingDue = getRemainingBalance(booking);
+
   if (statusMeta.step < 2) return null;
 
   return (
@@ -191,6 +208,15 @@ export function BookingPaymentSection({
             </div>
           )}
 
+          {/* Pay Full Amount vs Pay ₹500 Advance Option */}
+          <SplitPaymentModeSelector
+            totalAmount={totalAmount}
+            paymentMode={paymentMode}
+            onSelectMode={onSelectPaymentMode}
+            disabled={isSubmittingPayment}
+            isSwitching={isSwitchingPaymentMode}
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center p-5 sm:p-6 rounded-3xl bg-[#fbfaf8] border border-slate-200/80">
             <div className="flex flex-col items-center text-center p-2">
               {upiDetails?.qrCodeDataUrl ? (
@@ -220,10 +246,24 @@ export function BookingPaymentSection({
 
             <div className="space-y-4">
               <div>
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Total Amount to Pay</span>
-                <div className="text-3xl sm:text-4xl font-black text-emerald-600 mt-0.5">
-                  ₹{totalAmount.toLocaleString('en-IN')}
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                  {isAdvanceSelected ? 'Advance Amount to Pay Now' : 'Total Amount to Pay'}
+                </span>
+                <div className="flex items-baseline gap-2.5 flex-wrap mt-0.5">
+                  <div className="text-3xl sm:text-4xl font-black text-emerald-600">
+                    ₹{amountDueNow.toLocaleString('en-IN')}
+                  </div>
+                  {isAdvanceSelected && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      ₹500 Advance
+                    </span>
+                  )}
                 </div>
+                {isAdvanceSelected && restDueAtCheckIn > 0 && (
+                  <p className="text-xs font-semibold text-amber-700 mt-1">
+                    Pay rest ₹{restDueAtCheckIn.toLocaleString('en-IN')} at property during check-in (Total: ₹{totalAmount.toLocaleString('en-IN')})
+                  </p>
+                )}
               </div>
 
               <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 space-y-1">
@@ -342,6 +382,15 @@ export function BookingPaymentSection({
 
           <div className="p-5 rounded-2xl bg-white border border-teal-200/80 space-y-2.5 shadow-2xs">
             <div className="flex items-center justify-between text-xs sm:text-sm">
+              <span className="text-slate-400 font-bold uppercase tracking-wider">Amount Sent:</span>
+              <span className="font-mono font-bold text-emerald-700">
+                ₹{submittedExpectedAmt.toLocaleString('en-IN')}
+                {booking?.paymentPlan === 'ADVANCE_500' && totalAmount > submittedExpectedAmt
+                  ? ` (Advance • ₹${(totalAmount - submittedExpectedAmt).toLocaleString('en-IN')} at check-in)`
+                  : ' (Full)'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs sm:text-sm">
               <span className="text-slate-400 font-bold uppercase tracking-wider">Submitted Reference (UTR):</span>
               <span className="font-mono font-bold text-[#1f1b16]">
                 {formatUtrNumber(booking?.upiPayment?.transactionRef || transactionRef) || '—'}
@@ -373,14 +422,28 @@ export function BookingPaymentSection({
       {/* Case: Payment Confirmed (Step >= 3) */}
       {statusMeta.step >= 3 && (
         <div className="w-full space-y-3 px-1 py-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="text-base sm:text-lg font-bold text-[#1f1b16]">
-              Payment Verified by Host
+              {verifiedRemainingDue > 0
+                ? 'Advance Verified by Host'
+                : 'Payment Verified by Host'}
             </div>
-            <span className="text-sm sm:text-base font-bold text-emerald-600">
-              Paid
-            </span>
+            {verifiedRemainingDue > 0 ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                ₹{verifiedPaidSoFar.toLocaleString('en-IN')} Paid • ₹{verifiedRemainingDue.toLocaleString('en-IN')} Due at Check-In
+              </span>
+            ) : (
+              <span className="text-sm sm:text-base font-bold text-emerald-600">
+                Paid in Full (₹{verifiedPaidSoFar.toLocaleString('en-IN')})
+              </span>
+            )}
           </div>
+          {verifiedRemainingDue > 0 && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/90 text-xs sm:text-sm text-amber-900 font-medium">
+              Your ₹{verifiedPaidSoFar.toLocaleString('en-IN')} advance has locked your room. Pay the remaining balance of{' '}
+              <strong className="font-mono">₹{verifiedRemainingDue.toLocaleString('en-IN')}</strong> directly to the host at check-in.
+            </div>
+          )}
           {(booking?.upiPayment?.transactionRef || transactionRef) && (
             <div className="flex items-center justify-between text-xs sm:text-sm pt-2 border-t border-slate-200/80">
               <span className="text-slate-500 font-medium">Submitted Reference (UTR):</span>

@@ -51,6 +51,9 @@ export function isVerifiedPaidReservation(booking) {
   const st = String(booking.status || '').toUpperCase().trim();
   if (!['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes(st)) return false;
 
+  const ps = String(booking.paymentStatus || '').toUpperCase().trim();
+  if (ps === 'PARTIALLY_PAID' || Number(booking.balanceDue || 0) > 0) return false;
+
   const isOffline = Boolean(
     booking.bookingSource === 'OFFLINE_HOST' ||
     booking.source === 'offline' ||
@@ -59,7 +62,6 @@ export function isVerifiedPaidReservation(booking) {
   );
   if (isOffline) return true;
 
-  const ps = String(booking.paymentStatus || '').toUpperCase().trim();
   const upiSt = String(booking.upiPayment?.verificationStatus || '').toUpperCase().trim();
   return ps === 'PAID' || ps === 'COMPLETED' || upiSt === 'VERIFIED';
 }
@@ -242,7 +244,9 @@ export function getBookingPaymentLedger(booking) {
       : formatMonthKeyLabel(monthKey) || booking.durationDisplay || 'Initial Stay';
 
   const cleanRoom = String(booking.roomNumber || '').replace(/\D/g, '') || String(booking.roomNumber || '');
-  const amount = Number(booking.totalAmount ?? booking.paidAmount ?? booking.price ?? 0);
+  const amount = Number(booking.paidAmount || 0) > 0
+    ? Number(booking.paidAmount)
+    : Number(booking.totalAmount ?? booking.price ?? 0);
 
   return [
     {

@@ -22,9 +22,49 @@ export const isOnlineGuest = (g) => {
 };
 
 /**
+ * Returns actual collected INR amount verified/paid so far.
+ * For PARTIALLY_PAID (₹500 advance) bookings, counts paidAmount rather than uncollected totalAmount.
+ */
+export const getCollectedPaidAmount = (g) => {
+ if (!g) return 0;
+ const ps = String(g.paymentStatus || '').toUpperCase().trim();
+ const bal = Number(g.balanceDue || 0);
+ if (ps === 'PARTIALLY_PAID' || bal > 0) {
+  return Math.max(0, Number(g.paidAmount || 0));
+ }
+ const paid = Number(g.paidAmount || 0);
+ if (paid > 0) return paid;
+ return Math.max(0, Number(g.totalAmount || 0));
+};
+
+/**
+ * Returns remaining INR balance due at check-in (0 if paid in full).
+ */
+export const getRemainingBalance = (g) => {
+ if (!g) return 0;
+ const total = Math.max(0, Number(g.totalAmount || 0));
+ const explicitBal = Number(g.balanceDue || 0);
+ if (explicitBal > 0) return explicitBal;
+ const ps = String(g.paymentStatus || '').toUpperCase().trim();
+ if (ps === 'PARTIALLY_PAID') {
+  return Math.max(0, total - Math.max(0, Number(g.paidAmount || 0)));
+ }
+ return 0;
+};
+
+/**
+ * Returns true if guest has paid an advance (₹500 verified) and still owes a check-in balance.
+ */
+export const isPartiallyPaidGuest = (g) => {
+ if (!g) return false;
+ const ps = String(g.paymentStatus || '').toUpperCase().trim();
+ return ps === 'PARTIALLY_PAID' || getRemainingBalance(g) > 0;
+};
+
+/**
  * Validates whether a booking qualifies as an authentic verified paid guest.
- * For online bookings: ONLY and ONLY if host verified the payment!
- * Unpaid / awaiting payment / pending verification records MUST NEVER be added to paid list.
+ * Advance ₹500 verified guests (PARTIALLY_PAID + VERIFIED) appear immediately in Paid Users,
+ * and update to Paid in Full once remaining check-in balance is verified by the host.
  */
 export const isPaidGuest = (g) => {
  if (!g) return false;
@@ -60,6 +100,7 @@ export const isPaidGuest = (g) => {
 
  const isVerifiedPaid =
  ps === 'PAID' ||
+ ps === 'PARTIALLY_PAID' ||
  ps === 'VERIFIED' ||
  ps === 'COMPLETED' ||
  upiStatus === 'VERIFIED';

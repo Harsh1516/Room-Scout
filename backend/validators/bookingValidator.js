@@ -155,6 +155,9 @@ export const updateBookingStatusSchema = z.object({
   email: z.string().optional(),
   personCount: z.coerce.number().optional(),
   gender: z.string().optional(),
+  collectRemainingBalance: z.boolean().optional(),
+  balancePaymentMethod: z.enum(['CASH', 'UPI', 'OFFLINE']).optional(),
+  balanceTransactionRef: z.string().trim().max(40).optional(),
 });
 
 // Flexible Booking ID param schema supporting both MongoDB ObjectIds and bookingReferenceIds (e.g. BK-xxx, RS-xxx)

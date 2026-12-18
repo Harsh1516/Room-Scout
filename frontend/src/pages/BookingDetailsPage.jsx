@@ -41,6 +41,8 @@ export function BookingDetailsPage({ onLoginClick }) {
   const [error, setError] = useState('');
 
   // Payment form state
+  const [paymentMode, setPaymentMode] = useState('FULL');
+  const [isSwitchingPaymentMode, setIsSwitchingPaymentMode] = useState(false);
   const [transactionRef, setTransactionRef] = useState('');
   const [receiptImage, setReceiptImage] = useState('');
   const [receiptPreview, setReceiptPreview] = useState('');
@@ -57,6 +59,7 @@ export function BookingDetailsPage({ onLoginClick }) {
 
   const prevStatusRef = useRef(null);
   const prevUpiStatusRef = useRef(null);
+  const paymentModeRef = useRef('FULL');
   const isFetchingRef = useRef(false);
 
   const loadBookingData = useCallback(
@@ -109,9 +112,21 @@ export function BookingDetailsPage({ onLoginClick }) {
           }
 
           try {
-            const upiRes = await paymentsAPI.getBookingUpiDetails(id);
+            const upiVer = String(res.booking.upiPayment?.verificationStatus || 'UNSUBMITTED').toUpperCase();
+            const isLocked = upiVer === 'PENDING_VERIFICATION' || upiVer === 'VERIFIED';
+            const modeToFetch = isLocked
+              ? res.booking.upiPayment?.paymentMode || res.booking.paymentPlan || 'FULL'
+              : isBackground
+              ? paymentModeRef.current
+              : res.booking.upiPayment?.paymentMode || res.booking.paymentPlan || 'FULL';
+
+            const upiRes = await paymentsAPI.getBookingUpiDetails(id, modeToFetch);
             if (upiRes.success) {
               setUpiDetails(upiRes);
+              if (upiRes.paymentMode && (isLocked || !isBackground)) {
+                paymentModeRef.current = upiRes.paymentMode;
+                setPaymentMode(upiRes.paymentMode);
+              }
               if (!isBackground && upiRes.submittedReference) {
                 setTransactionRef(upiRes.submittedReference);
               } else if (upiRes.submittedReference) {
@@ -361,6 +376,33 @@ export function BookingDetailsPage({ onLoginClick }) {
   const totalAmount = Number(
     upiDetails?.totalAmount || booking?.totalAmount || booking?.price || 0
   );
+  const payableNow = Number(
+    upiDetails?.payableNow ??
+      (paymentMode === 'ADVANCE_500' && totalAmount > 500 ? 500 : totalAmount)
+  );
+  const balanceAfterPayment = Math.max(0, totalAmount - payableNow);
+
+  const handleSelectPaymentMode = async (nextMode) => {
+    const cleanMode = nextMode === 'ADVANCE_500' ? 'ADVANCE_500' : 'FULL';
+    paymentModeRef.current = cleanMode;
+    setPaymentMode(cleanMode);
+    if (!id) return;
+    setIsSwitchingPaymentMode(true);
+    try {
+      const upiRes = await paymentsAPI.getBookingUpiDetails(id, cleanMode);
+      if (upiRes?.success) {
+        setUpiDetails(upiRes);
+        if (upiRes.paymentMode) {
+          paymentModeRef.current = upiRes.paymentMode;
+          setPaymentMode(upiRes.paymentMode);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to switch payment mode QR:', err?.message);
+    } finally {
+      setIsSwitchingPaymentMode(false);
+    }
+  };
 
   const recipientUpiId =
     upiDetails?.recipientUpiId ||
@@ -477,6 +519,7 @@ export function BookingDetailsPage({ onLoginClick }) {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         transactionRef: cleanRef,
+        paymentMode,
         receiptImage: receiptImage || undefined,
         onSuccess: (response) => {
           if (response?.booking) {
@@ -517,15 +560,18 @@ export function BookingDetailsPage({ onLoginClick }) {
     if (!booking) return;
     setIsReRequesting(true);
     try {
-      const res = await bookingsAPI.reRequestPayment(booking._id || booking.bookingReferenceId || id);
-      if (res.success && res.booking) {
-        setBooking(res.booking);
-        try {
-          const upiRes = await paymentsAPI.getBookingUpiDetails(booking._id || booking.bookingReferenceId || id);
-          if (upiRes.success) {
-            setUpiDetails(upiRes);
-          }
-        } catch (e) {
+        const res = await bookingsAPI.reRequestPayment(booking._id || booking.bookingReferenceId || id);
+        if (res.success && res.booking) {
+          setBooking(res.booking);
+          try {
+            const upiRes = await paymentsAPI.getBookingUpiDetails(
+              booking._id || booking.bookingReferenceId || id,
+              paymentModeRef.current
+            );
+            if (upiRes.success) {
+              setUpiDetails(upiRes);
+            }
+          } catch (e) {
           console.warn('Failed to refresh UPI details:', e);
         }
 
@@ -876,6 +922,11 @@ export function BookingDetailsPage({ onLoginClick }) {
           isMaxAttemptsExceeded={isMaxAttemptsExceeded}
           countdownSec={countdownSec}
           totalAmount={totalAmount}
+          payableNow={payableNow}
+          balanceAfterPayment={balanceAfterPayment}
+          paymentMode={paymentMode}
+          onSelectPaymentMode={handleSelectPaymentMode}
+          isSwitchingPaymentMode={isSwitchingPaymentMode}
           recipientUpiId={recipientUpiId}
           recipientPayee={recipientPayee}
           copiedUpi={copiedUpi}
