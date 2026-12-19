@@ -505,18 +505,35 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 </button>
               </div>
             ) : isPending && !isAwaitingPayment && !isPendingVerification && onApproveRequest ? (
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onApproveRequest(guest);
-                }}
-                className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
-              >
-                <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-                <span>{isLoading ? '...' : 'Approve'}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onRejectRequest && (
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRejectRequest(guest);
+                    }}
+                    className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
+                    title="Reject booking request"
+                  >
+                    <X className="w-4 h-4 shrink-0" />
+                    <span>Reject</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onApproveRequest(guest);
+                  }}
+                  className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
+                >
+                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>{isLoading ? '...' : 'Approve'}</span>
+                </button>
+              </div>
             ) : null
           )}
 
@@ -569,13 +586,13 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
             </button>
           )}
 
-          {/* Signature 'View Details >' Button from Mockup */}
+          {/* Signature 'Detail >' Button */}
           <button
             type="button"
             onClick={handleDetailsClick}
             className={`${CARD_ACTION_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs`}
           >
-            <span>View Details</span>
+            <span>Detail</span>
             <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
           </button>
         </div>
