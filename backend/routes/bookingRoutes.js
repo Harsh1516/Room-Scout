@@ -13,7 +13,6 @@ import {
   checkoutBooking,
   cascadeDeleteRoomBookings,
   deleteBooking,
-  reRequestPayment,
   markBookingTimedOut,
   getBookingExtendInfo,
   submitBookingExtension,
@@ -46,7 +45,6 @@ router.get('/:id', protect, validate({ params: bookingIdParamSchema }), getBooki
 router.patch('/:id/status', protect, validate({ params: bookingIdParamSchema, body: updateBookingStatusSchema }), updateBookingStatus);
 router.get('/:id/extend-info', protect, validate({ params: bookingIdParamSchema }), getBookingExtendInfo);
 router.post('/:id/extend-submit', protect, validate({ params: bookingIdParamSchema, body: submitExtendValiditySchema }), submitBookingExtension);
-router.post('/:id/re-request-payment', protect, validate({ params: bookingIdParamSchema }), reRequestPayment);
 router.post('/:id/timeout', protect, validate({ params: bookingIdParamSchema }), markBookingTimedOut);
 router.post('/:id/checkout', protect, validate({ params: bookingIdParamSchema }), checkoutBooking);
 router.patch('/:id/checkout', protect, validate({ params: bookingIdParamSchema }), checkoutBooking);

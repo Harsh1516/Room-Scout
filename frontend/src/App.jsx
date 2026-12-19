@@ -8,7 +8,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { adminAPI, warmUpServer } from './services/api';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ToastProvider, toast } from './context/ToastContext';
-import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { Routes, Route, useNavigate, useLocation, useParams, Navigate } from 'react-router-dom';
 
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -25,6 +25,7 @@ const GOOGLE_CLIENT_ID =
  '206140766993-caova3o2u7mf54osrklq1d31p3ktq9v2.apps.googleusercontent.com';
 
 import Homepage from './pages/Homepage';
+import { LoginModal } from './components/LoginModal';
 
 // Dynamic Lazy-Loaded Page Chunks
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
@@ -45,7 +46,6 @@ const ContactPage = lazy(() => import('./pages/ContactPage').then((m) => ({ defa
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 // Dynamic Lazy-Loaded Interaction Modals & Drawers (Downloaded strictly on first user interaction)
-const LoginModal = lazy(() => import('./components/LoginModal').then((m) => ({ default: m.LoginModal })));
 const BecomeHostSlideModal = lazy(() => import('./components/modals/BecomeHostSlideModal').then((m) => ({ default: m.BecomeHostSlideModal })));
 const PropertyModal = lazy(() => import('./components/PropertyModal').then((m) => ({ default: m.PropertyModal })));
 const BookingModal = lazy(() => import('./components/BookingModal').then((m) => ({ default: m.BookingModal })));
@@ -56,6 +56,24 @@ const LeftPropertiesPanel = lazy(() => import('./components/homepage/LeftPropert
 // Centered Dot Grid Wave Fallback (renders immediately to prevent duplicate clicks while route chunks load)
 function PageFallback() {
   return <DotGridWaveLoader />;
+}
+
+function LegacyHostDashboardRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search || '');
+  const tab = (params.get('tab') || '').toLowerCase();
+  if (tab === 'subscription') {
+    return <Navigate to="/host/subscription" replace />;
+  }
+  if (!tab || tab === 'visited') {
+    return <Navigate to="/host/dashboard?tab=users&subtab=requests" replace />;
+  }
+  return <Navigate to={`/host/dashboard${search || ''}`} replace />;
+}
+
+function LegacyBookingDetailsRedirect() {
+  const { id } = useParams();
+  return <Navigate to={id ? `/booking/${id}` : '/'} replace />;
 }
 
 // Route guard component that handles auth hydration and role checks seamlessly without bouncing on refresh
@@ -102,10 +120,6 @@ function AppContent() {
  const [selectedStayForBooking, setSelectedStayForBooking] = useState(null);
 
  // On-demand chunk triggers: chunks are ONLY downloaded when the user first triggers the respective modal/drawer
-	const [hasLoadedLogin, setHasLoadedLogin] = useState(false);
-	if (isLoginOpen && !hasLoadedLogin) {
-		setHasLoadedLogin(true);
-	}
 	const [hasLoadedBecomeHost, setHasLoadedBecomeHost] = useState(false);
 	if (isBecomeHostOpen && !hasLoadedBecomeHost) {
 		setHasLoadedBecomeHost(true);
@@ -445,13 +459,13 @@ function AppContent() {
  <Route path="/policy" element={<PolicyPage />} />
  <Route path="/contact" element={<ContactPage />} />
  <Route path="/host" element={<Navigate to="/host/dashboard" replace />} />
+ <Route path="/host-dashboard" element={<LegacyHostDashboardRedirect />} />
+ <Route path="/booking-details/:id" element={<LegacyBookingDetailsRedirect />} />
  <Route path="/enter" element={<AdminPage />} />
  <Route path="*" element={<NotFoundPage />} />
  </Routes>
  </Suspense>
 
- {hasLoadedLogin && (
- <Suspense fallback={isLoginOpen ? <DotGridWaveLoader fullScreen /> : null}>
  <ErrorBoundary fallback={null}>
  <LoginModal
  isOpen={isLoginOpen}
@@ -463,8 +477,6 @@ function AppContent() {
  promptMessage={loginPromptMessage}
  />
  </ErrorBoundary>
- </Suspense>
- )}
 
  {hasLoadedBecomeHost && (
  <Suspense fallback={null}>

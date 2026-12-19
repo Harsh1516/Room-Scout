@@ -164,33 +164,17 @@ export function getBookingStatusMeta(rawStatus, booking = null) {
 
   if (
     booking?.isTimedOut ||
-    (booking?.paymentReRequested &&
+    (wasBookingApprovedForPayment(booking) &&
       (st === 'EXPIRED' || (booking && isBookingRequestExpired(booking))) &&
       upiVerification !== 'PENDING_VERIFICATION' &&
       upiVerification !== 'VERIFIED')
   ) {
     return {
-      label: 'Time Out',
+      label: 'Payment Expired',
       textColor: 'text-rose-600',
       dotClass: 'bg-rose-500',
       step: 2,
       type: 'timed_out',
-    };
-  }
-
-  if (
-    !booking?.paymentReRequested &&
-    wasBookingApprovedForPayment(booking) &&
-    (st === 'EXPIRED' || (booking && isBookingRequestExpired(booking))) &&
-    upiVerification !== 'PENDING_VERIFICATION' &&
-    upiVerification !== 'VERIFIED'
-  ) {
-    return {
-      label: 'Payment Expired',
-      textColor: 'text-amber-600',
-      dotClass: 'bg-amber-500',
-      step: 2,
-      type: 'first_payment_expired',
     };
   }
 

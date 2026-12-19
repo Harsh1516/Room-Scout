@@ -7,7 +7,6 @@ export function BookingPaymentSection({
   booking,
   upiDetails,
   statusMeta,
-  isFirstPaymentExpired,
   isPermanentlyTimedOut,
   isMaxAttemptsExceeded,
   countdownSec,
@@ -28,8 +27,6 @@ export function BookingPaymentSection({
   setReceiptPreview,
   isSubmittingPayment,
   onSubmitPayment,
-  isReRequesting,
-  onReRequestPayment,
   onReceiptFileChange,
 }) {
   const amountDueNow = Number(payableNow ?? totalAmount ?? 0);
@@ -105,51 +102,6 @@ export function BookingPaymentSection({
         </div>
       )}
 
-      {/* Re-Request Payment Card (First Expiration - Final 5 Min Chance) */}
-      {isFirstPaymentExpired && (
-        <div className="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 sm:p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-[#1f1b16]">
-                  Payment Expired
-                </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-900 border border-amber-300">
-                  Final Chance
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
-                Re-open your payment window for a final 5 minutes to complete this booking.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onReRequestPayment}
-            disabled={isReRequesting}
-            className="w-full h-11 py-2.5 px-5 rounded-full font-bold text-sm bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-          >
-            {isReRequesting ? (
-              <>
-                <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                <span>Re-opening Window...</span>
-              </>
-            ) : (
-              <>
-                <span>Re-Open Payment QR (5 Mins)</span>
-                <span>→</span>
-              </>
-            )}
-          </button>
-        </div>
-      )}
-
       {/* Permanent Timeout Card */}
       {isPermanentlyTimedOut && (
         <div className="rounded-3xl border border-rose-200 bg-rose-50/60 p-5 sm:p-6 space-y-3 shadow-xs">
@@ -187,7 +139,7 @@ export function BookingPaymentSection({
               </p>
             </div>
 
-            {countdownSec !== null && countdownSec > 0 && !isFirstPaymentExpired && (
+            {countdownSec !== null && countdownSec > 0 && (
               <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800">
                 <svg className="w-4 h-4 animate-spin text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <circle cx="12" cy="12" r="10" />
@@ -200,13 +152,6 @@ export function BookingPaymentSection({
               </div>
             )}
           </div>
-
-          {booking?.paymentReRequested && (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-semibold flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-              <span>Final 5-Minute Window Active: Enter your 12-digit UTR and click &ldquo;Send for Verification&rdquo; before the timer ends.</span>
-            </div>
-          )}
 
           {/* Pay Full Amount vs Pay ₹500 Advance Option */}
           <SplitPaymentModeSelector

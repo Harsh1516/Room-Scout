@@ -383,11 +383,6 @@ export const bookingsAPI = {
  body: JSON.stringify(statusData),
  }),
 
- reRequestPayment: (id) =>
- request(`/bookings/${encodeURIComponent(id)}/re-request-payment`, {
- method: 'POST',
- }),
-
  getExtendInfo: (id, roomNumber = '') =>
  request(
  `/bookings/${encodeURIComponent(id)}/extend-info${

@@ -51,7 +51,6 @@ export function BookingDetailsPage({ onLoginClick }) {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [isReRequesting, setIsReRequesting] = useState(false);
   const [showExtendModal, setShowExtendModal] = useState(false);
 
   // Countdown timer for awaiting payment
@@ -260,7 +259,7 @@ export function BookingDetailsPage({ onLoginClick }) {
         window.dispatchEvent(new Event('stayhub_slots_updated'));
         window.dispatchEvent(new Event('stayhub_my_bookings_updated'));
 
-        if (booking?.paymentReRequested && booking?.upiPayment?.verificationStatus !== 'PENDING_VERIFICATION') {
+        if (booking?.upiPayment?.verificationStatus !== 'PENDING_VERIFICATION' && booking?.upiPayment?.verificationStatus !== 'VERIFIED') {
           bookingsAPI.markTimedOut(booking._id || booking.bookingReferenceId || id).catch(() => {});
           setBooking((prev) => (prev ? { ...prev, isTimedOut: true, status: 'EXPIRED' } : prev));
         }
@@ -271,7 +270,6 @@ export function BookingDetailsPage({ onLoginClick }) {
   }, [
     upiDetails?.paymentDeadline,
     booking?.paymentDeadline,
-    booking?.paymentReRequested,
     booking?.upiPayment?.verificationStatus,
     booking?._id,
     booking?.bookingReferenceId,
@@ -281,27 +279,6 @@ export function BookingDetailsPage({ onLoginClick }) {
   const isPermanentlyTimedOut = useMemo(() => {
     if (!booking) return false;
     if (booking.isTimedOut) return true;
-    if (booking.paymentReRequested) {
-      const isVerificationPending =
-        booking.upiPayment?.verificationStatus === 'PENDING_VERIFICATION' ||
-        booking.upiPayment?.verificationStatus === 'VERIFIED';
-      if (!isVerificationPending) {
-        if (booking.status === 'EXPIRED') return true;
-        if (booking.paymentDeadline && new Date(booking.paymentDeadline).getTime() <= Date.now()) {
-          return true;
-        }
-        if (countdownSec <= 0 && booking.status !== 'AWAITING_PAYMENT') {
-          return true;
-        }
-      }
-    }
-    return false;
-  }, [booking, countdownSec]);
-
-  const isFirstPaymentExpired = useMemo(() => {
-    if (!booking) return false;
-    if (isPermanentlyTimedOut) return false;
-    if (booking.paymentReRequested) return false;
 
     const st = String(booking.status || '').toUpperCase().trim();
     const upiVerification = String(booking.upiPayment?.verificationStatus || '').toUpperCase();
@@ -316,7 +293,7 @@ export function BookingDetailsPage({ onLoginClick }) {
       }
     }
     return false;
-  }, [booking, isPermanentlyTimedOut, countdownSec]);
+  }, [booking, countdownSec]);
 
   const statusMeta = useMemo(() => {
     if (isPermanentlyTimedOut) {
@@ -553,45 +530,6 @@ export function BookingDetailsPage({ onLoginClick }) {
       toast.error(err.message || 'Cancel failed');
     } finally {
       setIsCancelling(false);
-    }
-  };
-
-  const handleReRequestPayment = async () => {
-    if (!booking) return;
-    setIsReRequesting(true);
-    try {
-        const res = await bookingsAPI.reRequestPayment(booking._id || booking.bookingReferenceId || id);
-        if (res.success && res.booking) {
-          setBooking(res.booking);
-          try {
-            const upiRes = await paymentsAPI.getBookingUpiDetails(
-              booking._id || booking.bookingReferenceId || id,
-              paymentModeRef.current
-            );
-            if (upiRes.success) {
-              setUpiDetails(upiRes);
-            }
-          } catch (e) {
-          console.warn('Failed to refresh UPI details:', e);
-        }
-
-        const newDeadline = res.booking.paymentDeadline;
-        if (newDeadline) {
-          setCountdownSec(calculateRemainingSeconds(newDeadline));
-        } else {
-          setCountdownSec(300);
-        }
-
-        toast.success('5-min payment window open');
-        window.dispatchEvent(new Event('stayhub_slots_updated'));
-        window.dispatchEvent(new Event('stayhub_my_bookings_updated'));
-      } else {
-        toast.error(res.message || 'Re-request failed');
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Re-request failed');
-    } finally {
-      setIsReRequesting(false);
     }
   };
 
@@ -917,7 +855,6 @@ export function BookingDetailsPage({ onLoginClick }) {
           booking={booking}
           upiDetails={upiDetails}
           statusMeta={statusMeta}
-          isFirstPaymentExpired={isFirstPaymentExpired}
           isPermanentlyTimedOut={isPermanentlyTimedOut}
           isMaxAttemptsExceeded={isMaxAttemptsExceeded}
           countdownSec={countdownSec}
@@ -938,8 +875,6 @@ export function BookingDetailsPage({ onLoginClick }) {
           setReceiptPreview={setReceiptPreview}
           isSubmittingPayment={isSubmittingPayment}
           onSubmitPayment={handleSubmitPayment}
-          isReRequesting={isReRequesting}
-          onReRequestPayment={handleReRequestPayment}
           onReceiptFileChange={handleReceiptFileChange}
         />
 

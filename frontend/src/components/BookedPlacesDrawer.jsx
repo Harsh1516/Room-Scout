@@ -114,7 +114,6 @@ function getStatusMeta(status, booking) {
   }
 
   if (
-    !booking?.paymentReRequested &&
     wasBookingApprovedForPayment(booking) &&
     (st === 'EXPIRED' || (booking && isBookingRequestExpired(booking))) &&
     upiVerification !== 'PENDING_VERIFICATION' &&
@@ -122,13 +121,13 @@ function getStatusMeta(status, booking) {
   ) {
     return {
       label: 'Payment Expired',
-      dot: 'bg-amber-500',
-      text: 'text-amber-800',
-      barBg: 'bg-amber-50',
-      barBorder: 'border-amber-200/70',
-      type: 'approved',
-      subNotice: '1 Re-request available',
-      desc: 'Payment window expired. You can submit 1 re-request to the host.',
+      dot: 'bg-rose-500',
+      text: 'text-rose-700',
+      barBg: 'bg-rose-50',
+      barBorder: 'border-rose-200/70',
+      type: 'expired',
+      subNotice: 'Payment window closed',
+      desc: 'The payment deadline has elapsed and this booking slot has been released.',
     };
   }
 
