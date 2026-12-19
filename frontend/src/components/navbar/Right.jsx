@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBookings } from '../../context/BookingsContext';
+import { useAuth } from '../../context/AuthContext';
 import { Login } from './Login';
 
 export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = false }) {
  const { wishlist, setIsWishlistOpen } = useWishlist();
  const { bookings, setIsBookingsOpen } = useBookings();
+ const { isAuthenticated, user } = useAuth();
+ const isLoggedIn = Boolean(isAuthenticated && user);
  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -39,6 +42,10 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  {/* DESKTOP ACTIONS ROW (SHOWN ON md+ SCREENS) */}
  {/* ===================================================================== */}
  <div className="hidden md:flex items-center gap-2 sm:gap-2.5">
+ {!isLoggedIn ? (
+ <Login iconOnly onLoginClick={onLoginClick} />
+ ) : (
+ <>
  {/* 1. Saved Wishlist Button */}
  <button
  type="button"
@@ -98,11 +105,18 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
 
  {/* 5. Profile / Login Button */}
  <Login onLoginClick={onLoginClick} />
+ </>
+ )}
  </div>
 
  {/* ===================================================================== */}
  {/* MOBILE RESPONSIVE HAMBURGER MENU (SHOWN ON < md SCREENS) */}
  {/* ===================================================================== */}
+ {!isLoggedIn ? (
+ <div className="flex md:hidden items-center">
+ <Login iconOnly onLoginClick={onLoginClick} />
+ </div>
+ ) : (
  <div ref={menuRef} className="flex md:hidden relative flex-col items-center">
  {/* 3-Lines Hamburger Menu Button */}
  <button
@@ -231,6 +245,7 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  )}
  </AnimatePresence>
  </div>
+ )}
  </div>
  );
 }

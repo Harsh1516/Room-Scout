@@ -451,7 +451,7 @@ function AppContent() {
  </Suspense>
 
  {hasLoadedLogin && (
- <Suspense fallback={null}>
+ <Suspense fallback={isLoginOpen ? <DotGridWaveLoader fullScreen /> : null}>
  <ErrorBoundary fallback={null}>
  <LoginModal
  isOpen={isLoginOpen}
