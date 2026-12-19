@@ -123,12 +123,10 @@ export default function PlatformPaymentSettingsPage() {
  const activeRate = Number(form.propertyPricing[previewType] || 0);
  const safeRooms = Math.max(1, Number(previewRooms) || 1);
  const monthlyBase = safeRooms * activeRate;
- const dQuarterly = Number(form.discounts.quarterly ?? 5);
- const dHalfYearly = Number(form.discounts.halfYearly ?? 10);
 
  const calc1Month = monthlyBase;
- const calc3Months = Math.round(monthlyBase * 3 * (1 - dQuarterly / 100));
- const calc6Months = Math.round(monthlyBase * 6 * (1 - dHalfYearly / 100));
+ const calc3Months = monthlyBase * 3;
+ const calc6Months = monthlyBase * 6;
 
  const handleSave = async (event) => {
  event.preventDefault();
@@ -156,14 +154,14 @@ export default function PlatformPaymentSettingsPage() {
  code: 'quarterly',
  label: '3 Months',
  durationMonths: 3,
- price: Math.round(pgRate * 3 * (1 - dQuarterly / 100)),
+ price: pgRate * 3,
  isActive: true,
  },
  {
  code: 'halfYearly',
  label: '6 Months',
  durationMonths: 6,
- price: Math.round(pgRate * 6 * (1 - dHalfYearly / 100)),
+ price: pgRate * 6,
  isActive: true,
  },
  ];
@@ -172,7 +170,7 @@ export default function PlatformPaymentSettingsPage() {
  payeeName: form.payeeName,
  upiId: form.upiId,
  propertyPricing: sanitizePropertyPricing(form.propertyPricing),
- discounts: form.discounts,
+ discounts: { quarterly: 0, halfYearly: 0 },
  plans: generatedPlans,
  };
 
@@ -319,75 +317,18 @@ export default function PlatformPaymentSettingsPage() {
           </div>
         </div>
 
-        {/* ── SECTION 3: SUBSCRIPTION PLAN DURATION DISCOUNTS & LIVE CALCULATOR ── */}
+        {/* ── SECTION 3: SUBSCRIPTION PLANS & LIVE CALCULATOR ── */}
         <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-stone-500" aria-hidden="true" />
               <h2 className="font-medium text-sm sm:text-[15px] text-[#1f1b16]">
-                Duration discounts &amp; live preview
+                Subscription plans &amp; live preview
               </h2>
             </div>
             <span className="text-[11px] font-medium text-stone-600 bg-[#f7f4ee] px-2.5 py-0.5 rounded-full border border-stone-200 self-start sm:self-auto tabular-nums">
-              1 Mo · 3 Mo ({dQuarterly}% off) · 6 Mo ({dHalfYearly}% off)
+              1 Mo · 3 Mo · 6 Mo
             </span>
-          </div>
-
-          {/* Discount Settings Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl">
-            <div className="p-4 rounded-xl border border-stone-200/80 bg-[#faf8f4] flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[13px] font-medium text-[#1f1b16] block">
-                  3 Months Plan Discount
-                </span>
-                <span className="text-[11.5px] text-stone-500">
-                  Standard: 5% off
-                </span>
-              </div>
-              <div className="relative w-24">
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  aria-label="3 Months Plan Discount Percentage"
-                  className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-right pr-7 text-[13px] font-medium font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16]"
-                  value={form.discounts.quarterly}
-                  onChange={(e) => updateDiscount('quarterly', e.target.value)}
-                  required
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-stone-400">
-                  %
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-stone-200/80 bg-[#faf8f4] flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[13px] font-medium text-[#1f1b16] block">
-                  6 Months Plan Discount
-                </span>
-                <span className="text-[11.5px] text-stone-500">
-                  Standard: 10% off
-                </span>
-              </div>
-              <div className="relative w-24">
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  aria-label="6 Months Plan Discount Percentage"
-                  className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-right pr-7 text-[13px] font-medium font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16]"
-                  value={form.discounts.halfYearly}
-                  onChange={(e) => updateDiscount('halfYearly', e.target.value)}
-                  required
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-stone-400">
-                  %
-                </span>
-              </div>
-            </div>
           </div>
 
           {/* ── Live Plan Calculator Preview ── */}
@@ -468,16 +409,12 @@ export default function PlatformPaymentSettingsPage() {
               <div className="p-4 rounded-xl border border-stone-200 bg-white space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[12.5px] font-medium text-[#1f1b16]">3 Months</span>
-                  <span className="text-[10.5px] font-medium text-[#1f1b16] bg-[#f7f4ee] border border-stone-200 px-2 py-0.5 rounded-full tabular-nums">
-                    {dQuarterly}% OFF
-                  </span>
                 </div>
                 <div className="text-2xl font-medium font-mono text-[#1f1b16] tabular-nums">
                   ₹{calc3Months.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11.5px] text-stone-500 flex items-center justify-between tabular-nums">
+                <div className="text-[11.5px] text-stone-500 tabular-nums">
                   <span>₹{Math.round(calc3Months / 3)}/mo</span>
-                  <span className="text-[#0f766e] font-medium">Save ₹{monthlyBase * 3 - calc3Months}</span>
                 </div>
               </div>
 
@@ -485,16 +422,12 @@ export default function PlatformPaymentSettingsPage() {
               <div className="p-4 rounded-xl border border-emerald-200/90 bg-emerald-50/40 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[12.5px] font-medium text-[#1f1b16]">6 Months</span>
-                  <span className="text-[10.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full tabular-nums">
-                    {dHalfYearly}% OFF
-                  </span>
                 </div>
                 <div className="text-2xl font-medium font-mono text-[#0f766e] tabular-nums">
                   ₹{calc6Months.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11.5px] text-stone-600 flex items-center justify-between tabular-nums">
+                <div className="text-[11.5px] text-stone-600 tabular-nums">
                   <span>₹{Math.round(calc6Months / 6)}/mo</span>
-                  <span className="text-[#0f766e] font-medium">Save ₹{monthlyBase * 6 - calc6Months}</span>
                 </div>
               </div>
             </div>

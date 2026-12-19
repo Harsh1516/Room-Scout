@@ -105,8 +105,8 @@ export function calculateSubscriptionPlans({
 
   const monthlyBase = rooms * cleanRate;
 
-  const dQuarterly = Number(discounts?.quarterly !== undefined ? discounts.quarterly : 5);
-  const dHalfYearly = Number(discounts?.halfYearly !== undefined ? discounts.halfYearly : 10);
+  const dQuarterly = 0;
+  const dHalfYearly = 0;
 
   const price1Mo = monthlyBase;
   const price3Mo = Math.round(monthlyBase * 3 * (1 - dQuarterly / 100));

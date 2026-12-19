@@ -156,20 +156,20 @@ describe('Host Subscription System Tests', () => {
       assert.strictEqual(monthly.durationMonths, 1);
       assert.strictEqual(monthly.discountPercent, 0);
 
-      // 3 Months: 100 * 3 = 300 - 5% = 285
+      // 3 Months: 100 * 3 = 300 (0% discount)
       assert.strictEqual(quarterly.code, 'quarterly');
-      assert.strictEqual(quarterly.price, 285);
+      assert.strictEqual(quarterly.price, 300);
       assert.strictEqual(quarterly.durationMonths, 3);
-      assert.strictEqual(quarterly.discountPercent, 5);
+      assert.strictEqual(quarterly.discountPercent, 0);
 
-      // 6 Months: 100 * 6 = 600 - 10% = 540
+      // 6 Months: 100 * 6 = 600 (0% discount)
       assert.strictEqual(halfYearly.code, 'halfYearly');
-      assert.strictEqual(halfYearly.price, 540);
+      assert.strictEqual(halfYearly.price, 600);
       assert.strictEqual(halfYearly.durationMonths, 6);
-      assert.strictEqual(halfYearly.discountPercent, 10);
+      assert.strictEqual(halfYearly.discountPercent, 0);
     });
 
-    it('should calculate correct plans for Hotel with 10 rooms (50rs/room/mo, 500/mo, 1425 3-mo, 2700 6-mo)', () => {
+    it('should calculate correct plans for Hotel with 10 rooms (50rs/room/mo, 500/mo, 1500 3-mo, 3000 6-mo)', () => {
       const result = calculateSubscriptionPlans({
         propertyType: 'Hotel',
         roomCount: 10,
@@ -185,14 +185,14 @@ describe('Host Subscription System Tests', () => {
       // 1 Month: 10 * 50 = 500
       assert.strictEqual(monthly.price, 500);
 
-      // 3 Months: 500 * 3 = 1500 - 5% = 1425
-      assert.strictEqual(quarterly.price, 1425);
+      // 3 Months: 500 * 3 = 1500
+      assert.strictEqual(quarterly.price, 1500);
 
-      // 6 Months: 500 * 6 = 3000 - 10% = 2700
-      assert.strictEqual(halfYearly.price, 2700);
+      // 6 Months: 500 * 6 = 3000
+      assert.strictEqual(halfYearly.price, 3000);
     });
 
-    it('should calculate correct plans for Independent Room with 10 rooms (20rs/room/mo, 200/mo, 570 3-mo, 1080 6-mo)', () => {
+    it('should calculate correct plans for Independent Room with 10 rooms (20rs/room/mo, 200/mo, 600 3-mo, 1200 6-mo)', () => {
       const result = calculateSubscriptionPlans({
         propertyType: 'Independent Room',
         roomCount: 10,
@@ -205,11 +205,11 @@ describe('Host Subscription System Tests', () => {
 
       const [monthly, quarterly, halfYearly] = result.plans;
       assert.strictEqual(monthly.price, 200);
-      assert.strictEqual(quarterly.price, 570);
-      assert.strictEqual(halfYearly.price, 1080);
+      assert.strictEqual(quarterly.price, 600);
+      assert.strictEqual(halfYearly.price, 1200);
     });
 
-    it('should calculate correct plans with custom admin rates and custom discounts', () => {
+    it('should calculate correct plans with custom admin rates without discounts', () => {
       const customRates = {
         PG: 12,
         Hotel: 60,
@@ -237,10 +237,10 @@ describe('Host Subscription System Tests', () => {
       const [monthly, quarterly, halfYearly] = result.plans;
       // 1 mo = 100
       assert.strictEqual(monthly.price, 100);
-      // 3 mo = 300 - 8% = 276
-      assert.strictEqual(quarterly.price, 276);
-      // 6 mo = 600 - 15% = 510
-      assert.strictEqual(halfYearly.price, 510);
+      // 3 mo = 300
+      assert.strictEqual(quarterly.price, 300);
+      // 6 mo = 600
+      assert.strictEqual(halfYearly.price, 600);
     });
   });
 });

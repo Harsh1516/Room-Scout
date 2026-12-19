@@ -324,20 +324,9 @@ export function HostSubscriptionBuyPage() {
               {plansList.map((plan) => {
                 const isSelected = selectedPlanCode === plan.code;
                 const perMonth = Math.round(Number(plan.price) / Number(plan.durationMonths || 1));
-                const fallbackDiscountPct =
-                  Number(plan.discountPercent) ||
-                  (plan.durationMonths === 3 ? 5 : plan.durationMonths === 6 ? 10 : 0);
-                const originalTotal =
-                  plan.originalPrice ||
-                  (fallbackDiscountPct > 0
-                    ? Math.round(Number(plan.price) / (1 - fallbackDiscountPct / 100))
-                    : plan.price);
-                const hasDiscount = originalTotal > Number(plan.price);
-                const discountPct =
-                  Number(plan.discountPercent) ||
-                  (originalTotal > Number(plan.price)
-                    ? Math.round((1 - Number(plan.price) / Number(originalTotal)) * 100)
-                    : 0);
+                const originalTotal = plan.price;
+                const hasDiscount = false;
+                const discountPct = 0;
 
                 return (
                   <button
