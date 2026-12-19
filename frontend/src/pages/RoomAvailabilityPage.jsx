@@ -1308,7 +1308,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
 
      {/* Left: label text */}
      <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
-       Add Detail
+       Book slot
      </span>
 
      {/* Right: solid black circle icon button */}
