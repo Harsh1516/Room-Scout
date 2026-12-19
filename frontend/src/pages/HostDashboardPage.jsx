@@ -37,6 +37,23 @@ const PaidUsersList = lazy(loadPaidUsersList);
 const PropertyDetailsSection = lazy(loadPropertyDetailsSection);
 
 const TAB_ORDER = ['property', 'room', 'users', 'paid'];
+const VALID_VISITED_SUBTABS = ['requests', 'checkin', 'checkout'];
+
+function resolveDashboardTabFromSearch(search) {
+ if (!search) return null;
+ const rawTab = new URLSearchParams(search).get('tab');
+ if (!rawTab) return null;
+ const normalized = rawTab.toLowerCase() === 'visited' ? 'users' : rawTab.toLowerCase();
+ return TAB_ORDER.includes(normalized) ? normalized : null;
+}
+
+function resolveVisitedSubTabFromSearch(search) {
+ if (!search) return null;
+ const rawSubTab = new URLSearchParams(search).get('subtab');
+ if (!rawSubTab) return null;
+ const normalized = rawSubTab.toLowerCase();
+ return VALID_VISITED_SUBTABS.includes(normalized) ? normalized : null;
+}
 
 function DashboardSkeletonLoader() {
  return <DotGridWaveLoader fullScreen={false} className="flex-1 min-h-[calc(100dvh-10rem)]" />;
@@ -50,6 +67,8 @@ export function HostDashboardPage() {
  // Tab Navigation State
  const [activeTab, setActiveTab] = useState(() => {
  if (location.state?.tab) return location.state.tab;
+ const queryTab = resolveDashboardTabFromSearch(location.search);
+ if (queryTab) return queryTab;
  if (typeof window !== 'undefined' && window.sessionStorage) {
  try {
  const saved = window.sessionStorage.getItem('stayin_host_active_tab');
@@ -63,7 +82,9 @@ export function HostDashboardPage() {
  return 'property';
  });
 
- const [visitedSubTab, setVisitedSubTab] = useState('requests');
+ const [visitedSubTab, setVisitedSubTab] = useState(
+ () => resolveVisitedSubTabFromSearch(location.search) || 'requests'
+ );
  const [propertySubTabIndex, setPropertySubTabIndex] = useState(0);
  const [tabDirection, setTabDirection] = useState(1);
  const [hasSwitchedTab, setHasSwitchedTab] = useState(false);
@@ -78,6 +99,25 @@ export function HostDashboardPage() {
  useEffect(() => {
    activeTabRef.current = activeTab;
  }, [activeTab]);
+
+ useEffect(() => {
+   const queryTab = resolveDashboardTabFromSearch(location.search);
+   const querySubTab = resolveVisitedSubTabFromSearch(location.search);
+   if (queryTab) {
+     setMountedTabs((prev) => (prev[queryTab] ? prev : { ...prev, [queryTab]: true }));
+     setActiveTab(queryTab);
+     if (typeof window !== 'undefined' && window.sessionStorage) {
+       try {
+         window.sessionStorage.setItem('stayin_host_active_tab', queryTab);
+       } catch {
+         /* ignore */
+       }
+     }
+   }
+   if (querySubTab) {
+     setVisitedSubTab(querySubTab);
+   }
+ }, [location.search]);
 
  // Eagerly warm up all dashboard tab chunks after initial render so tab switching never pauses on Suspense
  useEffect(() => {

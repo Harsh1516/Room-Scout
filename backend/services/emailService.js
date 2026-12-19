@@ -599,7 +599,7 @@ export async function sendBookingRequestToHostEmail({
   bookingReferenceId,
   dashboardUrl: customDashboardUrl,
 }) {
-  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host-dashboard`;
+  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard?tab=users&subtab=requests`;
   const formatD = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A');
 
   const htmlContent = buildBrandedEmailHtml({
@@ -917,7 +917,7 @@ export async function sendSubscriptionRequestToAdminEmail({
   const adminEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
   if (!adminEmail) return { success: false, reason: 'No admin email configured' };
 
-  const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/admin`;
+  const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/enter`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'New Subscription Payment',
@@ -965,7 +965,7 @@ export async function sendSubscriptionActivatedToHostEmail({
   isApprovedHost = true,
   dashboardUrl: customDashboardUrl,
 }) {
-  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host-dashboard`;
+  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Subscription Activated',
@@ -1017,7 +1017,7 @@ export async function sendPropertySubmissionToAdminEmail({
   const adminEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
   if (!adminEmail) return { success: false, reason: 'No admin email configured' };
 
-  const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/admin`;
+  const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/enter`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Property Approval Request',
@@ -1060,7 +1060,7 @@ export async function sendPropertyApprovedToHostEmail({
   isLive = false,
   dashboardUrl: customDashboardUrl,
 }) {
-  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host-dashboard`;
+  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Property Approved',
@@ -1105,7 +1105,7 @@ export async function sendPropertyRejectedToHostEmail({
   rejectionReason = 'Please review your property details and re-submit for verification.',
   dashboardUrl: customDashboardUrl,
 }) {
-  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host-dashboard`;
+  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Property Review Update',
@@ -1147,7 +1147,7 @@ export async function sendSubscriptionRejectedToHostEmail({
   rejectionReason,
   retryUrl: customRetryUrl,
 }) {
-  const retryUrl = customRetryUrl || `${getPublicClientBaseUrl()}/host-dashboard?tab=subscription`;
+  const retryUrl = customRetryUrl || `${getPublicClientBaseUrl()}/host/subscription`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Payment Verification Update',
@@ -1258,7 +1258,7 @@ export async function sendPaymentSubmittedToHostEmail({
   isExtension = false,
   targetMonthLabel = '',
 }) {
-  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host-dashboard?tab=visited`;
+  const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard?tab=users&subtab=requests`;
 
   const isMonthly = rateUnit === '/month' || (Array.isArray(bookedMonths) && bookedMonths.length > 0);
   const accommodationTimingLabel = isMonthly ? 'Booked Months' : 'Booked Dates';
@@ -1355,7 +1355,7 @@ export async function sendPaymentRejectedToGuestEmail({
 }) {
   const bookingUrl =
     customBookingUrl ||
-    `${getPublicClientBaseUrl()}/${isExtension ? 'booking-details' : 'booking'}/${bookingId}`;
+    `${getPublicClientBaseUrl()}/booking/${bookingId}`;
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: canResubmit ? 'Payment Action Needed' : 'Payment Rejected',
@@ -1410,7 +1410,7 @@ export async function sendExtendValidityReminderEmail({
   daysUntilEnd = 5,
   dashboardUrl: customUrl,
 }) {
-  const targetUrl = customUrl || `${getPublicClientBaseUrl()}/booking-details/${bookingId}`;
+  const targetUrl = customUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
 
   let badgeText = 'Extend Validity Reminder';
   let title = `Extend Your Stay at ${stayTitle}`;

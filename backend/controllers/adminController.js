@@ -801,7 +801,7 @@ export const bulkApproveHosts = async (req, res, next) => {
               propertyName: st?.propertyName || st?.title || 'Your Property',
               propertyType: st?.type || st?.propertyType || 'Stay',
               isLive,
-              dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
+              dashboardUrl: `${getPublicClientBaseUrl(req)}/host/dashboard`,
             }).catch((err) => console.warn('[Email Warning] Bulk property approval email failed:', err.message));
           }
         });
@@ -887,7 +887,7 @@ export const approveHost = async (req, res, next) => {
         propertyName: existingStay.propertyName || existingStay.title || 'Your Property',
         propertyType: existingStay.type || existingStay.propertyType || 'Stay',
         isLive: hasActiveSub,
-        dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
+        dashboardUrl: `${getPublicClientBaseUrl(req)}/host/dashboard`,
       }).catch((emailErr) => {
         console.warn('[Email Warning] Property approval email to host failed:', emailErr.message);
       });
@@ -936,7 +936,7 @@ export const rejectHost = async (req, res, next) => {
         propertyName: rejectedStay?.propertyName || rejectedStay?.title || 'Your Property',
         propertyType: rejectedStay?.type || rejectedStay?.propertyType || 'Stay',
         rejectionReason: req.body?.reason || 'Please review your property details and re-submit for verification.',
-        dashboardUrl: `${getPublicClientBaseUrl(req)}/host-dashboard`,
+        dashboardUrl: `${getPublicClientBaseUrl(req)}/host/dashboard`,
       }).catch((emailErr) => {
         console.warn('[Email Warning] Property rejection email to host failed:', emailErr.message);
       });

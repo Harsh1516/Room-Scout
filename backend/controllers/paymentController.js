@@ -433,7 +433,7 @@ export const submitUpiPayment = async (req, res, next) => {
       const hostDoc = await Host.findById(booking.hostId).select('name email').lean();
       if (hostDoc?.email) {
         const clientBaseUrl = getPublicClientBaseUrl(req);
-        const hostDashboardUrl = `${clientBaseUrl}/host-dashboard?tab=visited`;
+        const hostDashboardUrl = `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`;
 
         sendPaymentSubmittedToHostEmail({
           hostEmail: hostDoc.email,
@@ -908,7 +908,7 @@ export const verifyHostPayment = async (req, res, next) => {
               bookingId: booking._id,
               bookingReferenceId: booking.bookingReferenceId,
               isExtension: true,
-              bookingUrl: `${getPublicClientBaseUrl(req)}/booking-details/${booking._id}`,
+              bookingUrl: `${getPublicClientBaseUrl(req)}/booking/${booking._id}`,
             });
           })
           .catch((err) => console.warn('[Email Warning] Guest extension payment rejection email:', err.message));

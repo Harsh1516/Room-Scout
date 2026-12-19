@@ -730,7 +730,7 @@ export async function submitHostSubscriptionPayment(req, res, next) {
       amount: planObj.price,
       transactionRef: cleanRef,
       startMonthLabel: emailScheduleLabel,
-      adminUrl: `${getPublicClientBaseUrl(req)}/admin`,
+      adminUrl: `${getPublicClientBaseUrl(req)}/enter`,
     }).catch((err) => {
       console.warn('[Email Warning] Could not send subscription request to admin:', err.message);
     });
@@ -983,7 +983,7 @@ export async function verifySubscriptionRequest(req, res, next) {
           amount: request.amount,
           transactionRef: request.transactionRef,
           rejectionReason: request.rejectionReason,
-          retryUrl: `${getPublicClientBaseUrl(req)}/host-dashboard?tab=subscription`,
+          retryUrl: `${getPublicClientBaseUrl(req)}/host/subscription`,
         }).catch((err) => {
           console.warn('[Email Warning] Could not send subscription rejection email to host:', err.message);
         });
@@ -1353,7 +1353,7 @@ export async function bulkRejectSubscriptions(req, res, next) {
           amount: request.amount,
           transactionRef: request.transactionRef,
           rejectionReason: request.rejectionReason,
-          retryUrl: `${getPublicClientBaseUrl(req)}/host-dashboard?tab=subscription`,
+          retryUrl: `${getPublicClientBaseUrl(req)}/host/subscription`,
         }).catch((err) => {
           console.warn('[Email Warning] Bulk subscription rejection email failed:', err.message);
         });

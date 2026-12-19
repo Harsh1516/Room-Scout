@@ -746,7 +746,7 @@ export const createBooking = async (req, res, next) => {
           checkOut: newBooking.checkOut,
           bookingId: newBooking._id,
           bookingReferenceId: newBooking.bookingReferenceId,
-          dashboardUrl: `${clientBaseUrl}/host-dashboard`,
+          dashboardUrl: `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`,
         }).catch((err) => {
           console.warn('[Email Warning] Could not send host booking request alert:', err.message);
         });
@@ -3031,7 +3031,7 @@ export const submitBookingExtension = async (req, res, next) => {
             amount: exactAmount,
             transactionRef: normalizedRef,
             bookingId: booking._id,
-            dashboardUrl: `${clientBaseUrl}/host-dashboard?tab=visited`,
+            dashboardUrl: `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`,
             isExtension: true,
             targetMonthLabel: period.targetMonthLabel,
           }).catch((err) => console.warn('[Email Warning] Host extension alert:', err.message));

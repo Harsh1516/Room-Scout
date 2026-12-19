@@ -610,7 +610,7 @@ export const createStay = async (req, res, next) => {
       propertyType: newStay.type || newStay.propertyType,
       location: newStay.location || newStay.city,
       roomCount: Array.isArray(newStay.roomGrid) ? newStay.roomGrid.length : 0,
-      adminUrl: `${getPublicClientBaseUrl(req)}/admin`,
+      adminUrl: `${getPublicClientBaseUrl(req)}/enter`,
     }).catch((emailErr) => {
       console.warn('[Email Warning] Admin property submission email failed:', emailErr.message);
     });
