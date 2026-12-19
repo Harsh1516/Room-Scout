@@ -472,6 +472,143 @@ export function getRoomOccupancyForTargetMonth(stay, roomNumber, targetMonthKey,
   };
 }
 
+/**
+ * Checks whether adding a booking for `personCount` seats over the requested
+ * months/dates exceeds a room's capacity.
+ * - Whole-room stays (Hotel, Flat) or capacity <= 1 reject any overlap.
+ * - Shared per-person stays (PG, Hostel, Independent Room) with capacity > 1
+ *   check peak seat occupancy per month (for monthly bookings) or per day.
+ * Returns the conflicting booking (with capacity metadata) or null when space is available.
+ */
+export function findCapacityConflict({
+  stay,
+  roomNumber,
+  checkIn,
+  checkOut,
+  personCount = 1,
+  bookedMonths = [],
+  bookedDates = [],
+  rateUnit = '',
+  existingBookings = [],
+  excludeBookingId = null,
+}) {
+  const cleanRoom = String(roomNumber || '').trim();
+  const { roomType, capacity } = resolveRoomMonthlyPrice(stay, cleanRoom);
+  const safePersons = Math.max(1, Number(personCount) || 1);
+  const isPerPerson = isPerPersonRoomPricing(stay, roomType);
+  const exclStr = excludeBookingId ? String(excludeBookingId) : '';
+
+  const overlapping = existingBookings.filter((b) => {
+    if (!b) return false;
+    if (exclStr && String(b._id) === exclStr) return false;
+    const st = String(b.status || '').toUpperCase();
+    if (NON_BLOCKING_STATUSES.has(st)) return false;
+    if (String(b.roomNumber || '').trim() !== cleanRoom) return false;
+    const bIn = new Date(b.checkIn);
+    const bOut = new Date(b.checkOut);
+    if (Number.isNaN(bIn.getTime()) || Number.isNaN(bOut.getTime())) return false;
+    return bIn < checkOut && bOut > checkIn;
+  });
+
+  if (overlapping.length === 0) return null;
+
+  // Whole-room stays (Hotel / Flat) or single-capacity rooms block on any overlap
+  if (!isPerPerson || capacity <= 1) {
+    return {
+      ...overlapping[0],
+      capacity,
+      occupiedSeats: capacity,
+      availableSeats: 0,
+    };
+  }
+
+  const monthlyRequest =
+    String(rateUnit || '').toLowerCase().includes('month') ||
+    (Array.isArray(bookedMonths) && bookedMonths.length > 0);
+
+  if (monthlyRequest) {
+    const requestedMonths = getBookedMonthsList({ bookedMonths, checkIn, checkOut });
+    if (requestedMonths.length > 0) {
+      for (const monthKey of requestedMonths) {
+        let occupiedSeats = 0;
+        let lastConflicting = null;
+        for (const b of overlapping) {
+          const bMonths = getBookedMonthsList(b);
+          if (bMonths.includes(monthKey)) {
+            occupiedSeats += Math.max(1, Number(b.personCount) || 1);
+            lastConflicting = b;
+          }
+        }
+        if (occupiedSeats + safePersons > capacity && lastConflicting) {
+          return {
+            ...lastConflicting,
+            monthKey,
+            capacity,
+            occupiedSeats,
+            availableSeats: Math.max(0, capacity - occupiedSeats),
+          };
+        }
+      }
+      return null;
+    }
+  }
+
+  // Daily / nightly booking: check peak seat occupancy per day across [checkIn, checkOut)
+  if (Array.isArray(bookedDates) && bookedDates.length > 0) {
+    for (const dateStr of bookedDates) {
+      const dayStart = new Date(`${String(dateStr).trim()}T00:00:00.000Z`);
+      if (Number.isNaN(dayStart.getTime())) continue;
+      const dayEnd = new Date(dayStart.getTime() + DAY_MS);
+      let occupiedSeats = 0;
+      let lastConflicting = null;
+      for (const b of overlapping) {
+        const bIn = new Date(b.checkIn);
+        const bOut = new Date(b.checkOut);
+        if (bIn < dayEnd && bOut > dayStart) {
+          occupiedSeats += Math.max(1, Number(b.personCount) || 1);
+          lastConflicting = b;
+        }
+      }
+      if (occupiedSeats + safePersons > capacity && lastConflicting) {
+        return {
+          ...lastConflicting,
+          capacity,
+          occupiedSeats,
+          availableSeats: Math.max(0, capacity - occupiedSeats),
+        };
+      }
+    }
+    return null;
+  }
+
+  const startMs = new Date(checkIn).setUTCHours(0, 0, 0, 0);
+  const endMs = new Date(checkOut).getTime();
+  for (let ms = startMs, steps = 0; ms < endMs && steps < 366; ms += DAY_MS, steps += 1) {
+    const dayStart = new Date(ms);
+    const dayEnd = new Date(ms + DAY_MS);
+    let occupiedSeats = 0;
+    let lastConflicting = null;
+    for (const b of overlapping) {
+      const bIn = new Date(b.checkIn);
+      const bOut = new Date(b.checkOut);
+      if (bIn < dayEnd && bOut > dayStart) {
+        occupiedSeats += Math.max(1, Number(b.personCount) || 1);
+        lastConflicting = b;
+      }
+    }
+    if (occupiedSeats + safePersons > capacity && lastConflicting) {
+      return {
+        ...lastConflicting,
+        capacity,
+        occupiedSeats,
+        availableSeats: Math.max(0, capacity - occupiedSeats),
+      };
+    }
+  }
+
+  return null;
+}
+
 export function isValidUpiVpa(vpa) {
   if (!vpa || typeof vpa !== 'string') return false;
   return /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(vpa.trim());

@@ -22,6 +22,7 @@ import {
   buildExtensionUpiUri,
   computeExtensionRoomAmount,
   computeNextExtensionPeriod,
+  findCapacityConflict,
   getExtendValidityState,
   getRoomOccupancyForTargetMonth,
   isPerPersonRoomPricing,
@@ -110,7 +111,19 @@ export async function executeWithTransaction(actionFn) {
   }
 }
 
-async function findRoomOverlap({ stayId, roomNumber, checkIn, checkOut, excludeId, session = null }) {
+async function findRoomOverlap({
+  stay = null,
+  stayId,
+  roomNumber,
+  checkIn,
+  checkOut,
+  personCount = 1,
+  bookedMonths = [],
+  bookedDates = [],
+  rateUnit = '',
+  excludeId,
+  session = null,
+}) {
   await autoExpireBookings({ stayId });
   const query = {
     stayId,
@@ -122,9 +135,32 @@ async function findRoomOverlap({ stayId, roomNumber, checkIn, checkOut, excludeI
   if (excludeId && mongoose.Types.ObjectId.isValid(excludeId)) {
     query._id = { $ne: excludeId };
   }
-  let q = Booking.findOne(query).select('_id bookingReferenceId checkIn checkOut fullName status');
+  let q = Booking.find(query).select(
+    '_id bookingReferenceId roomNumber checkIn checkOut bookedMonths bookedDates personCount fullName status rateUnit'
+  );
   if (session) q = q.session(session);
-  return q.lean();
+  const overlappingBookings = await q.lean();
+
+  if (overlappingBookings.length === 0) return null;
+
+  const resolvedStay =
+    stay ||
+    (await Stay.findById(stayId)
+      .select('type propertyType category rooms roomRates price')
+      .lean());
+
+  return findCapacityConflict({
+    stay: resolvedStay,
+    roomNumber,
+    checkIn,
+    checkOut,
+    personCount,
+    bookedMonths,
+    bookedDates,
+    rateUnit,
+    existingBookings: overlappingBookings,
+    excludeBookingId: excludeId,
+  });
 }
 
 /**
@@ -631,10 +667,25 @@ export const createBooking = async (req, res, next) => {
 
     try {
       const newBooking = await executeWithTransaction(async (session) => {
-        // Atomic overlap check inside transaction & room lock
-        const overlap = await findRoomOverlap({ stayId: stay._id, roomNumber, checkIn, checkOut, session });
+        // Atomic capacity-aware overlap check inside transaction & room lock
+        const overlap = await findRoomOverlap({
+          stay,
+          stayId: stay._id,
+          roomNumber,
+          checkIn,
+          checkOut,
+          personCount: safePersons,
+          bookedMonths: bookingPayload.bookedMonths,
+          bookedDates: bookingPayload.bookedDates,
+          rateUnit: bookingPayload.rateUnit,
+          session,
+        });
         if (overlap) {
-          const err = new Error(`Room ${roomNumber} is already booked for those dates.`);
+          const message =
+            overlap.capacity > 1 && overlap.availableSeats > 0
+              ? `Only ${overlap.availableSeats} of ${overlap.capacity} bed(s) available in Room ${roomNumber} for those dates.`
+              : `Room ${roomNumber} is already booked for those dates.`;
+          const err = new Error(message);
           err.statusCode = 409;
           err.conflictingBookingId = overlap.bookingReferenceId;
           throw err;
@@ -1006,15 +1057,20 @@ export const checkStayAvailability = async (req, res, next) => {
       checkIn: { $lt: requestedCheckOut },
       checkOut: { $gt: requestedCheckIn },
     })
-      .select('roomNumber')
+      .select('roomNumber checkIn checkOut bookedMonths bookedDates personCount status rateUnit')
       .lean();
 
-    const occupiedRoomNumbers = new Set(
-      overlappingBookings.map((b) => String(b.roomNumber).trim())
-    );
-
     const roomsStatus = (targetStay.rooms || []).map((room) => {
-      const isOccupied = occupiedRoomNumbers.has(String(room.roomNumber).trim());
+      const conflict = findCapacityConflict({
+        stay: targetStay,
+        roomNumber: room.roomNumber,
+        checkIn: requestedCheckIn,
+        checkOut: requestedCheckOut,
+        personCount: 1,
+        rateUnit: room.rateUnit || targetStay.rateUnit || '',
+        existingBookings: overlappingBookings,
+      });
+      const isOccupied = Boolean(conflict);
       return {
         ...room,
         isAvailable: !isOccupied,
@@ -1158,13 +1214,10 @@ export const getMyBookings = async (req, res, next) => {
   try {
     const userId = req.user?._id;
     const userEmail = req.user?.email ? req.user.email.toLowerCase().trim() : '';
-    const rawPhoneDigits = req.user?.phone ? String(req.user.phone).replace(/\D/g, '') : '';
-    const userPhone = rawPhoneDigits.length >= 10 ? rawPhoneDigits.slice(-10) : '';
 
     const query = [];
     if (userId && mongoose.Types.ObjectId.isValid(userId)) query.push({ userId });
     if (userEmail) query.push({ email: userEmail });
-    if (userPhone) query.push({ userId: null, phone: { $regex: userPhone + '$' } });
 
     if (query.length === 0) {
       return res.json({ success: true, count: 0, bookings: [] });
@@ -1424,12 +1477,20 @@ export const updateBookingStatus = async (req, res, next) => {
           roomNumber: booking.roomNumber,
           checkIn: booking.checkIn,
           checkOut: booking.checkOut,
+          personCount: Math.max(1, Number(booking.personCount) || 1),
+          bookedMonths: booking.bookedMonths,
+          bookedDates: booking.bookedDates,
+          rateUnit: booking.rateUnit,
           excludeId: booking._id,
         });
         if (confirmedOverlap) {
+          const message =
+            confirmedOverlap.capacity > 1 && confirmedOverlap.availableSeats > 0
+              ? `Cannot approve: Only ${confirmedOverlap.availableSeats} of ${confirmedOverlap.capacity} bed(s) available in Room ${booking.roomNumber} for these dates.`
+              : `Cannot approve: Room ${booking.roomNumber} is already booked for these dates (Booking: ${confirmedOverlap.bookingReferenceId}).`;
           return res.status(409).json({
             success: false,
-            message: `Cannot approve: Room ${booking.roomNumber} is already booked for these dates (Booking: ${confirmedOverlap.bookingReferenceId}).`,
+            message,
           });
         }
       }

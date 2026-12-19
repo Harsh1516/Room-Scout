@@ -8,6 +8,7 @@ import {
   buildSeededPaymentHistory,
   getRoomOccupancyForTargetMonth,
   computeExtensionRoomAmount,
+  findCapacityConflict,
 } from '../utils/bookingExtensionHelpers.js';
 
 describe('Extend Validity Feature & Email Notification Rules', () => {
@@ -177,6 +178,100 @@ describe('Extend Validity Feature & Email Notification Rules', () => {
 
       const missingRoom = computeExtensionRoomAmount(hotelStay, '999', 1);
       assert.equal(missingRoom.roomFound, false);
+    });
+
+    it('should allow booking remaining seats in partially booked PG rooms and block when full or whole-room Hotel/Flat', () => {
+      const pgStay = {
+        type: 'PG',
+        rooms: [{ roomNumber: '101', type: 'Double Bed', price: 4000, capacity: 2 }],
+        roomRates: [{ type: 'Double Bed', price: 4000, capacity: 2 }],
+      };
+      const hotelStay = {
+        type: 'Hotel',
+        rooms: [{ roomNumber: '101', type: 'Deluxe', price: 6000, capacity: 2 }],
+        roomRates: [{ type: 'Deluxe', price: 6000, capacity: 2 }],
+      };
+      const existingBookings = [
+        {
+          _id: '507f1f77bcf86cd799439021',
+          bookingReferenceId: 'BK-FEB-1',
+          roomNumber: '101',
+          status: 'CONFIRMED',
+          rateUnit: '/month',
+          bookedMonths: ['2027-02'],
+          checkIn: new Date('2027-02-01T00:00:00.000Z'),
+          checkOut: new Date('2027-02-28T23:59:59.000Z'),
+          personCount: 1,
+        },
+        {
+          _id: '507f1f77bcf86cd799439022',
+          bookingReferenceId: 'BK-JAN-1',
+          roomNumber: '101',
+          status: 'CONFIRMED',
+          rateUnit: '/month',
+          bookedMonths: ['2027-01'],
+          checkIn: new Date('2027-01-01T00:00:00.000Z'),
+          checkOut: new Date('2027-01-31T23:59:59.000Z'),
+          personCount: 2,
+        },
+      ];
+
+      // 1/2 booked Feb + 0/2 booked Mar -> booking 1 seat should succeed
+      const okForOne = findCapacityConflict({
+        stay: pgStay,
+        roomNumber: '101',
+        checkIn: new Date('2027-02-01T00:00:00.000Z'),
+        checkOut: new Date('2027-03-31T23:59:59.000Z'),
+        personCount: 1,
+        bookedMonths: ['2027-02', '2027-03'],
+        rateUnit: '/month',
+        existingBookings,
+      });
+      assert.equal(okForOne, null);
+
+      // 1/2 booked Feb -> booking 2 seats should fail with 1 bed available
+      const fullForTwo = findCapacityConflict({
+        stay: pgStay,
+        roomNumber: '101',
+        checkIn: new Date('2027-02-01T00:00:00.000Z'),
+        checkOut: new Date('2027-03-31T23:59:59.000Z'),
+        personCount: 2,
+        bookedMonths: ['2027-02', '2027-03'],
+        rateUnit: '/month',
+        existingBookings,
+      });
+      assert.ok(fullForTwo);
+      assert.equal(fullForTwo.monthKey, '2027-02');
+      assert.equal(fullForTwo.availableSeats, 1);
+      assert.equal(fullForTwo.capacity, 2);
+
+      // 2/2 booked Jan -> booking 1 seat should fail with 0 beds available
+      const fullJan = findCapacityConflict({
+        stay: pgStay,
+        roomNumber: '101',
+        checkIn: new Date('2027-01-01T00:00:00.000Z'),
+        checkOut: new Date('2027-01-31T23:59:59.000Z'),
+        personCount: 1,
+        bookedMonths: ['2027-01'],
+        rateUnit: '/month',
+        existingBookings,
+      });
+      assert.ok(fullJan);
+      assert.equal(fullJan.availableSeats, 0);
+
+      // Whole-room Hotel blocks even on a single overlapping seat
+      const hotelBlocked = findCapacityConflict({
+        stay: hotelStay,
+        roomNumber: '101',
+        checkIn: new Date('2027-02-01T00:00:00.000Z'),
+        checkOut: new Date('2027-02-28T23:59:59.000Z'),
+        personCount: 1,
+        bookedMonths: ['2027-02'],
+        rateUnit: '/month',
+        existingBookings,
+      });
+      assert.ok(hotelBlocked);
+      assert.equal(hotelBlocked.availableSeats, 0);
     });
   });
 });

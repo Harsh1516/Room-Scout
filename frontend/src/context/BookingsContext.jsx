@@ -15,6 +15,9 @@ export function BookingsProvider({ children }) {
  const [loading, setLoading] = useState(false);
  const [bookings, setBookings] = useState([]);
  const lastFetchAtRef = useRef(0);
+ const fetchSeqRef = useRef(0);
+ const activeIdentityRef = useRef('');
+ const currentIdentityKey = hasUserIdentity ? `${String(userId)}|${String(userEmail).toLowerCase().trim()}` : '';
 
  // Clear legacy localStorage keys to ensure bookings are strictly in the database
  useEffect(() => {
@@ -33,8 +36,15 @@ export function BookingsProvider({ children }) {
 
  const fetchBookings = useCallback(async (force = false) => {
  if (!hasUserIdentity) {
+ fetchSeqRef.current += 1;
+ activeIdentityRef.current = '';
  lastFetchAtRef.current = 0;
  setBookings([]);
+ try {
+ sessionStorage.removeItem('stayhub_recent_bookings');
+ } catch {
+ // ignore
+ }
  return;
  }
 
@@ -43,9 +53,16 @@ export function BookingsProvider({ children }) {
  return;
  }
 
+ const requestSeq = ++fetchSeqRef.current;
+ const requestIdentity = currentIdentityKey;
+ activeIdentityRef.current = requestIdentity;
+
  setLoading(true);
  try {
  const res = await bookingsAPI.getMyBookings();
+ if (requestSeq !== fetchSeqRef.current || activeIdentityRef.current !== requestIdentity) {
+ return;
+ }
  // Handle both direct array and backend envelope { success: true, bookings: [...] }
  const list = Array.isArray(res)
  ? res
@@ -58,15 +75,26 @@ export function BookingsProvider({ children }) {
  // ignore storage parse error
  }
 
+ const normalizedUserId = String(userId || '').trim();
+ const normalizedUserEmail = String(userEmail || '').toLowerCase().trim();
+ const ownedRecent = (Array.isArray(recentFallback) ? recentFallback : []).filter((rb) => {
+ if (!rb) return false;
+ const rbUserId = String(rb.userId?._id || rb.userId || '').trim();
+ const rbEmail = String(rb.email || '').toLowerCase().trim();
+ if (normalizedUserId && rbUserId && rbUserId === normalizedUserId) return true;
+ if (normalizedUserEmail && rbEmail && rbEmail === normalizedUserEmail) return true;
+ return false;
+ });
+
  const map = new Map();
  list.forEach((b) => {
  const k = String(b.bookingReferenceId || b._id || '');
  if (k) map.set(k, b);
  });
 
- // Merge any recent bookings that haven't been indexed by DB query yet
+ // Merge only current user's recent bookings that haven't been indexed by DB query yet
  const combined = [...list];
- recentFallback.forEach((rb) => {
+ ownedRecent.forEach((rb) => {
  const rk = String(rb.bookingReferenceId || rb._id || '');
  if (rk && !map.has(rk)) {
  combined.push(rb);
@@ -79,15 +107,22 @@ export function BookingsProvider({ children }) {
  } catch (err) {
  console.warn('Failed to fetch personal bookings from database:', err);
  } finally {
+ if (requestSeq === fetchSeqRef.current) {
  setLoading(false);
  }
- }, [hasUserIdentity]);
+ }
+ }, [hasUserIdentity, currentIdentityKey, userId, userEmail]);
 
- // Whenever authenticated identity changes (login, logout, account switch), fetch fresh database records
+ // Whenever authenticated identity changes (login, logout, account switch), clear stale state and fetch fresh database records
  useEffect(() => {
  let cancelled = false;
+ fetchSeqRef.current += 1;
+ lastFetchAtRef.current = 0;
  Promise.resolve().then(() => {
- if (!cancelled) fetchBookings(true);
+ if (!cancelled) {
+ setBookings([]);
+ fetchBookings(true);
+ }
  });
  return () => {
  cancelled = true;
