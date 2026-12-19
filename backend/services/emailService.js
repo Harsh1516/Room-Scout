@@ -465,7 +465,7 @@ export async function testEmailConnection(testEmail = 'test@stayin.com') {
                   </tr>
                   <tr>
                     <td style="padding: 10px 0; font-size: 12.5px; color: #64748b;">Dispatched At</td>
-                    <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right;">${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                    <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right;">${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' })}, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}</td>
                   </tr>
                 </table>
               </div>
@@ -600,7 +600,7 @@ export async function sendBookingRequestToHostEmail({
   dashboardUrl: customDashboardUrl,
 }) {
   const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard?tab=users&subtab=requests`;
-  const formatD = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A');
+  const formatD = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'N/A');
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Action Required: New Booking Request',
@@ -693,9 +693,9 @@ export async function sendBookingApprovedToGuestEmail({
   const bookingUrl = customBookingUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
 
   const deadlineTime = paymentDeadline
-    ? new Date(paymentDeadline).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(paymentDeadline).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
     : null;
-  const deadlineText = deadlineTime ? `10 minutes (before ${deadlineTime})` : '10 minutes';
+  const deadlineText = deadlineTime ? `10 minutes (before ${deadlineTime} IST)` : '10 minutes';
 
   const htmlContent = buildBrandedEmailHtml({
     badgeText: 'Slot Accepted: Payment Required',

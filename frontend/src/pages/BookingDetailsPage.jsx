@@ -306,18 +306,8 @@ export function BookingDetailsPage({ onLoginClick }) {
         type: 'timed_out',
       };
     }
-    if (isFirstPaymentExpired) {
-      return {
-        label: 'Payment Expired',
-        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/90 shadow-2xs',
-        dotClass: 'bg-amber-400 ring-2 ring-amber-400/30',
-        textColor: 'text-amber-600',
-        step: 2,
-        type: 'first_payment_expired',
-      };
-    }
     return getBookingStatusMeta(booking?.status, booking);
-  }, [booking, isPermanentlyTimedOut, isFirstPaymentExpired]);
+  }, [booking, isPermanentlyTimedOut]);
 
   const requestedTiming = useMemo(() => {
     if (!booking) return '';
