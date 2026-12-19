@@ -9,7 +9,7 @@ const ResidentIdPassModal = lazy(() =>
 
 import { VisitedSubNavbar } from './visited/VisitedSubNavbar';
 import { PaidUsersList } from './paid/PaidUsersList';
-import { isPaidGuest, isOnlineGuest } from '../../utils/guestFilters';
+import { isPaidGuest, isOnlineGuest, matchesGuestSearchQuery, getRemainingBalance } from '../../utils/guestFilters';
 import { VisitedRequestsView } from './visited/VisitedRequestsView';
 import { HostPaymentVerificationModal } from './HostPaymentVerificationModal';
 import { CheckInVerificationModal } from './CheckInVerificationModal';
@@ -204,6 +204,9 @@ export function HostUsersVisitedSection({
  // Online guests must have verified payment before appearing in check-ins
  if (isOnlineGuest(g) && !isPaidGuest(g)) return false;
 
+ // Remove records already checked in and completely paid from Check-Ins list (shown in Paid list)
+ if (st === 'CHECKED_IN' && getRemainingBalance(g) <= 0) return false;
+
  const gRoomNum = String(g.roomNumber || '').replace(/[^0-9]/g, '');
  if (activeRoomNumbers.size > 0 && (!gRoomNum || !activeRoomNumbers.has(gRoomNum))) return false;
 
@@ -367,15 +370,8 @@ export function HostUsersVisitedSection({
  return false;
  }
 
- if (q) {
- const name = String(g.userName || g.fullName || g.guestName || '').toLowerCase();
- const phone = String(g.userPhone || g.phone || g.guestPhone || '').toLowerCase();
- const room = String(g.roomNumber || '').toLowerCase();
- const roomType = String(g.roomType || '').toLowerCase();
- const bId = String(g.bookingId || g.bookingReferenceId || g._id || '').toLowerCase();
- if (!name.includes(q) && !phone.includes(q) && !room.includes(q) && !roomType.includes(q) && !bId.includes(q)) {
+ if (q && !matchesGuestSearchQuery(g, q)) {
  return false;
- }
  }
 
  return true;
@@ -909,6 +905,7 @@ export function HostUsersVisitedSection({
  onVerifyPayment={(booking, intent = 'verify') =>
    setVerifyingPaymentModal({ booking, initialIntent: intent })
  }
+ onSettleBalance={(booking) => setCheckActionModal({ booking, mode: 'settle' })}
  scope={scope}
  />
  </div>
@@ -957,18 +954,30 @@ export function HostUsersVisitedSection({
  onClose={() => setCheckActionModal(null)}
  onCheckInSuccess={(updatedBooking, nextStatus) => {
  if (updatedBooking && nextStatus) {
+ const updatedId = String(updatedBooking._id || updatedBooking.bookingId || '');
+ const updatedRef = String(updatedBooking.bookingReferenceId || '');
  setGuests((prev) =>
  prev.map((item) => {
+ const itemId = String(item._id || '');
+ const itemBookingId = String(item.bookingId || '');
+ const itemRef = String(item.bookingReferenceId || '');
  const match =
- (item.bookingId && item.bookingId === updatedBooking.bookingId) ||
- (item._id && item._id === updatedBooking._id) ||
- (item.bookingReferenceId && item.bookingReferenceId === updatedBooking.bookingReferenceId);
+ (updatedId && (itemId === updatedId || itemBookingId === updatedId)) ||
+ (updatedRef && itemRef === updatedRef);
  return match
  ? {
  ...item,
  ...updatedBooking,
  bookingId: updatedBooking._id || item.bookingId,
  status: nextStatus,
+ paidAmount:
+ updatedBooking.paidAmount !== undefined ? updatedBooking.paidAmount : item.paidAmount,
+ balanceDue:
+ updatedBooking.balanceDue !== undefined ? updatedBooking.balanceDue : item.balanceDue,
+ paymentStatus: updatedBooking.paymentStatus || item.paymentStatus,
+ paymentHistory: updatedBooking.paymentHistory || item.paymentHistory,
+ lastPaymentVerifiedAt:
+ updatedBooking.lastPaymentVerifiedAt || item.lastPaymentVerifiedAt,
  }
  : item;
  })

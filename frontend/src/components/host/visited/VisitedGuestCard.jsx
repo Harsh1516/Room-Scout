@@ -27,6 +27,29 @@ import {
   resolveDirectAadharPhoto,
 } from '../../../utils/aadharPhotoUtils';
 
+function resolveGuestEntryPassCode(guest) {
+  if (!guest) return '';
+  const isOffline =
+    guest.bookingSource === 'OFFLINE_HOST' ||
+    guest.paymentMethod === 'OFFLINE' ||
+    guest.source === 'offline' ||
+    guest.isOffline === true;
+  if (isOffline) return '';
+  let code = '';
+  if (guest.checkInCode && String(guest.checkInCode).trim()) {
+    code = String(guest.checkInCode).trim();
+  } else {
+    const digits = String(guest.bookingReferenceId || guest.bookingId || guest._id || '').replace(/\D/g, '');
+    if (digits.length >= 8) {
+      code = digits.slice(-8);
+    } else if (digits) {
+      code = (digits + '84920153').slice(0, 8);
+    }
+  }
+  const cleanDigits = code.replace(/\s+/g, '');
+  return cleanDigits.length === 8 ? `${cleanDigits.slice(0, 4)} ${cleanDigits.slice(4)}` : code;
+}
+
 function formatCleanDate(rawDate) {
   if (!rawDate) return '';
   try {
@@ -228,11 +251,15 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       : formatCleanDate(targetDate) || '25 Nov 2026';
   const durationStr = isExtensionPending ? '(1 Month)' : getStayDurationText(guest);
 
+  const entryPassCode = subTab === 'checkin' ? resolveGuestEntryPassCode(guest) : '';
+
   // 4. Status Badge matching user mockup
   let statusBadge = (
     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
-      <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white" />
-      <span>Room Booked</span>
+      <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white shrink-0" />
+      <span className={entryPassCode ? 'font-mono tracking-wide' : ''}>
+        {entryPassCode ? `Pass: ${entryPassCode}` : 'Room Booked'}
+      </span>
     </span>
   );
 
@@ -327,8 +354,10 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   } else if (isCheckedIn) {
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
-        <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white" />
-        <span>Room Booked</span>
+        <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white shrink-0" />
+        <span className={entryPassCode ? 'font-mono tracking-wide' : ''}>
+          {entryPassCode ? `Pass: ${entryPassCode}` : 'Room Booked'}
+        </span>
       </span>
     );
   }
@@ -382,43 +411,78 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         <div className="shrink-0">{statusBadge}</div>
       </div>
 
-      {/* ── Middle Info Row: Check-in Dates & Paid Amount ── */}
-      <div className="flex items-center justify-between gap-2.5 sm:gap-4 flex-wrap sm:flex-nowrap min-w-0 pt-0.5">
-        {/* Left: Calendar & Check-in info */}
-        <div className="flex items-center gap-2 min-w-0">
-          <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
-          <span className="text-xs sm:text-[13px] font-medium text-slate-800 leading-tight whitespace-nowrap">
-            {dateLabel}: {formattedDateStr}{' '}
-            <span className="text-slate-500 font-normal">{durationStr}</span>
-          </span>
-        </div>
-
-        {/* Vertical Divider */}
-        <div className="h-5 w-px bg-slate-200 shrink-0 hidden sm:block" />
-
-        {/* Right: Paid / Payable Amount */}
-        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-          <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
-            {amountLabel}:
-          </span>
-          <span
-            className={`text-xs sm:text-[13px] font-semibold font-mono leading-tight whitespace-nowrap ${
-              isPaid ? 'text-emerald-700' : 'text-amber-700'
-            }`}
-          >
-            {formattedAmount}
-          </span>
-          {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
-            <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-              Due ₹{remainingBalance.toLocaleString('en-IN')}
+      {/* ── Middle Info Row: Check-in Dates & Aadhar Photo / Paid Amount ── */}
+      <div className="space-y-1.5 pt-0.5">
+        <div className="flex items-center justify-between gap-2.5 min-w-0">
+          {/* Left: Calendar & Check-in info */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="text-xs sm:text-[13px] font-medium text-slate-800 leading-tight truncate">
+              {dateLabel}: {formattedDateStr}{' '}
+              <span className="text-slate-500 font-normal">{durationStr}</span>
             </span>
+          </div>
+
+          {/* Right: Text-only underlined Aadhar Photo link (when available) OR Paid Amount */}
+          {canViewAadharPhoto && subTab !== 'requests' ? (
+            <button
+              type="button"
+              disabled={isLoadingAadhar}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenAadharPhoto(guest);
+              }}
+              className="text-xs sm:text-[13px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              title="Open uploaded Aadhar photo"
+            >
+              {isLoadingAadhar ? 'Loading...' : 'Aadhar Photo'}
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
+                {amountLabel}:
+              </span>
+              <span
+                className={`text-xs sm:text-[13px] font-semibold font-mono leading-tight whitespace-nowrap ${
+                  isPaid ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {formattedAmount}
+              </span>
+              {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
+                <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                  Due ₹{remainingBalance.toLocaleString('en-IN')}
+                </span>
+              )}
+            </div>
           )}
         </div>
+
+        {/* Paid / Advance Due line when Aadhar Photo is on the Check-in row */}
+        {canViewAadharPhoto && subTab !== 'requests' && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
+              {amountLabel}:
+            </span>
+            <span
+              className={`text-xs sm:text-[13px] font-semibold font-mono leading-tight whitespace-nowrap ${
+                isPaid ? 'text-emerald-700' : 'text-amber-700'
+              }`}
+            >
+              {formattedAmount}
+            </span>
+            {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
+              <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                Due ₹{remainingBalance.toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ── Bottom Row: Slot Button + Aadhar Photo Link (Bottom Left) + Quick Actions (Bottom Right) ── */}
+      {/* ── Bottom Row: Slot Button (Bottom Left) + Quick Actions (Bottom Right) ── */}
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100/90 flex-wrap">
-        {/* Bottom Left Corner: Slot Button & Aadhar Photo Link */}
+        {/* Bottom Left Corner: Slot Button */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <button
             type="button"
@@ -432,35 +496,15 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 onSelectUserRequest(guest);
               }
             }}
-            className={`${CARD_ACTION_BTN_BASE} border ${
+            className={`${CARD_ACTION_BTN_BASE} border transition-all ${
               isSlotSelected
-                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/90'
+                ? 'bg-gradient-to-r from-slate-900 to-slate-800 text-white border-slate-900 shadow-md shadow-slate-900/15'
+                : 'bg-gradient-to-b from-white to-slate-50 hover:from-slate-50 hover:to-slate-100 text-slate-800 border-slate-300/80 shadow-[0_2px_8px_rgba(15,23,42,0.07)] ring-1 ring-inset ring-white'
             }`}
           >
-            <Calendar className="w-4 h-4 shrink-0" />
+            <Calendar className={`w-4 h-4 shrink-0 ${isSlotSelected ? 'text-white' : 'text-indigo-600'}`} />
             <span>Slot</span>
           </button>
-
-          {canViewAadharPhoto && subTab !== 'requests' && (
-            <button
-              type="button"
-              disabled={isLoadingAadhar}
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenAadharPhoto(guest);
-              }}
-              className={`${CARD_ACTION_BTN_BASE} text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 border border-slate-200/90 bg-white disabled:opacity-50`}
-              title="Open uploaded Aadhar photo"
-            >
-              {isLoadingAadhar ? (
-                <span className="w-3.5 h-3.5 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
-              ) : (
-                <ImageIcon className="w-4 h-4 shrink-0" />
-              )}
-              <span className="underline underline-offset-2">Aadhar Photo</span>
-            </button>
-          )}
         </div>
 
         {/* Bottom Right Corner: Quick Action + View Details > Button */}

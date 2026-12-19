@@ -138,15 +138,15 @@ export function CheckInVerificationModal({
           transactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
         });
       } else {
-        if (mode === 'checkin' && remainingBalance > 0) {
-          await paymentsAPI.settleBalance({
-            bookingId,
-            paymentMethod: balanceMethod,
-            transactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
-          });
-        }
         res = await bookingsAPI.updateBookingStatus(bookingId, {
           status: cfg.nextStatus,
+          ...(mode === 'checkin' && remainingBalance > 0
+            ? {
+                collectRemainingBalance: true,
+                balancePaymentMethod: balanceMethod,
+                balanceTransactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
+              }
+            : {}),
         });
       }
       const updatedBooking = res?.booking || booking;
@@ -188,16 +188,6 @@ export function CheckInVerificationModal({
         className="relative z-10 w-full max-w-[360px] bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.25)] border border-slate-200/90 p-5 sm:p-6 my-auto select-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          disabled={isSubmitting}
-          onClick={onClose}
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
-          title="Close (Esc)"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
         <div className="flex flex-col items-center text-center pt-1">
           <div
             className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-3.5 ${cfg.iconBoxClass}`}
@@ -222,64 +212,21 @@ export function CheckInVerificationModal({
         </div>
 
         {showPendingBalanceInfo && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-3 text-left">
+          <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-2 text-left">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-600 font-medium">Advance Paid Online:</span>
+              <span className="text-slate-600 font-medium">Advance Paid:</span>
               <span className="font-mono font-bold text-emerald-700">
                 ₹{paidSoFar.toLocaleString('en-IN')}
               </span>
             </div>
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-200/70">
+            <div className="flex items-center justify-between text-xs pt-1.5 border-t border-amber-200/70">
               <span className="text-amber-900 font-bold">
-                Balance Due Now (of ₹{totalBookingAmount.toLocaleString('en-IN')}):
+                Balance Due (of ₹{totalBookingAmount.toLocaleString('en-IN')}):
               </span>
               <span className="font-mono text-sm font-black text-amber-800">
                 ₹{remainingBalance.toLocaleString('en-IN')}
               </span>
             </div>
-
-            {mode === 'settle' || mode === 'checkin' ? (
-              <>
-                <div className="grid grid-cols-2 gap-2 pt-0.5">
-                  {[
-                    { id: 'CASH', label: 'Cash / Desk' },
-                    { id: 'UPI', label: 'Desk UPI' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setBalanceMethod(opt.id)}
-                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                        balanceMethod === opt.id
-                          ? 'bg-[#1f1b16] text-white border-[#1f1b16]'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {balanceMethod === 'UPI' && (
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={14}
-                    value={formatUtrNumber(balanceUtr)}
-                    onChange={(e) => setBalanceUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                    placeholder="Optional 12-digit UPI UTR"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-semibold text-[#1f1b16] focus:outline-none focus:border-slate-700"
-                  />
-                )}
-              </>
-            ) : (
-              <div className="flex items-start gap-2 p-2.5 rounded-xl bg-white/90 border border-amber-200/80 text-xs font-medium text-amber-900">
-                <Wallet className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-                <span>
-                  Collect pending amount through UPI or cash directly from user.
-                </span>
-              </div>
-            )}
           </div>
         )}
 
@@ -297,15 +244,23 @@ export function CheckInVerificationModal({
             type="button"
             disabled={isSubmitting}
             onClick={handleConfirm}
-            className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${cfg.confirmBtnClass}`}
+            className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+              mode === 'checkin' && remainingBalance > 0
+                ? 'bg-yellow-400 hover:bg-yellow-500 text-[#1f1b16]'
+                : `text-white ${cfg.confirmBtnClass}`
+            }`}
           >
             {isSubmitting ? (
               <>
-                <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin shrink-0" />
+                <span className={`w-3.5 h-3.5 border-2 rounded-full animate-spin shrink-0 ${
+                  mode === 'checkin' && remainingBalance > 0
+                    ? 'border-[#1f1b16]/30 border-t-[#1f1b16]'
+                    : 'border-white/40 border-t-white'
+                }`} />
                 <span>{cfg.loadingText}</span>
               </>
             ) : (
-              <span>{mode === 'checkin' && remainingBalance > 0 ? 'Collect & Check In' : 'Confirm'}</span>
+              <span>{mode === 'checkin' && remainingBalance > 0 ? 'Completely Paid' : 'Confirm'}</span>
             )}
           </button>
         </div>
