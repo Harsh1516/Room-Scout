@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
 import { resolveDirectAadharPhoto, useAadharPhotoViewer } from '../../utils/aadharPhotoUtils';
@@ -18,12 +18,17 @@ export function AdminUsersTable({
  formatDateTime,
  onOpenUserPortal,
  onDeleteUser,
+ onBulkDeleteUsers,
+ isBulkDeletingUsers = false,
  deletingUserId,
  confirmDeleteUserId,
  setConfirmDeleteUserId,
 }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const headerCheckboxRef = useRef(null);
   const {
     previewUrl: aadharPreviewUrl,
     errorMessage: aadharErrorMsg,
@@ -117,6 +122,84 @@ export function AdminUsersTable({
  return users.slice(start, start + pageSize);
  }, [users, safeCurrentPage, pageSize]);
 
+ // Keep selectedIds pruned to existing records and reset confirmation when selection clears
+ const existingIdSet = useMemo(
+ () => new Set(users.map((u) => String(u._id)).filter(Boolean)),
+ [users]
+ );
+
+ const validSelectedIds = useMemo(() => {
+ const next = new Set();
+ selectedIds.forEach((id) => {
+ if (existingIdSet.has(id)) next.add(id);
+ });
+ return next;
+ }, [selectedIds, existingIdSet]);
+
+ useEffect(() => {
+ setSelectedIds(new Set());
+ setConfirmBulkDelete(false);
+ }, [isOfflineView]);
+
+ const pageIds = useMemo(
+ () => paginatedUsers.map((u) => String(u._id)).filter(Boolean),
+ [paginatedUsers]
+ );
+ const selectedOnPageCount = pageIds.filter((id) => validSelectedIds.has(id)).length;
+ const allOnPageSelected = pageIds.length > 0 && selectedOnPageCount === pageIds.length;
+ const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected;
+ const allFilteredSelected = totalUsers > 0 && validSelectedIds.size === totalUsers;
+
+ useEffect(() => {
+ if (headerCheckboxRef.current) {
+ headerCheckboxRef.current.indeterminate = someOnPageSelected;
+ }
+ }, [someOnPageSelected]);
+
+ const toggleSelectAllOnPage = () => {
+ setConfirmBulkDelete(false);
+ setSelectedIds((prev) => {
+ const next = new Set();
+ prev.forEach((id) => {
+ if (existingIdSet.has(id)) next.add(id);
+ });
+ if (allOnPageSelected) {
+ pageIds.forEach((id) => next.delete(id));
+ } else {
+ pageIds.forEach((id) => next.add(id));
+ }
+ return next;
+ });
+ };
+
+ const selectAllAcrossFilter = () => {
+ setConfirmBulkDelete(false);
+ setSelectedIds(new Set(existingIdSet));
+ };
+
+ const clearSelection = () => {
+ setSelectedIds(new Set());
+ setConfirmBulkDelete(false);
+ };
+
+ const toggleRowSelection = (id) => {
+ const key = String(id || '');
+ if (!key) return;
+ setConfirmBulkDelete(false);
+ setSelectedIds((prev) => {
+ const next = new Set();
+ prev.forEach((item) => {
+ if (existingIdSet.has(item)) next.add(item);
+ });
+ if (next.has(key)) {
+ next.delete(key);
+ } else {
+ next.add(key);
+ }
+ return next;
+ });
+ };
+
  const startIndex = totalUsers === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
  const endIndex = Math.min(totalUsers, safeCurrentPage * pageSize);
 
@@ -150,6 +233,81 @@ export function AdminUsersTable({
 
   return (
     <div className="w-full flex flex-col" data-purpose="users-data-table-card">
+      {/* Gmail-style Contextual Bulk Action Toolbar */}
+      {validSelectedIds.size > 0 && (
+        <div className="w-full bg-[#f7f4ee] border-b border-stone-200/90 px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#1f1b16] tabular-nums">
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
+              {validSelectedIds.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              disabled={isBulkDeletingUsers}
+              className="text-[12px] font-medium text-stone-600 hover:text-[#1f1b16] underline underline-offset-2 cursor-pointer disabled:opacity-50"
+            >
+              Clear selection
+            </button>
+            {allOnPageSelected && !allFilteredSelected && totalUsers > paginatedUsers.length && (
+              <span className="text-[12px] text-stone-600">
+                All {paginatedUsers.length} on this page selected.{' '}
+                <button
+                  type="button"
+                  onClick={selectAllAcrossFilter}
+                  className="font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 cursor-pointer"
+                >
+                  Select all {totalUsers} records
+                </button>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {confirmBulkDelete ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-medium text-rose-700">
+                  Delete {validSelectedIds.size} {validSelectedIds.size === 1 ? 'record' : 'records'}?
+                </span>
+                <button
+                  type="button"
+                  disabled={isBulkDeletingUsers}
+                  onClick={async () => {
+                    if (typeof onBulkDeleteUsers === 'function') {
+                      const ok = await onBulkDeleteUsers(Array.from(validSelectedIds));
+                      if (ok) clearSelection();
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {isBulkDeletingUsers ? 'Deleting...' : 'Yes, Delete'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBulkDeletingUsers}
+                  onClick={() => setConfirmBulkDelete(false)}
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 text-[12px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={isBulkDeletingUsers}
+                onClick={() => setConfirmBulkDelete(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold shadow-2xs cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>Delete ({validSelectedIds.size})</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div
         tabIndex={0}
         role="region"
@@ -164,7 +322,17 @@ export function AdminUsersTable({
           {/* Table Headings */}
           <thead>
             <tr className="border-b border-stone-200/80 bg-[#faf8f4] text-stone-500 font-medium text-[11px] uppercase tracking-[0.07em]">
-              <th className="py-3 pl-4 sm:pl-6 lg:pl-8 pr-3 w-12 font-medium" scope="col">#</th>
+              <th className="py-3 pl-4 sm:pl-6 lg:pl-8 pr-2 w-10" scope="col">
+                <input
+                  ref={headerCheckboxRef}
+                  type="checkbox"
+                  checked={allOnPageSelected}
+                  onChange={toggleSelectAllOnPage}
+                  aria-label="Select all records on this page"
+                  className="w-4 h-4 rounded border-stone-300 text-[#1f1b16] focus:ring-[#1f1b16] cursor-pointer align-middle"
+                />
+              </th>
+              <th className="py-3 px-2 w-10 font-medium" scope="col">#</th>
               <th className="py-3 px-4 font-medium" scope="col">User</th>
               {isOfflineView ? (
                 <>
@@ -203,10 +371,29 @@ export function AdminUsersTable({
 
               const avatarToneClass = AVATAR_TONES[globalIdx % AVATAR_TONES.length];
 
+              const rowKey = String(currentUserId || '');
+              const isRowSelected = rowKey && validSelectedIds.has(rowKey);
+
               return (
-                <tr key={currentUserId || idx} className="hover:bg-[#faf8f4]/80 transition-colors group">
+                <tr
+                  key={currentUserId || idx}
+                  className={`transition-colors group ${
+                    isRowSelected ? 'bg-rose-50/50 hover:bg-rose-50/80' : 'hover:bg-[#faf8f4]/80'
+                  }`}
+                >
+                  {/* Checkbox */}
+                  <td className="py-3.5 pl-4 sm:pl-6 lg:pl-8 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(isRowSelected)}
+                      onChange={() => toggleRowSelection(rowKey)}
+                      aria-label={`Select ${u.name || 'record'}`}
+                      className="w-4 h-4 rounded border-stone-300 text-[#1f1b16] focus:ring-[#1f1b16] cursor-pointer align-middle"
+                    />
+                  </td>
+
                   {/* # */}
-                  <td className="py-3.5 pl-4 sm:pl-6 lg:pl-8 pr-3 text-stone-400 font-mono text-[12px] tabular-nums">
+                  <td className="py-3.5 px-2 text-stone-400 font-mono text-[12px] tabular-nums">
                     {globalIdx + 1}
                   </td>
 

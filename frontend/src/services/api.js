@@ -536,6 +536,12 @@ export const adminAPI = {
  method: 'DELETE',
  }),
 
+ bulkDeleteUsers: (ids) =>
+ request('/enter/users/bulk-delete', {
+ method: 'POST',
+ body: JSON.stringify({ ids }),
+ }),
+
  getHosts: () => request('/enter/hosts'),
 
   getHostByEmail: (email, params) => {

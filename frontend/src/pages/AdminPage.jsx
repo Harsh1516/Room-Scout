@@ -113,6 +113,7 @@ export function AdminPage() {
 
  const [deletingUserId, setDeletingUserId] = useState(null);
  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState(null);
+ const [isBulkDeletingUsers, setIsBulkDeletingUsers] = useState(false);
 
  const [deletingHostId, setDeletingHostId] = useState(null);
  const [confirmDeleteHostId, setConfirmDeleteHostId] = useState(null);
@@ -440,6 +441,27 @@ export function AdminPage() {
  showToast(`Error deleting user: ${err.message}`);
  } finally {
  setDeletingUserId(null);
+ }
+ };
+
+ const handleBulkDeleteUsers = async (userIds = []) => {
+ const uniqueIds = [...new Set(userIds.map((id) => String(id)).filter(Boolean))];
+ if (uniqueIds.length === 0) return false;
+ try {
+ setIsBulkDeletingUsers(true);
+ await adminAPI.bulkDeleteUsers(uniqueIds);
+ const idSet = new Set(uniqueIds);
+ setUsers((prev) => prev.filter((u) => !idSet.has(String(u._id))));
+ setConfirmDeleteUserId(null);
+ broadcastUpdate();
+ showToast(`${uniqueIds.length} record${uniqueIds.length === 1 ? '' : 's'} deleted`);
+ return true;
+ } catch (err) {
+ console.error('Failed to bulk delete users:', err);
+ showToast(`Error deleting selected records: ${err.message}`);
+ return false;
+ } finally {
+ setIsBulkDeletingUsers(false);
  }
  };
 
@@ -1367,6 +1389,8 @@ export function AdminPage() {
             formatDateTime={formatDateTime}
             onOpenUserPortal={handleOpenUserPortal}
             onDeleteUser={handleDeleteUser}
+            onBulkDeleteUsers={handleBulkDeleteUsers}
+            isBulkDeletingUsers={isBulkDeletingUsers}
             deletingUserId={deletingUserId}
             confirmDeleteUserId={confirmDeleteUserId}
             setConfirmDeleteUserId={setConfirmDeleteUserId}

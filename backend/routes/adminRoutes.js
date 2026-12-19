@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getUsers,
   deleteUser,
+  bulkDeleteUsers,
   getHosts,
   getHostByEmail,
   createHost,
@@ -48,6 +49,7 @@ router.route('/hosts/:id/subscription/manual-activate').post(adminLimiter, requi
 // Master Admin Security-Gated Endpoints (Guarded against unauthorized brute-forcing)
 router.route('/impersonate').post(adminLimiter, requireAdmin, validate(impersonateSchema), impersonateAccount);
 router.route('/users').get(adminLimiter, requireAdmin, getUsers);
+router.route('/users/bulk-delete').post(adminLimiter, requireAdmin, bulkDeleteUsers);
 router.route('/users/:id').delete(adminLimiter, requireAdmin, validate({ params: idParamSchema }), deleteUser);
 router.route('/stats').get(adminLimiter, requireAdmin, getStats);
 router.route('/hosts/bulk-approve').put(adminLimiter, requireAdmin, bulkApproveHosts);

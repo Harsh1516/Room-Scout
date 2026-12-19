@@ -87,48 +87,53 @@ export const getUsers = async (req, res, next) => {
 };
 
 // @desc    Delete a user by ID
+async function deleteSingleUserOrBookingRecord(id) {
+  if (!id) return;
+  const strId = String(id).trim();
+  if (mongoose.Types.ObjectId.isValid(strId)) {
+    // 1. If it's a registered user account in User collection:
+    const deletedUser = await User.findByIdAndDelete(strId);
+    if (deletedUser) {
+      const userEmail = (deletedUser.email || '').toLowerCase().trim();
+      await Booking.deleteMany({
+        $or: [
+          { userId: strId },
+          ...(userEmail ? [{ email: userEmail }] : []),
+        ],
+      });
+      await Payment.deleteMany({
+        $or: [
+          { userId: strId },
+          ...(userEmail ? [{ email: userEmail }] : []),
+        ],
+      });
+      await Wishlist.deleteMany({ userId: strId });
+    }
+
+    // 2. If it's a direct booking document (e.g. offline guest record in bookings collection):
+    const deletedBooking = await Booking.findByIdAndDelete(strId);
+    if (deletedBooking) {
+      await Payment.deleteMany({ bookingId: deletedBooking._id });
+    }
+  } else {
+    // 3. Fallback for non-ObjectId booking references (e.g. OFF-..., BK-..., slot_...)
+    const deletedBookings = await Booking.find({
+      $or: [{ bookingReferenceId: strId }, { slotBookingId: strId }],
+    }).select('_id');
+    const bookingIds = deletedBookings.map((b) => b._id);
+    if (bookingIds.length > 0) {
+      await Booking.deleteMany({ _id: { $in: bookingIds } });
+      await Payment.deleteMany({ bookingId: { $in: bookingIds } });
+    }
+  }
+}
+
 // @route   DELETE /api/admin/users/:id
 // @access  Public / Admin
 export const deleteUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-
-    if (mongoose.Types.ObjectId.isValid(id)) {
-      // 1. If it's a registered user account in User collection:
-      const deletedUser = await User.findByIdAndDelete(id);
-      if (deletedUser) {
-        const userEmail = (deletedUser.email || '').toLowerCase().trim();
-        await Booking.deleteMany({
-          $or: [
-            { userId: id },
-            ...(userEmail ? [{ email: userEmail }] : []),
-          ],
-        });
-        await Payment.deleteMany({
-          $or: [
-            { userId: id },
-            ...(userEmail ? [{ email: userEmail }] : []),
-          ],
-        });
-        await Wishlist.deleteMany({ userId: id });
-      }
-
-      // 2. If it's a direct booking document (e.g. offline guest record in bookings collection):
-      const deletedBooking = await Booking.findByIdAndDelete(id);
-      if (deletedBooking) {
-        await Payment.deleteMany({ bookingId: deletedBooking._id });
-      }
-    } else {
-      // 3. Fallback for non-ObjectId booking references (e.g. OFF-..., BK-..., slot_...)
-      const deletedBookings = await Booking.find({
-        $or: [{ bookingReferenceId: id }, { slotBookingId: id }],
-      }).select('_id');
-      const bookingIds = deletedBookings.map((b) => b._id);
-      if (bookingIds.length > 0) {
-        await Booking.deleteMany({ _id: { $in: bookingIds } });
-        await Payment.deleteMany({ bookingId: { $in: bookingIds } });
-      }
-    }
+    await deleteSingleUserOrBookingRecord(id);
 
     return res.json({
       success: true,
@@ -137,6 +142,32 @@ export const deleteUser = async (req, res, next) => {
     });
   } catch (error) {
     console.error('Error deleting user/booking record:', error);
+    return next(error);
+  }
+};
+
+// @route   POST /api/admin/users/bulk-delete
+// @access  Admin
+export const bulkDeleteUsers = async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(Boolean) : [];
+    if (ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one record ID is required for bulk deletion.',
+      });
+    }
+
+    const uniqueIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))];
+    await Promise.all(uniqueIds.map((id) => deleteSingleUserOrBookingRecord(id)));
+
+    return res.json({
+      success: true,
+      message: `${uniqueIds.length} record(s) deleted successfully.`,
+      deletedIds: uniqueIds,
+    });
+  } catch (error) {
+    console.error('Error bulk deleting user/booking records:', error);
     return next(error);
   }
 };
