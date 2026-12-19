@@ -553,8 +553,8 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
             </button>
           )}
 
-          {/* Quick Action: Settle Remaining Balance from Paid Users / Check-In */}
-          {isAdvancePartial && remainingBalance > 0 && typeof onSettleBalance === 'function' && (
+          {/* Quick Action: Settle Remaining Balance (only if not already handled by Check In button) */}
+          {isAdvancePartial && remainingBalance > 0 && typeof onSettleBalance === 'function' && !(subTab === 'checkin' && !isCheckedIn && onMarkCheckIn) && (
             <button
               type="button"
               disabled={isLoading}

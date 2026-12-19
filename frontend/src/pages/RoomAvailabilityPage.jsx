@@ -775,7 +775,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  };
 
  // Submit Request Booking Approval to Host
- const handleRequestApproval = async (e) => {
+ const handleRequestApproval = async (e, overrideAadharPhoto = null) => {
  if (e && typeof e.preventDefault === 'function') {
  e.preventDefault();
  }
@@ -804,48 +804,49 @@ export function RoomAvailabilityPage({ onLoginClick }) {
 
  if (!selectedRoom) {
  toast.warn('Select an available room');
- return;
+ return false;
  }
 
  const cleanName = guestName.trim();
  if (!cleanName) {
  toast.warn('Enter your full name');
- return;
+ return false;
  }
  if (!/^[a-zA-Z\s.'()-]{2,80}$/.test(cleanName)) {
  toast.error('Name: letters only');
- return;
+ return false;
  }
 
  const rawPhoneDigits = guestPhone.trim().replace(/\D/g, '');
  const cleanPhone = rawPhoneDigits.length === 12 && rawPhoneDigits.startsWith('91') ? rawPhoneDigits.slice(2) : rawPhoneDigits;
  if (!cleanPhone || cleanPhone.length !== 10) {
  toast.error('Enter valid 10-digit mobile');
- return;
+ return false;
  }
  if (!/^[6-9]/.test(cleanPhone)) {
  toast.error('Mobile must start with 6-9');
- return;
+ return false;
  }
  if (/^(\d)\1{9}$/.test(cleanPhone) || cleanPhone === '1234567890' || cleanPhone === '0123456789') {
  toast.error('Enter valid 10-digit mobile');
- return;
+ return false;
  }
 
- if (!guestAadharPhoto || !String(guestAadharPhoto).trim()) {
+ const effectiveAadharPhoto = String(overrideAadharPhoto || guestAadharPhoto || '').trim();
+ if (!effectiveAadharPhoto) {
  toast.error('Upload Aadhar card photo');
- return;
+ return false;
  }
 
  if (isMonthly) {
  if (selectedMonthIndices.length === 0) {
  toast.warn('Select at least 1 month');
- return;
+ return false;
  }
  } else {
  if (selectedSlotIndices.length === 0) {
  toast.warn('Select at least 1 day');
- return;
+ return false;
  }
  }
 
@@ -881,7 +882,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
 
  if (isDuplicateInBookings) {
  toast.error(`Mobile booked in Room ${selectedRoom.roomNumber}`);
- return;
+ return false;
  }
 
  // MONTHLY FLOW
@@ -891,7 +892,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  for (let i = 1; i < sortedMonthIndices.length; i++) {
  if (sortedMonthIndices[i] !== sortedMonthIndices[i - 1] + 1) {
  toast.error('Months must be contiguous');
- return;
+ return false;
  }
  }
 
@@ -913,7 +914,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  );
  if (hasConflict) {
  toast.error(`Room ${selectedRoom.roomNumber} already booked`);
- return;
+ return false;
  }
 
  const rawPrice = selectedRoom?.price || stay?.price || 0;
@@ -946,7 +947,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     cleanName,
     cleanPhone,
     guestEmail,
-    guestAadharPhoto,
+    guestAadharPhoto: effectiveAadharPhoto,
     safePersons,
     user,
     selectedMonthIndices,
@@ -990,23 +991,24 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  err?.response?.data?.message ||
  'Failed to submit request'
  );
+ return false;
  } finally {
  setSubmitting(false);
  }
- return;
+ return true;
  }
 
  // NIGHTLY FLOW
  if (selectedSlotIndices.length === 0) {
  toast.warn('Select at least 1 day');
- return;
+ return false;
  }
 
  const sortedIndices = [...selectedSlotIndices].sort((a, b) => a - b);
  for (let i = 1; i < sortedIndices.length; i++) {
  if (sortedIndices[i] !== sortedIndices[i - 1] + 1) {
  toast.error('Dates must be contiguous');
- return;
+ return false;
  }
  }
 
@@ -1031,7 +1033,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  );
  if (hasConflict) {
  toast.error(`Room ${selectedRoom.roomNumber} already booked`);
- return;
+ return false;
  }
 
  const rawPrice = selectedRoom?.price || stay?.price || 0;
@@ -1063,7 +1065,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     cleanName,
     cleanPhone,
     guestEmail,
-    guestAadharPhoto,
+    guestAadharPhoto: effectiveAadharPhoto,
     safePersons,
     user,
     selectedMonthIndices,
@@ -1107,9 +1109,11 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  err?.response?.data?.message ||
  'Failed to submit request'
  );
+ return false;
  } finally {
  setSubmitting(false);
  }
+ return true;
  };
 
  if (loading) {
@@ -1275,8 +1279,8 @@ export function RoomAvailabilityPage({ onLoginClick }) {
               guestAadharPhoto={guestAadharPhoto}
               setGuestAadharPhoto={setGuestAadharPhoto}
               submitting={submitting}
-              onSubmitBooking={async (e) => {
-                const res = await handleRequestApproval(e);
+              onSubmitBooking={async (e, resolvedAadharPhoto) => {
+                const res = await handleRequestApproval(e, resolvedAadharPhoto);
                 if (res !== false) {
                   setIsGuestDetailsModalOpen(false);
                 }

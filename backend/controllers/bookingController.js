@@ -16,7 +16,7 @@ import {
   getPublicClientBaseUrl,
 } from '../services/emailService.js';
 import { emitToHost, emitToUser, emitToGlobal } from '../services/socketService.js';
-import { uploadSecureImage } from '../utils/imageSecurity.js';
+import { uploadSecureImage, validateImageString } from '../utils/imageSecurity.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import {
   buildExtensionUpiUri,
@@ -449,6 +449,47 @@ function isPerPersonPricing(stayOrProperty, categoryOrRoom) {
   return isPerPersonRoomPricing(stayOrProperty, categoryOrRoom);
 }
 
+// @desc    Pre-upload a guest Aadhar card photo before final booking submission
+// @route   POST /api/bookings/aadhar-photo
+// @access  Private / User
+export const uploadAadharPhoto = async (req, res, next) => {
+  try {
+    const rawImage = String(req.body?.image || req.body?.aadharPhoto || '').trim();
+    if (!rawImage) {
+      return res.status(400).json({
+        success: false,
+        message: 'Aadhar card photo is required.',
+      });
+    }
+
+    const validation = validateImageString(rawImage, { fieldName: 'Aadhar card photo' });
+    if (!validation.valid || validation.type === 'initials') {
+      return res.status(400).json({
+        success: false,
+        message: validation.error || 'Invalid Aadhar card photo format.',
+      });
+    }
+
+    let uploadedUrl = '';
+    try {
+      uploadedUrl = await uploadSecureImage(rawImage, 'stayin/aadhar');
+    } catch (imgErr) {
+      return res.status(400).json({
+        success: false,
+        message: imgErr.message || 'Invalid Aadhar card photo format.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      url: uploadedUrl,
+    });
+  } catch (error) {
+    console.error('Upload Aadhar photo error:', error);
+    return next(error);
+  }
+};
+
 // @desc    Create a new online booking
 // @route   POST /api/bookings
 // @access  Private / User
@@ -558,22 +599,6 @@ export const createBooking = async (req, res, next) => {
     const maintenance = 0;
     const taxes = 0;
 
-    // Lookup Host UPI settings for immutable booking pricing snapshot
-    const hostDoc = await Host.findById(stay.hostId).select('name email upiSettings').lean();
-    const recipientUpi = stay.upiSettings?.upiId || hostDoc?.upiSettings?.upiId || '';
-    const recipientPayee = stay.upiSettings?.payeeName || hostDoc?.upiSettings?.payeeName || hostDoc?.name || stay.title;
-
-    let finalRefId = body.bookingReferenceId;
-    if (finalRefId) {
-      const exists = await Booking.exists({ bookingReferenceId: finalRefId });
-      if (exists) {
-        finalRefId = `${finalRefId}-${Date.now().toString().slice(-4)}`;
-      }
-    } else {
-      finalRefId = `BK-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 6)}`;
-    }
-
-    let uploadedAadharPhoto = '';
     const rawAadharPhoto = String(body.aadharPhoto || body.guestAadharPhoto || '').trim();
     if (!rawAadharPhoto) {
       return res.status(400).json({
@@ -581,13 +606,36 @@ export const createBooking = async (req, res, next) => {
         message: 'Aadhar card photo is required.',
       });
     }
-    try {
-      uploadedAadharPhoto = await uploadSecureImage(rawAadharPhoto, 'stayin/aadhar');
-    } catch (imgErr) {
+
+    let finalRefId = body.bookingReferenceId;
+    const uploadAadharPromise = uploadSecureImage(rawAadharPhoto, 'stayin/aadhar').catch((imgErr) => ({
+      __uploadError: imgErr,
+    }));
+
+    // Run independent host lookup, reference uniqueness check, and image upload/validation in parallel
+    const [hostDoc, refExists, aadharResult] = await Promise.all([
+      Host.findById(stay.hostId).select('name email upiSettings').lean(),
+      finalRefId ? Booking.exists({ bookingReferenceId: finalRefId }) : Promise.resolve(false),
+      uploadAadharPromise,
+    ]);
+
+    if (aadharResult && typeof aadharResult === 'object' && aadharResult.__uploadError) {
       return res.status(400).json({
         success: false,
-        message: imgErr.message || 'Invalid Aadhar card photo format.',
+        message: aadharResult.__uploadError.message || 'Invalid Aadhar card photo format.',
       });
+    }
+    const uploadedAadharPhoto = aadharResult;
+
+    const recipientUpi = stay.upiSettings?.upiId || hostDoc?.upiSettings?.upiId || '';
+    const recipientPayee = stay.upiSettings?.payeeName || hostDoc?.upiSettings?.payeeName || hostDoc?.name || stay.title;
+
+    if (finalRefId) {
+      if (refExists) {
+        finalRefId = `${finalRefId}-${Date.now().toString().slice(-4)}`;
+      }
+    } else {
+      finalRefId = `BK-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 6)}`;
     }
 
     const bookingPayload = {

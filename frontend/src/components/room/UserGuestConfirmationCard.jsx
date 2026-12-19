@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 import { compressImage } from '../../utils/imageUtils';
+import { bookingsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 
 /**
@@ -53,11 +54,22 @@ export function UserGuestConfirmationCard({
 
   const isPerPerson = isPerPersonPricing(propertyType || stay, selectedRoom);
 
-  const handleFormSubmit = (e) => {
+  const aadharPhotoInputRef = useRef(null);
+  const [compressingAadharPhoto, setCompressingAadharPhoto] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('idle');
+  const [localAadharPreview, setLocalAadharPreview] = useState('');
+  const [awaitingPreUpload, setAwaitingPreUpload] = useState(false);
+  const uploadSeqRef = useRef(0);
+  const inFlightUploadRef = useRef(null);
+  const startedForDataUrlRef = useRef('');
+
+  const isBusySubmitting = submitting || awaitingPreUpload;
+
+  const handleFormSubmit = async (e) => {
     if (e && typeof e.preventDefault === 'function') {
       e.preventDefault();
     }
-    if (submitting) return;
+    if (isBusySubmitting) return;
 
     // Require user to be logged in first before requesting a slot
     if (!isUserLoggedIn) {
@@ -75,8 +87,22 @@ export function UserGuestConfirmationCard({
       return;
     }
 
+    let resolvedAadharPhoto = guestAadharPhoto;
+    const activeUpload = inFlightUploadRef.current;
+    if (activeUpload?.promise) {
+      setAwaitingPreUpload(true);
+      try {
+        const result = await activeUpload.promise;
+        if (result) {
+          resolvedAadharPhoto = result;
+        }
+      } finally {
+        setAwaitingPreUpload(false);
+      }
+    }
+
     if (typeof onSubmitBooking === 'function') {
-      onSubmitBooking(e);
+      onSubmitBooking(e, resolvedAadharPhoto);
     }
   };
 
@@ -345,27 +371,132 @@ export function UserGuestConfirmationCard({
   const isPendingBooking = Boolean(reservationDetails?.isPending);
   const displayGuestName = isPendingBooking ? (pendingBooking?.fullName || pendingBooking?.guestName || guestName) : guestName;
   const displayGuestPhone = isPendingBooking ? (pendingBooking?.phone || pendingBooking?.guestPhone || guestPhone) : guestPhone;
-  const displayGuestAadharPhoto = isPendingBooking ? (pendingBooking?.aadharPhoto || pendingBooking?.guestAadharPhoto || guestAadharPhoto) : guestAadharPhoto;
+  const effectiveAadharPhoto = isPendingBooking
+    ? (pendingBooking?.aadharPhoto || pendingBooking?.guestAadharPhoto || guestAadharPhoto)
+    : guestAadharPhoto;
   const displayPersonCount = isPendingBooking ? (Number(pendingBooking?.personCount) || personCount) : personCount;
-  const aadharPhotoInputRef = useRef(null);
-  const [compressingAadharPhoto, setCompressingAadharPhoto] = useState(false);
+
+  const displayGuestAadharPhoto = isPendingBooking
+    ? effectiveAadharPhoto
+    : effectiveAadharPhoto
+    ? (localAadharPreview || effectiveAadharPhoto)
+    : '';
+  const isAadharUploadedUrl = typeof effectiveAadharPhoto === 'string' && /^https?:\/\//i.test(effectiveAadharPhoto);
+
+  const startBackgroundAadharUpload = useCallback(
+    (dataUrl) => {
+      if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+        return null;
+      }
+
+      const seq = ++uploadSeqRef.current;
+      if (inFlightUploadRef.current?.controller) {
+        inFlightUploadRef.current.controller.abort();
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      startedForDataUrlRef.current = dataUrl;
+      setUploadStatus('uploading');
+
+      const uploadPromise = bookingsAPI
+        .uploadAadharPhoto(dataUrl, controller ? { signal: controller.signal } : {})
+        .then((res) => {
+          const uploadedUrl = typeof res?.url === 'string' ? res.url.trim() : '';
+          if (uploadSeqRef.current === seq) {
+            inFlightUploadRef.current = null;
+            if (uploadedUrl) {
+              setGuestAadharPhoto?.((prev) => (prev === dataUrl ? uploadedUrl : prev));
+              setUploadStatus('ready');
+              return uploadedUrl;
+            }
+            setUploadStatus('fallback');
+          }
+          return uploadedUrl || dataUrl;
+        })
+        .catch((err) => {
+          if (err?.name === 'AbortError') {
+            return null;
+          }
+          if (uploadSeqRef.current === seq) {
+            inFlightUploadRef.current = null;
+            setUploadStatus('fallback');
+          }
+          return dataUrl;
+        });
+
+      inFlightUploadRef.current = { seq, dataUrl, promise: uploadPromise, controller };
+      return uploadPromise;
+    },
+    [setGuestAadharPhoto]
+  );
+
+  // If user attached Aadhar while logged out and then signed in, start background upload immediately
+  useEffect(() => {
+    if (
+      !isUserLoggedIn ||
+      isPendingBooking ||
+      typeof guestAadharPhoto !== 'string' ||
+      !guestAadharPhoto.startsWith('data:image/') ||
+      startedForDataUrlRef.current === guestAadharPhoto ||
+      inFlightUploadRef.current
+    ) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        startBackgroundAadharUpload(guestAadharPhoto);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isUserLoggedIn, isPendingBooking, guestAadharPhoto, startBackgroundAadharUpload]);
+
+  const handleRemoveAadharPhoto = () => {
+    uploadSeqRef.current += 1;
+    if (inFlightUploadRef.current?.controller) {
+      inFlightUploadRef.current.controller.abort();
+      inFlightUploadRef.current = null;
+    }
+    startedForDataUrlRef.current = '';
+    setLocalAadharPreview('');
+    setUploadStatus('idle');
+    setGuestAadharPhoto?.('');
+  };
 
   const handleAadharPhotoChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       toast.error('Please select a valid image file for Aadhar card.');
       return;
     }
+
+    const pickSeq = ++uploadSeqRef.current;
+    if (inFlightUploadRef.current?.controller) {
+      inFlightUploadRef.current.controller.abort();
+      inFlightUploadRef.current = null;
+    }
+
     setCompressingAadharPhoto(true);
     try {
-      const compressed = await compressImage(file);
+      const compressed = await compressImage(file, { maxDim: 960, quality: 0.72 });
+      if (uploadSeqRef.current !== pickSeq) return;
+      setLocalAadharPreview(compressed);
       setGuestAadharPhoto?.(compressed);
+      if (isUserLoggedIn) {
+        startBackgroundAadharUpload(compressed);
+      } else {
+        startedForDataUrlRef.current = '';
+        setUploadStatus('idle');
+      }
     } catch (err) {
       toast.error(err?.message || 'Could not process Aadhar card photo.');
     } finally {
       setCompressingAadharPhoto(false);
-      e.target.value = '';
     }
   };
 
@@ -383,7 +514,7 @@ export function UserGuestConfirmationCard({
     if (!isNameFieldReadOnly) setGuestName('');
     if (!isPhoneFieldReadOnly) setGuestPhone('');
     if (!isPendingBooking) {
-      setGuestAadharPhoto?.('');
+      handleRemoveAadharPhoto();
       setPersonCount?.(1);
     }
   };
@@ -455,7 +586,97 @@ export function UserGuestConfirmationCard({
 
         {/* Guest Form matching HostBookingForm */}
         <form noValidate onSubmit={handleFormSubmit} className="space-y-2 sm:space-y-2.5">
-          {/* Field 1: Full Name */}
+          {/* Field 1 (Very First Field): Aadhar Card Photo Upload — starts uploading in background while user fills remaining fields */}
+          <div className="relative w-full">
+            <input
+              ref={aadharPhotoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAadharPhotoChange}
+              disabled={isPendingBooking || compressingAadharPhoto}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              disabled={isPendingBooking || compressingAadharPhoto}
+              onClick={() => aadharPhotoInputRef.current?.click()}
+              className={`w-full flex items-center gap-2.5 p-1.5 rounded-2xl transition-all text-left shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+                displayGuestAadharPhoto && !isPendingBooking ? 'pr-9' : 'pr-3'
+              } ${
+                isPendingBooking || compressingAadharPhoto
+                  ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
+                  : 'bg-[#f7f4ee]/85 hover:bg-[#f7f4ee] border border-slate-200/90 hover:border-slate-300 cursor-pointer active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900'
+              }`}
+            >
+              {displayGuestAadharPhoto ? (
+                <img
+                  src={displayGuestAadharPhoto}
+                  alt="Aadhar card preview"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-[1.5px] border-emerald-500 shadow-2xs shrink-0"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-[1.5px] border-dashed border-slate-400 bg-white flex items-center justify-center text-slate-700 shadow-2xs shrink-0 ${
+                    compressingAadharPhoto ? 'animate-pulse' : ''
+                  }`}
+                >
+                  <Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.3]" />
+                </span>
+              )}
+
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block text-xs sm:text-[13px] font-semibold leading-tight truncate ${
+                    displayGuestAadharPhoto ? 'text-[#1f1b16]' : 'text-slate-700'
+                  }`}
+                >
+                  {compressingAadharPhoto
+                    ? 'Processing photo...'
+                    : displayGuestAadharPhoto
+                    ? 'Aadhar added'
+                    : 'Aadhar Photo *'}
+                </span>
+                <span
+                  className={`flex items-center gap-1.5 text-[10.5px] leading-tight truncate mt-0.5 ${
+                    displayGuestAadharPhoto ? 'text-emerald-700 font-medium' : 'text-slate-400'
+                  }`}
+                >
+                  {compressingAadharPhoto ? (
+                    'Optimizing image'
+                  ) : isPendingBooking ? (
+                    'Attached to request'
+                  ) : uploadStatus === 'uploading' && !isAadharUploadedUrl ? (
+                    <>
+                      <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                      <span className="truncate">Securing photo in background...</span>
+                    </>
+                  ) : isAadharUploadedUrl ? (
+                    'Uploaded & ready • Tap to change'
+                  ) : displayGuestAadharPhoto ? (
+                    'Tap to change'
+                  ) : (
+                    'Tap + to upload first'
+                  )}
+                </span>
+              </span>
+            </button>
+
+            {displayGuestAadharPhoto && !isPendingBooking && (
+              <button
+                type="button"
+                onClick={handleRemoveAadharPhoto}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                title="Remove Aadhar photo"
+                aria-label="Remove Aadhar photo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Field 2: Full Name */}
           <div
             className={`relative flex items-center min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
               isNameFieldReadOnly
@@ -478,7 +699,7 @@ export function UserGuestConfirmationCard({
             />
           </div>
 
-          {/* Field 2: Mobile Number */}
+          {/* Field 3: Mobile Number */}
           <div
             className={`relative flex items-center min-h-[35px] sm:min-h-[37px] px-3 rounded-xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
               isPhoneFieldReadOnly
@@ -507,7 +728,7 @@ export function UserGuestConfirmationCard({
             />
           </div>
 
-          {/* Field 3: Person Count (Two parts matching HostBookingForm) */}
+          {/* Field 4: Person Count (Two parts matching HostBookingForm) */}
           <div>
             <div className="flex items-center justify-between gap-2 w-full">
               {/* Left Part: Person count display */}
@@ -557,96 +778,20 @@ export function UserGuestConfirmationCard({
             </div>
           </div>
 
-          {/* Field 4 & 5: Aadhar Card Photo Upload (Dashed Square Tile) + Rightmost Soft Emerald Price Pill */}
-          <div className="flex items-stretch gap-2 sm:gap-2.5">
-            <input
-              ref={aadharPhotoInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleAadharPhotoChange}
-              disabled={isPendingBooking || compressingAadharPhoto}
-              className="hidden"
-            />
-
-            <div className="relative flex-1 min-w-0">
-              <button
-                type="button"
-                disabled={isPendingBooking || compressingAadharPhoto}
-                onClick={() => aadharPhotoInputRef.current?.click()}
-                className={`w-full h-full flex items-center gap-2.5 p-1.5 rounded-2xl transition-all text-left shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
-                  displayGuestAadharPhoto && !isPendingBooking ? 'pr-9' : 'pr-3'
-                } ${
-                  isPendingBooking || compressingAadharPhoto
-                    ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
-                    : 'bg-[#f7f4ee]/75 hover:bg-[#f7f4ee] border border-slate-200/90 hover:border-slate-300 cursor-pointer active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900'
-                }`}
-              >
-                {displayGuestAadharPhoto ? (
-                  <img
-                    src={displayGuestAadharPhoto}
-                    alt="Aadhar card preview"
-                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-[1.5px] border-emerald-500 shadow-2xs shrink-0"
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-[1.5px] border-dashed border-slate-400 bg-white flex items-center justify-center text-slate-700 shadow-2xs shrink-0 ${
-                      compressingAadharPhoto ? 'animate-pulse' : ''
-                    }`}
-                  >
-                    <Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.3]" />
-                  </span>
-                )}
-
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={`block text-xs sm:text-[13px] font-semibold leading-tight truncate ${
-                      displayGuestAadharPhoto ? 'text-[#1f1b16]' : 'text-slate-700'
-                    }`}
-                  >
-                    {compressingAadharPhoto
-                      ? 'Processing photo...'
-                      : displayGuestAadharPhoto
-                      ? 'Aadhar added'
-                      : 'Aadhar Photo *'}
-                  </span>
-                  <span
-                    className={`block text-[10.5px] leading-tight truncate mt-0.5 ${
-                      displayGuestAadharPhoto ? 'text-emerald-700 font-medium' : 'text-slate-400'
-                    }`}
-                  >
-                    {compressingAadharPhoto
-                      ? 'Compressing image'
-                      : displayGuestAadharPhoto
-                      ? isPendingBooking
-                        ? 'Attached to request'
-                        : 'Tap to change'
-                      : 'Tap + to upload'}
-                  </span>
-                </span>
-              </button>
-
-              {displayGuestAadharPhoto && !isPendingBooking && (
-                <button
-                  type="button"
-                  onClick={() => setGuestAadharPhoto?.('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
-                  title="Remove Aadhar photo"
-                  aria-label="Remove Aadhar photo"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="shrink-0 flex flex-col justify-center items-end px-3.5 py-1.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-950 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-              <span className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-emerald-700/80 leading-none">
-                {isPendingBooking ? 'Total' : 'Payable'}
+          {/* Field 5: Premium Payable Summary Card */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-[#f3fbf8] via-[#edf9f4] to-[#e7f6ef] border border-emerald-300/65 shadow-[0_6px_18px_-8px_rgba(15,118,110,0.22),inset_0_1px_0_rgba(255,255,255,0.9)]">
+            <div className="min-w-0">
+              <span className="block text-[13px] sm:text-sm font-bold text-emerald-950 tracking-tight leading-tight">
+                {isPendingBooking ? 'Total Amount' : 'Total Payable'}
               </span>
-              <span className="text-sm sm:text-[15px] font-extrabold text-emerald-900 tabular-nums leading-tight mt-0.5 whitespace-nowrap">
-                ₹{reservationDetails?.totalPrice ? reservationDetails.totalPrice.toLocaleString('en-IN') : '0'}
+              <span className="block text-[11px] sm:text-[11.5px] font-medium text-emerald-800/75 leading-tight mt-0.5 truncate">
+                {reservationDetails?.priceBreakdown ||
+                  (isMonthly ? 'Select month(s) to calculate' : 'Select date(s) to calculate')}
               </span>
             </div>
+            <span className="shrink-0 text-[19px] sm:text-[21px] font-extrabold text-[#0b5c55] tracking-tight tabular-nums leading-none whitespace-nowrap">
+              ₹{reservationDetails?.totalPrice ? reservationDetails.totalPrice.toLocaleString('en-IN') : '0'}
+            </span>
           </div>
 
           {/* Bottom Action Bar matching HostBookingForm */}
@@ -685,20 +830,20 @@ export function UserGuestConfirmationCard({
 
                 <button
                   type="submit"
-                  disabled={submitting || selectedCount === 0}
+                  disabled={isBusySubmitting || selectedCount === 0}
                   className={`w-auto shrink-0 h-11 sm:h-12 px-7 sm:px-8 rounded-full font-semibold text-sm shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     selectedCount > 0
                       ? 'bg-[#0f766e] hover:bg-emerald-500 text-white shadow-emerald-700/25'
                       : 'bg-slate-200 text-slate-400 border border-slate-300/40 cursor-not-allowed'
                   }`}
                 >
-                  {submitting && (
+                  {isBusySubmitting && (
                     <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={4} />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
                   )}
-                  <span>{submitting ? 'Processing...' : 'Request Slot'}</span>
+                  <span>{isBusySubmitting ? 'Processing...' : 'Request Slot'}</span>
                 </button>
               </>
             )}

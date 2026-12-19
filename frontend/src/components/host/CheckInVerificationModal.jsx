@@ -118,7 +118,7 @@ export function CheckInVerificationModal({
   const handleConfirm = async () => {
     if (!bookingId || isSubmitting) return;
     if (
-      mode === 'settle' &&
+      (mode === 'settle' || mode === 'checkin') &&
       remainingBalance > 0 &&
       balanceMethod === 'UPI' &&
       balanceUtr.trim() &&
@@ -138,6 +138,13 @@ export function CheckInVerificationModal({
           transactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
         });
       } else {
+        if (mode === 'checkin' && remainingBalance > 0) {
+          await paymentsAPI.settleBalance({
+            bookingId,
+            paymentMethod: balanceMethod,
+            transactionRef: balanceMethod === 'UPI' ? balanceUtr.trim() : '',
+          });
+        }
         res = await bookingsAPI.updateBookingStatus(bookingId, {
           status: cfg.nextStatus,
         });
@@ -231,7 +238,7 @@ export function CheckInVerificationModal({
               </span>
             </div>
 
-            {mode === 'settle' ? (
+            {mode === 'settle' || mode === 'checkin' ? (
               <>
                 <div className="grid grid-cols-2 gap-2 pt-0.5">
                   {[
@@ -298,7 +305,7 @@ export function CheckInVerificationModal({
                 <span>{cfg.loadingText}</span>
               </>
             ) : (
-              <span>Confirm</span>
+              <span>{mode === 'checkin' && remainingBalance > 0 ? 'Collect & Check In' : 'Confirm'}</span>
             )}
           </button>
         </div>

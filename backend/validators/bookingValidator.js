@@ -179,3 +179,14 @@ export const submitExtendValiditySchema = z.object({
   targetRoomNumber: z.string().trim().optional(),
 });
 
+// Pre-upload Aadhar Photo Schema (supports background cloud upload on photo pick)
+export const uploadAadharPhotoSchema = z
+  .object({
+    image: z.string().trim().optional(),
+    aadharPhoto: z.string().trim().optional(),
+  })
+  .refine((data) => Boolean((data.image || data.aadharPhoto || '').trim()), {
+    message: 'Aadhar card photo is required',
+    path: ['image'],
+  });
+

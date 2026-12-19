@@ -2,6 +2,7 @@ import express from 'express';
 import {
   createBooking,
   createOfflineBooking,
+  uploadAadharPhoto,
   getHostBookings,
   getMyBookings,
   getBookingById,
@@ -24,6 +25,7 @@ import { idParamSchema, stayIdParamSchema } from '../validators/commonValidator.
 import {
   createBookingSchema,
   createOfflineBookingSchema,
+  uploadAadharPhotoSchema,
   updateBookingStatusSchema,
   bookingIdParamSchema,
   submitExtendValiditySchema,
@@ -33,6 +35,7 @@ const router = express.Router();
 
 router.post('/', bookingLimiter, optionalProtect, validate(createBookingSchema), createBooking);
 router.post('/offline', bookingLimiter, protect, requireHost, validate(createOfflineBookingSchema), createOfflineBooking);
+router.post('/aadhar-photo', bookingLimiter, protect, validate(uploadAadharPhotoSchema), uploadAadharPhoto);
 
 router.get('/check-availability', checkStayAvailability);
 router.get('/stay/:stayId', optionalProtect, validate({ params: stayIdParamSchema }), getBookingsByStayId);

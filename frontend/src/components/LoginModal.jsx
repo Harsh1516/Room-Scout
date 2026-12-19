@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { z } from 'zod';
 import { useAuth } from '../context/AuthContext';
 import { authAPI, adminAPI, warmUpServer } from '../services/api';
 import { toast } from '../context/ToastContext';
@@ -12,56 +12,44 @@ const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   '206140766993-caova3o2u7mf54osrklq1d31p3ktq9v2.apps.googleusercontent.com';
 
-// Zod Validation Schemas with 8-character password enforcement
-const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Email is required')
-    .email('Please enter a valid email address'),
-  password: z
-    .string()
-    .min(1, 'Password is required')
-    .min(8, 'Password must be at least 8 characters long'),
-});
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const registerSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Full name is required')
-      .min(2, 'Full name must be at least 2 characters')
-      .max(50, 'Name cannot exceed 50 characters')
-      .regex(/^[a-zA-Z\s]+$/, 'Full name must contain letters and spaces only'),
-    email: z
-      .string()
-      .trim()
-      .min(1, 'Email is required')
-      .email('Please enter a valid email address'),
-    phone: z
-      .string({ required_error: 'Mobile number is required' })
-      .trim()
-      .min(1, 'Mobile number is required')
-      .refine(
-        (val) => {
-          const digits = val.replace(/\D/g, '');
-          return digits.length === 10 || (digits.length === 12 && digits.startsWith('91'));
-        },
-        {
-          message: 'Please enter a valid 10-digit mobile number',
-        }
-      ),
-    password: z
-      .string()
-      .min(1, 'Password is required')
-      .min(8, 'Password must be at least 8 characters long'),
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+function validateAuthFields(formData, isReg) {
+  const email = String(formData.email || '').trim();
+  const password = String(formData.password || '');
+
+  if (isReg) {
+    const name = String(formData.name || '').trim();
+    const phone = String(formData.phone || '').trim();
+    const confirmPassword = String(formData.confirmPassword || '');
+
+    if (!name) return 'Full name is required';
+    if (name.length < 2) return 'Full name must be at least 2 characters';
+    if (name.length > 50) return 'Name cannot exceed 50 characters';
+    if (!/^[a-zA-Z\s]+$/.test(name)) return 'Full name must contain letters and spaces only';
+
+    if (!email) return 'Email is required';
+    if (!EMAIL_REGEX.test(email)) return 'Please enter a valid email address';
+
+    if (!phone) return 'Mobile number is required';
+    const digits = phone.replace(/\D/g, '');
+    if (!(digits.length === 10 || (digits.length === 12 && digits.startsWith('91')))) {
+      return 'Please enter a valid 10-digit mobile number';
+    }
+
+    if (!password) return 'Password is required';
+    if (password.length < 8) return 'Password must be at least 8 characters long';
+    if (!confirmPassword) return 'Please confirm your password';
+    if (password !== confirmPassword) return 'Passwords do not match';
+    return null;
+  }
+
+  if (!email) return 'Email is required';
+  if (!EMAIL_REGEX.test(email)) return 'Please enter a valid email address';
+  if (!password) return 'Password is required';
+  if (password.length < 8) return 'Password must be at least 8 characters long';
+  return null;
+}
 
 export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessage = '' }) {
   const {
@@ -148,10 +136,11 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
   const hasMeasuredHeightRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
 
-  // Sync initial configuration & pre-warm remote backend while user types
-  useEffect(() => {
+  // Reset transient modal state cleanly when opening or switching initialRole
+  const [prevModalSync, setPrevModalSync] = useState({ isOpen, initialRole });
+  if (prevModalSync.isOpen !== isOpen || prevModalSync.initialRole !== initialRole) {
+    setPrevModalSync({ isOpen, initialRole });
     if (isOpen) {
-      warmUpServer();
       setAccountType(initialRole || 'user');
       setErrorMessage('');
       setSuccessMessage('');
@@ -160,7 +149,14 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
       setIsOtpMode(false);
       setOtpDigits(['', '', '', '', '', '']);
     }
-  }, [isOpen, initialRole]);
+  }
+
+  // Pre-warm remote backend in background once modal opens
+  useEffect(() => {
+    if (isOpen) {
+      warmUpServer();
+    }
+  }, [isOpen]);
 
   // Measure active tab height directly on the viewport element so the shared card fits cleanly without cascading re-renders
   useLayoutEffect(() => {
@@ -229,16 +225,11 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
   }, [isOpen, onClose]);
 
   const validateForm = (isReg = isRegisterMode) => {
-    const schema = isReg ? registerSchema : loginSchema;
-    const result = schema.safeParse(formData);
-
-    if (!result.success) {
-      const firstIssue = result.error.issues[0];
-      const errorMsg = firstIssue?.message || 'Please fill in all required fields.';
+    const errorMsg = validateAuthFields(formData, isReg);
+    if (errorMsg) {
       toast.error(errorMsg);
       return false;
     }
-
     return true;
   };
 
@@ -565,7 +556,7 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
     setSuccessMessage('');
   };
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-start p-3 sm:p-4 overflow-y-auto pt-2.5 sm:pt-5 pb-12">
@@ -748,6 +739,11 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
       )}
     </AnimatePresence>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
 
 export default LoginModal;

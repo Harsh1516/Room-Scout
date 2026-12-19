@@ -57,41 +57,62 @@ export const getImageSize = (imgUrl) => {
   return 180 * 1024;
 };
 
-// Image Compression Formula: downscale max dimension to 1400px, JPEG quality 0.82
-export const compressImage = (file) => {
+// Image Compression Formula: downscale within maxWidth/maxHeight (default 1400px), JPEG quality (default 0.82)
+export const compressImage = (file, options = {}) => {
   return new Promise((resolve, reject) => {
     if (!file) {
       resolve('');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
+
+    const maxWidth = Number(options.maxWidth || options.maxDim || 1400);
+    const maxHeight = Number(options.maxHeight || options.maxDim || 1400);
+    const quality = typeof options.quality === 'number' ? options.quality : 0.82;
+
+    const encodeFromImage = (img) => {
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      const scale = Math.min(1, maxWidth / width, maxHeight / height);
+      if (scale < 1) {
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+
+    const fallbackWithFileReader = () => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => encodeFromImage(img);
+        img.onerror = () => reject(new Error(`Failed to load image "${file.name}".`));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error(`Failed to read file "${file.name}".`));
+      reader.readAsDataURL(file);
+    };
+
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const objectUrl = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1400;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.82);
-        resolve(compressed);
+        URL.revokeObjectURL(objectUrl);
+        encodeFromImage(img);
       };
-      img.onerror = () => reject(new Error(`Failed to load image "${file.name}".`));
-      img.src = e.target.result;
-    };
-    reader.onerror = () => reject(new Error(`Failed to read file "${file.name}".`));
-    reader.readAsDataURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        fallbackWithFileReader();
+      };
+      img.src = objectUrl;
+      return;
+    }
+
+    fallbackWithFileReader();
   });
 };
 

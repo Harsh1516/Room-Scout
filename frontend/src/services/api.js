@@ -163,6 +163,9 @@ async function request(endpoint, options = {}) {
 
  return data;
  } catch (error) {
+ if (options.signal?.aborted) {
+ throw error;
+ }
  const isTimeout =
  error.name === 'TimeoutError' ||
  error.name === 'AbortError' ||
@@ -346,6 +349,13 @@ export const staysAPI = {
 
 
 export const bookingsAPI = {
+ uploadAadharPhoto: (image, requestOptions = {}) =>
+ request('/bookings/aadhar-photo', {
+ method: 'POST',
+ body: JSON.stringify({ image }),
+ ...requestOptions,
+ }),
+
  createBooking: (bookingData) =>
  request('/bookings', {
  method: 'POST',
