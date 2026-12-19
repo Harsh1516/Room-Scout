@@ -1,8 +1,11 @@
 import path from 'path';
 import os from 'os';
+import dns from 'node:dns';
 import { fileURLToPath } from 'url';
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
+
+dns.setDefaultResultOrder?.('ipv4first');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -16,6 +19,12 @@ const SMTP_TRANSPORT_TIMEOUTS = {
   socketTimeout: 10000,
   dnsTimeout: 5000,
   family: 4,
+  lookup: (hostname, opts, cb) => {
+    if (typeof opts === 'function') {
+      return dns.lookup(hostname, { family: 4 }, opts);
+    }
+    return dns.lookup(hostname, { ...(opts || {}), family: 4 }, cb);
+  },
 };
 
 function hasHttpEmailProviderConfigured() {
@@ -74,29 +83,23 @@ export async function getTransporter() {
 
   // 1. If real SMTP credentials are provided in .env
   if (emailUser && emailPass) {
-    if (emailHost.includes('gmail') || emailUser.endsWith('@gmail.com')) {
-      cachedTransporter = nodemailer.createTransport({
-        service: 'gmail',
-        ...SMTP_TRANSPORT_TIMEOUTS,
-        auth: {
-          user: emailUser.trim(),
-          pass: emailPass.trim().replace(/\s+/g, ''), // Strip spaces from 16-char app password if present
-        },
-      });
-      console.log(`📧 Configured Gmail Service Transporter for [${emailUser}]`);
-    } else {
-      cachedTransporter = nodemailer.createTransport({
-        host: emailHost,
-        port: emailPort,
-        secure: emailPort === 465,
-        ...SMTP_TRANSPORT_TIMEOUTS,
-        auth: {
-          user: emailUser.trim(),
-          pass: emailPass.trim(),
-        },
-      });
-      console.log(`📧 Configured Real SMTP Email Transporter for [${emailUser}] on ${emailHost}:${emailPort}`);
-    }
+    const isGmail = emailHost.includes('gmail') || emailUser.endsWith('@gmail.com');
+    const resolvedHost = isGmail && !process.env.EMAIL_HOST ? 'smtp.gmail.com' : emailHost;
+    const cleanPass = isGmail ? emailPass.trim().replace(/\s+/g, '') : emailPass.trim();
+
+    cachedTransporter = nodemailer.createTransport({
+      host: resolvedHost,
+      port: emailPort,
+      secure: emailPort === 465,
+      ...SMTP_TRANSPORT_TIMEOUTS,
+      auth: {
+        user: emailUser.trim(),
+        pass: cleanPass,
+      },
+    });
+    console.log(
+      `📧 Configured ${isGmail ? 'Gmail' : 'SMTP'} Transporter for [${emailUser}] on ${resolvedHost}:${emailPort} (IPv4)`
+    );
     return cachedTransporter;
   }
 

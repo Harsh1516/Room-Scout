@@ -308,7 +308,37 @@ export const registerUser = async (req, res, next) => {
   return sendRegisterOtp(req, res, next);
 };
 
-// @desc    Authenticate user & dispatch 6-digit email OTP (or verify if OTP passed)
+async function buildLoginSessionPayload(account, resolvedRole) {
+  const isHost = resolvedRole === 'host' || account.role === 'host';
+  let hasProperty = false;
+  if (isHost) {
+    try {
+      const stayExists = await Stay.findOne({ hostId: account._id }).select('_id').lean();
+      hasProperty = Boolean(stayExists);
+    } catch {
+      hasProperty = false;
+    }
+  }
+
+  const token = await account.generateToken();
+  const authenticatedAccount = {
+    _id: account._id.toString(),
+    id: account._id.toString(),
+    name: account.name,
+    email: account.email,
+    phone: account.phone || '',
+    avatar: account.avatar || (isHost ? 'HO' : 'US'),
+    role: isHost ? 'host' : (account.role || 'user'),
+    ...(isHost ? { status: account.status, hasProperty } : {}),
+    authProvider: account.authProvider || 'local',
+    hasPassword: true,
+    isEmailVerified: Boolean(account.isEmailVerified ?? true),
+  };
+
+  return { token, authenticatedAccount };
+}
+
+// @desc    Authenticate user/host directly with email and password (OTP is verified at registration)
 // @route   POST /api/auth/login
 // @access  Public
 export const loginUser = async (req, res, next) => {
@@ -371,48 +401,19 @@ export const loginUser = async (req, res, next) => {
       return res.status(401).json({ message: 'Invalid password' });
     }
 
-    // If OTP was provided in the login body, verify it directly
+    // If OTP was explicitly provided in the login body, verify it directly
     if (otp) {
       return verifyLoginOtp(req, res, next);
     }
 
-    // Otherwise, generate 6-digit OTP and send to the user's verified email
-    const generatedOtp = generate6DigitOtp();
-    await EmailOtp.deleteMany({ email: cleanEmail, purpose: 'login' });
-    await EmailOtp.create({
-      email: cleanEmail,
-      otp: generatedOtp,
-      purpose: 'login',
-      userId: account._id,
-      role: targetRole || account.role || detectedRole,
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    });
-
     const loginRole = targetRole || account.role || detectedRole;
-    const emailResult = await sendEmailVerificationOtp({
-      to: cleanEmail,
-      name: account.name,
-      otp: generatedOtp,
-      purpose: 'Login',
-      role: loginRole,
-    });
-
-    if (!emailResult?.success) {
-      await EmailOtp.deleteMany({ email: cleanEmail, purpose: 'login' });
-      return res.status(503).json({
-        success: false,
-        emailDeliveryFailed: true,
-        message: 'Could not send login verification email right now. Please try again shortly or use Sign in with Google.',
-      });
-    }
+    const { token, authenticatedAccount } = await buildLoginSessionPayload(account, loginRole);
+    setAuthCookie(res, token);
 
     return res.status(200).json({
-      success: true,
-      requiresOtp: true,
-      email: cleanEmail,
-      role: loginRole,
-      name: account.name,
-      message: `A 6-digit verification code has been sent to ${cleanEmail}.`,
+      ...authenticatedAccount,
+      token,
+      message: 'Login successful!',
     });
   } catch (error) {
     console.error('Login Error:', error);

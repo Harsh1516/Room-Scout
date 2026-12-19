@@ -66,10 +66,12 @@ export function Login({ onLoginClick, iconOnly = false }) {
  if (!isAuthenticated || !user) {
  if (iconOnly) {
  return (
- <button
+ <motion.button
  type="button"
  onClick={handleLoginClick}
- className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] min-w-[54px] min-h-[54px] rounded-full bg-[#4E75FF] hover:bg-[#3D64EE] text-white shadow-md flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
+ animate={{ borderColor: ['#94a3b8', '#000000', '#94a3b8'] }}
+ transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] min-w-[54px] min-h-[54px] rounded-full bg-black hover:bg-neutral-900 text-white border-2 border-[#94a3b8] shadow-md flex items-center justify-center transition-colors cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
  title="Login"
  aria-label="Login"
  >
@@ -84,7 +86,7 @@ export function Login({ onLoginClick, iconOnly = false }) {
  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
  <circle cx="12" cy="7" r="4" />
  </svg>
- </button>
+ </motion.button>
  );
  }
 
