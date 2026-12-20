@@ -189,8 +189,8 @@ export function PropertyDetailsSection({
 
             {/* Location if available */}
             {locationText && (
-              <p className="text-sm sm:text-[15px] text-slate-500 font-medium tracking-[-0.01em] truncate mt-1.5 flex items-center gap-1.5">
-                <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <p className="text-[15px] sm:text-base text-slate-600 font-medium tracking-[-0.01em] truncate mt-1.5 flex items-center gap-1.5">
+                <svg className="w-[18px] h-[18px] text-slate-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
                   <circle cx="12" cy="9" r="2.5" />
                 </svg>
@@ -199,16 +199,16 @@ export function PropertyDetailsSection({
             )}
 
             {/* Category and Rating (Unboxed) */}
-            <div className="flex items-center gap-4 mt-3.5 pb-4 border-b border-slate-200/70">
-              <div className="inline-flex items-center gap-1.5 text-slate-800 text-sm sm:text-[15px] font-semibold tracking-tight">
-                <svg className="w-4 h-4 text-slate-800 fill-current shrink-0" viewBox="0 0 24 24">
+            <div className="flex items-center gap-3.5 mt-3.5 pb-4 border-b border-slate-200/70">
+              <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
+                <svg className="w-[17px] h-[17px] text-slate-800 fill-current shrink-0" viewBox="0 0 24 24">
                   <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
                 </svg>
                 <span>{propertyCategory} Category</span>
               </div>
               <span className="text-slate-300 text-base">&bull;</span>
-              <div className="inline-flex items-center gap-1.5 text-slate-800 text-sm sm:text-[15px] font-semibold tracking-tight">
-                <span className="text-amber-500 text-base leading-none">★</span>
+              <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
+                <span className="text-amber-500 text-[17px] leading-none">★</span>
                 <span>{rating}</span>
               </div>
             </div>
@@ -218,13 +218,13 @@ export function PropertyDetailsSection({
               {/* For Gender */}
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 flex items-center justify-center text-slate-500 shrink-0">
-                  <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[11px] uppercase font-semibold tracking-[0.08em] text-slate-400 leading-tight">FOR</span>
-                  <span className="text-[15px] sm:text-base font-bold text-slate-900 tracking-tight truncate mt-0.5">
+                  <span className="text-xs sm:text-[13px] uppercase font-semibold tracking-[0.06em] text-slate-400 leading-tight">FOR</span>
+                  <span className="text-base sm:text-[17px] font-bold text-slate-900 tracking-tight truncate mt-0.5">
                     {genderType}
                   </span>
                 </div>
@@ -233,7 +233,7 @@ export function PropertyDetailsSection({
               {/* Joined Date */}
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 flex items-center justify-center text-slate-500 shrink-0">
-                  <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <rect x="3" y="4" width="18" height="18" rx="2" strokeLinecap="round" strokeLinejoin="round" />
                     <line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" strokeLinejoin="round" />
                     <line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" strokeLinejoin="round" />
@@ -241,8 +241,8 @@ export function PropertyDetailsSection({
                   </svg>
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[11px] uppercase font-semibold tracking-[0.08em] text-slate-400 leading-tight">JOINED</span>
-                  <span className="text-[15px] sm:text-base font-bold text-slate-900 tracking-tight truncate mt-0.5">
+                  <span className="text-xs sm:text-[13px] uppercase font-semibold tracking-[0.06em] text-slate-400 leading-tight">JOINED</span>
+                  <span className="text-base sm:text-[17px] font-bold text-slate-900 tracking-tight truncate mt-0.5">
                     {formattedJoinedDate || 'Nov 2026'}
                   </span>
                 </div>
@@ -251,14 +251,14 @@ export function PropertyDetailsSection({
 
             {/* UPI Direct Payment Status (Unboxed with horizontal line separation) */}
             {hostProperty?.upiSettings?.upiId && (
-              <div className="py-4 border-b border-slate-200/70 flex items-center justify-between gap-2">
+              <div className="py-4 border-b border-slate-200/70 flex items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight truncate">
+                  <span className="text-[15px] sm:text-base font-bold text-slate-900 tracking-tight truncate">
                     UPI: <span className="font-medium text-slate-600">{hostProperty.upiSettings.upiId}</span>
                   </span>
                 </div>
-                <span className="text-sm font-bold text-emerald-600 shrink-0">
+                <span className="text-[15px] sm:text-base font-bold text-emerald-600 shrink-0">
                   Active
                 </span>
               </div>
@@ -270,7 +270,7 @@ export function PropertyDetailsSection({
               <button
                 type="button"
                 onClick={handleOpenPublicUrl}
-                className="w-full py-3 sm:py-3.5 px-4 rounded-full text-[15px] sm:text-base font-semibold tracking-tight flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300/80 text-slate-800 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                className="w-full py-3 sm:py-3.5 px-4 rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300/80 text-slate-800 shadow-2xs active:scale-95 transition-all cursor-pointer"
               >
                 <span>Public URL</span>
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.4" viewBox="0 0 24 24">
@@ -283,7 +283,7 @@ export function PropertyDetailsSection({
                 <button
                   type="button"
                   onClick={onEditDetails}
-                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-[15px] sm:text-base font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
+                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -294,7 +294,7 @@ export function PropertyDetailsSection({
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-[15px] sm:text-base font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
+                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
                 >
                   <span className="material-symbols-outlined text-[18px]">share</span>
                   <span>Share</span>

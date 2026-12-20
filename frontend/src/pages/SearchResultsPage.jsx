@@ -16,7 +16,7 @@ function MapSkeletonLoader() {
  );
 }
 
-const STAY_TYPE_OPTIONS = ['All', 'PG', 'Hostel', 'Flat', 'Independent Room', 'Hotel'];
+const STAY_TYPE_OPTIONS = ['All', 'PG', 'Hostel', 'Flat', 'Independent Room', 'Hotel', 'HomeStay'];
 const GENDER_OPTIONS = [
   { label: 'All', value: 'All' },
   { label: 'Boys', value: 'Boys' },

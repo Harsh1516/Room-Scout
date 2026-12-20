@@ -65,9 +65,9 @@ export function UploadLocationTab({
  }
  }}
  placeholder={'Paste Google Maps link or coordinates (e.g. 29°22\'29.4"N 79°31\'39.9"E)...'}
- className="w-full min-h-[48px] sm:min-h-[52px] px-4 pr-8 rounded-full text-base font-normal focus:outline-none transition-all
- max-md:bg-white/90 max-md:border-0 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:shadow-xs
- md:bg-[#f7f4ee]/80 md:border md:border-slate-200/80 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A]"
+ className="w-full min-h-[48px] sm:min-h-[52px] px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
+ max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20 max-md:shadow-xs
+ md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A]"
  />
  {googleMapsUrl && (
  <button
@@ -168,11 +168,11 @@ export function UploadLocationTab({
  onChange={(e) => setFormData({ ...formData, roadArea: e.target.value })}
  placeholder="Street / Area / Colony *"
  className={`w-full min-h-[58px] sm:min-h-[64px] md:min-h-[52px] py-2 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all resize-none leading-snug
- max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
- md:bg-[#f7f4ee]/70 md:border-slate-200 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
+ max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+ md:bg-[#f7f4ee]/70 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
  fieldErrors.roadArea
  ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-50/10'
- : ''
+ : 'border-slate-300/80 md:border-slate-200'
  }`}
  />
  {fieldErrors.roadArea && (
@@ -191,11 +191,11 @@ export function UploadLocationTab({
  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
  placeholder="City *"
  className={`w-full h-11 sm:h-11.5 md:h-9.5 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all
- max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
- md:bg-[#f7f4ee]/70 md:border-slate-200 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
+ max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+ md:bg-[#f7f4ee]/70 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
  fieldErrors.city
  ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-50/10'
- : ''
+ : 'border-slate-300/80 md:border-slate-200'
  }`}
  />
  {fieldErrors.city && (
@@ -212,11 +212,11 @@ export function UploadLocationTab({
  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
  placeholder="State *"
  className={`w-full h-11 sm:h-11.5 md:h-9.5 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all
- max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
- md:bg-[#f7f4ee]/70 md:border-slate-200 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
+ max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+ md:bg-[#f7f4ee]/70 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
  fieldErrors.state
  ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-50/10'
- : ''
+ : 'border-slate-300/80 md:border-slate-200'
  }`}
  />
  {fieldErrors.state && (
@@ -236,11 +236,11 @@ export function UploadLocationTab({
  onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
  placeholder="PIN Code *"
  className={`w-full h-11 sm:h-11.5 md:h-9.5 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all
- max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
- md:bg-[#f7f4ee]/70 md:border-slate-200 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
+ max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+ md:bg-[#f7f4ee]/70 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 ${
  fieldErrors.pincode
  ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-50/10'
- : ''
+ : 'border-slate-300/80 md:border-slate-200'
  }`}
  />
  {fieldErrors.pincode && (
@@ -254,8 +254,8 @@ export function UploadLocationTab({
  type="text"
  disabled
  value="India"
- className="w-full h-11 sm:h-11.5 md:h-9.5 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs font-medium cursor-not-allowed transition-all
- max-md:bg-white/60 max-md:border-0 max-md:text-slate-700 font-medium
+ className="w-full h-11 sm:h-11.5 md:h-9.5 px-3.5 md:px-3 rounded-xl border text-[14px] sm:text-base md:text-xs cursor-not-allowed transition-all
+ max-md:bg-white/60 max-md:border-slate-300/70 max-md:text-slate-700 font-medium
  md:bg-slate-100 md:border-slate-200 md:text-slate-500 "
  />
  </div>

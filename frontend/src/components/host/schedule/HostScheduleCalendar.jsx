@@ -1076,6 +1076,11 @@ export function HostScheduleCalendar({
 
  const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
  const leadingBlanks = Array.from({ length: firstDayOfWeek });
+ const totalGridCells = leadingBlanks.length + activeGroup.days.length;
+ const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
+ const rowDividerClass = forceLight
+ ? 'border-b border-slate-200/80'
+ : 'border-b border-slate-200/80 xl:border-white/15';
 
  return (
  <motion.div
@@ -1089,12 +1094,15 @@ export function HostScheduleCalendar({
  }}
  className="w-full"
  >
- <div className="grid grid-cols-7 gap-y-3 sm:gap-y-3.5 items-center text-center">
+ <div className="grid grid-cols-7 gap-y-0 items-center text-center">
  {leadingBlanks.map((_, bIdx) => (
- <div key={`blank-${bIdx}`} className="flex items-center justify-center h-11 sm:h-12" />
+ <div
+ key={`blank-${bIdx}`}
+ className={`flex items-center justify-center h-16 sm:h-[70px] w-full ${bIdx < lastRowStartIdx ? rowDividerClass : ''}`}
+ />
  ))}
 
- {activeGroup.days.map((slot) => {
+ {activeGroup.days.map((slot, dayIdx) => {
  const slotGuest = getDailyBooking(slot.fullISO);
  const isBooked = Boolean(slotGuest);
  const isSelected = selectedSlotIndices.includes(slot.index);
@@ -1189,9 +1197,7 @@ export function HostScheduleCalendar({
 
  const lightBorderTone = isBlinkingUserDay
  ? 'border-red-500 animate-red-white-border z-10'
- : forceLight
- ? 'border-orange-500'
- : 'border-amber-400';
+ : 'border-orange-500';
 
  let capsuleTrack = 'mx-auto w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full aspect-square shrink-0';
  if (isBooked || isBlinkingUserDay) {
@@ -1226,7 +1232,7 @@ export function HostScheduleCalendar({
  : isBooked
  ? forceLight
  ? 'bg-white text-slate-900 font-semibold'
- : 'bg-[#a86500] text-white font-semibold'
+ : 'bg-orange-50 text-orange-700 font-semibold'
  : isUserReqSelected
  ? forceLight
  ? 'bg-white text-slate-900'
@@ -1235,8 +1241,11 @@ export function HostScheduleCalendar({
 
  const isCheckInDay = (isBooked && !isSameAsPrev) || (forceLight && isBlinkingUserDay && isGuestRangeHighlight && !connectPrev);
 
+ const gridCellIdx = leadingBlanks.length + dayIdx;
+ const hasRowDivider = gridCellIdx < lastRowStartIdx;
+
  return (
- <div key={slot.fullISO} className={`flex items-center justify-center h-13 sm:h-14 relative w-full ${boundaryGap}`}>
+ <div key={slot.fullISO} className={`flex items-center justify-center h-16 sm:h-[70px] relative w-full ${hasRowDivider ? rowDividerClass : ''} ${boundaryGap}`}>
  <button
  type="button"
  disabled={!isBooked && (!isPropertyApproved || !isRoomSavedToDb || isUserRequestSelection)}
@@ -1262,15 +1271,17 @@ export function HostScheduleCalendar({
  }`}
  >
  <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
- isSelected && !isUserRequestSelection ? 'text-[#1f1b16]' : forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'
+ isSelected && !isUserRequestSelection
+ ? 'text-[#1f1b16]'
+ : isBooked && !isBlinkingUserDay && !isThisSlotSelectedGuest && !forceLight
+ ? 'text-orange-700'
+ : forceLight
+ ? 'text-slate-900'
+ : 'max-xl:text-slate-900 text-white'
  }`}>{slot.dayNum}</span>
  {isCheckInDay ? (
  <span
- className={`absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs ${
- forceLight
- ? 'bg-orange-50 border border-orange-200/80 text-orange-600'
- : 'border border-amber-200 text-[#1f1b16]'
- }`}
+ className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs bg-black text-white border border-black"
  title={slotGuest?.userName || slotGuest?.guestName || selectedBookedGuest?.userName || ''}
  >
  {isBooked

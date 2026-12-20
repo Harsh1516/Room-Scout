@@ -233,6 +233,8 @@ export const getAllStays = async (req, res, next) => {
       const t = type.toLowerCase().trim();
       if (t === 'flat') {
         mongoFilter.type = { $in: ['PG', 'Flat', 'Apartment'] };
+      } else if (t === 'homestay' || t === 'home stay' || t === 'home_stay') {
+        mongoFilter.type = { $regex: /^home\s*_?\s*stay$/i };
       } else {
         mongoFilter.type = { $regex: new RegExp(`^${escapeRegex(t)}$`, 'i') };
       }

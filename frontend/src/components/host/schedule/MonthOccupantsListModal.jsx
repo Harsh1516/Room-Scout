@@ -54,8 +54,8 @@ function formatOccupantMonthsRange(occ) {
  const inD = new Date(rawIn);
  const outD = new Date(rawOut);
  if (!isNaN(inD.getTime()) && !isNaN(outD.getTime())) {
- const inStr = inD.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
- const outStr = outD.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+ const inStr = inD.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+ const outStr = outD.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
  const nights = Math.max(1, Math.round((outD.getTime() - inD.getTime()) / (1000 * 60 * 60 * 24)));
  return `${inStr} – ${outStr} (${nights} ${nights === 1 ? 'Night' : 'Nights'})`;
  }
@@ -107,36 +107,36 @@ export function MonthOccupantsListModal({
  : '';
 
  return createPortal(
- <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+ <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
  <div
  onClick={onClose}
- className="fixed inset-0 bg-black/20 backdrop-blur-xs cursor-pointer transition-opacity"
+ className="fixed inset-0 bg-black/20 cursor-pointer transition-opacity"
+ style={{
+ backdropFilter: 'blur(4px)',
+ WebkitBackdropFilter: 'blur(4px)',
+ }}
  />
  <div
- className="relative z-10 w-full max-w-[400px] bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden my-auto select-none transition-all"
+ className="relative z-10 w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden my-auto select-none transition-all"
  onClick={(e) => e.stopPropagation()}
  >
- {/* Header */}
- <div className="px-5 pt-4 pb-2.5 border-b border-slate-100 bg-white text-[#1f1b16] relative z-10">
- <div className="flex flex-col gap-1.5 w-full">
- <div className="flex items-center justify-center w-full">
- <h3 className="font-medium tracking-tight text-[16px] sm:text-[17px] text-center leading-none text-[#1f1b16]">
+ {/* Header (matching GuestDetailsCard) */}
+ <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white relative z-10">
+ <h3 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
  Occupants
  </h3>
  </div>
- <div className="flex items-center justify-between gap-2 w-full pt-1.5 border-t border-slate-100 text-xs leading-tight font-semibold">
- <span className="font-medium text-[10.5px] text-slate-600 truncate">
- {cleanRoomName || 'Room'}{roomTypeDisplay ? ` (${roomTypeDisplay})` : ''}
+
+ {/* Occupants List Body */}
+ <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-0 bg-white">
+ <div className="flex items-center justify-between gap-2 w-full pb-1 text-xs leading-tight font-semibold">
+ <span className="font-medium text-xs text-slate-600 truncate">
+ {cleanRoomName || 'Room'}{roomTypeDisplay ? ` • ${roomTypeDisplay}` : ''}
  </span>
  <span className="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
  {isLoading ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
  </span>
  </div>
- </div>
- </div>
-
- {/* Occupants List Body — no max-height, no scroll */}
- <div className="p-4 sm:p-5 pb-5 sm:pb-6 space-y-2.5">
  {isLoading ? (
  <DotGridWaveLoader fullScreen={false} className="min-h-[220px]" />
  ) : occupants.length === 0 ? (
@@ -194,7 +194,7 @@ export function MonthOccupantsListModal({
  <div className="text-[11.5px] sm:text-xs font-medium text-slate-500 truncate min-w-0">
  {stayMonths}
  </div>
- <span className="text-[13.5px] sm:text-[14.5px] font-medium text-sky-600 flex items-center transition-colors group-hover:text-sky-700 leading-none whitespace-nowrap shrink-0">
+ <span className="text-[13.5px] sm:text-[14.5px] font-medium text-amber-600 flex items-center transition-colors group-hover:text-amber-700 leading-none whitespace-nowrap shrink-0">
  <span>View Pass</span>
  <span className="text-[16px] sm:text-[17px] font-medium ml-0.5 leading-none">›</span>
  </span>

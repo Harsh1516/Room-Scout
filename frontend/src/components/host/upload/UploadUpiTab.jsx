@@ -101,15 +101,15 @@ export function UploadUpiTab({
               placeholder="e.g. greenvilla@okhdfcbank or 9876543210@paytm"
               required
               className={`w-full min-h-[50px] sm:min-h-[52px] px-4 rounded-xl border text-base sm:text-lg font-mono focus:outline-none transition-all
-                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-semibold max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
-                md:bg-slate-50/70 md:border-slate-200 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-semibold max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
                 upiId
                   ? isValidVpa
                     ? 'ring-2 ring-emerald-500/20 border-emerald-500/80 bg-emerald-50/20'
                     : 'ring-2 ring-rose-500/20 border-rose-400/80 bg-rose-50/20'
                   : fieldErrors.upiId
                   ? 'border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-500/10'
-                  : ''
+                  : 'border-slate-300/80 md:border-slate-200'
               }`}
             />
 
@@ -193,11 +193,11 @@ export function UploadUpiTab({
               required
               maxLength={100}
               className={`w-full min-h-[50px] sm:min-h-[52px] px-4 rounded-xl border text-base sm:text-lg font-medium focus:outline-none transition-all
-                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
-                md:bg-slate-50/70 md:border-slate-200 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
                 fieldErrors.payeeName
                   ? 'border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-500/10'
-                  : ''
+                  : 'border-slate-300/80 md:border-slate-200'
               }`}
             />
 

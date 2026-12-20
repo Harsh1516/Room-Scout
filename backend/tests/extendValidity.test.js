@@ -171,6 +171,15 @@ describe('Extend Validity Feature & Email Notification Rules', () => {
       assert.equal(hotelExt.isPerPerson, false);
       assert.equal(hotelExt.exactAmount, 8000);
 
+      const homestayStay = {
+        type: 'HomeStay',
+        rooms: [{ roomNumber: '301', type: 'Family Suite', price: 7500, capacity: 4 }],
+      };
+      const homestayExt = computeExtensionRoomAmount(homestayStay, '301', 4);
+      assert.equal(homestayExt.roomFound, true);
+      assert.equal(homestayExt.isPerPerson, false);
+      assert.equal(homestayExt.exactAmount, 7500);
+
       const pgExt = computeExtensionRoomAmount(pgStay, '101', 2);
       assert.equal(pgExt.roomFound, true);
       assert.equal(pgExt.isPerPerson, true);

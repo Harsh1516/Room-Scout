@@ -31,7 +31,7 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
     }
     if (!formData?.propertyType) {
       if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, propertyType: 'Please select a property category (e.g. PG, Hotel, Flat, Independent Room).' }));
+        setFieldErrors((prev) => ({ ...prev, propertyType: 'Please select a property category (e.g. PG, Hotel, HomeStay, Flat, Independent Room).' }));
         toast.error('Select property category');
       }
       return false;

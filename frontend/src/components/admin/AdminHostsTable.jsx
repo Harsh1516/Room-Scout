@@ -8,6 +8,7 @@ export const AdminHostRow = React.memo(function AdminHostRow({
  formatDateTime,
  onOpenHostPortal,
  onApproveHost,
+ onDisapproveHost,
  onDeleteHost,
  isApproving,
  isDeleting,
@@ -151,6 +152,18 @@ export const AdminHostRow = React.memo(function AdminHostRow({
             </button>
           )}
 
+          {isApproved && typeof onDisapproveHost === 'function' && (
+            <button
+              type="button"
+              onClick={() => onDisapproveHost(hostId, host.name)}
+              disabled={isApproving}
+              className="px-2.5 py-1.5 text-[12px] rounded-lg transition-colors font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer active:scale-95 disabled:opacity-50"
+              title={`Reset ${host.name} back to Waiting for Approval`}
+            >
+              {isApproving ? 'Resetting…' : 'Disapprove'}
+            </button>
+          )}
+
           {!confirmDelete ? (
             <button
               type="button"
@@ -192,6 +205,7 @@ export function AdminHostsTable({
  formatDateTime,
  onOpenHostPortal,
  onApproveHost,
+ onDisapproveHost,
  onDeleteHost,
  approvingHostId,
  deletingHostId,
@@ -300,6 +314,7 @@ export function AdminHostsTable({
                     formatDateTime={formatDateTime}
                     onOpenHostPortal={onOpenHostPortal}
                     onApproveHost={onApproveHost}
+                    onDisapproveHost={onDisapproveHost}
                     onDeleteHost={onDeleteHost}
                     isApproving={approvingHostId === hostId}
                     isDeleting={deletingHostId === hostId}
@@ -406,6 +421,17 @@ export function AdminHostsTable({
                       className="px-3 py-1.5 text-[12px] font-medium text-white bg-[#0f766e] hover:bg-[#115e59] rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       {approvingHostId === hostId ? 'Approving…' : 'Approve'}
+                    </button>
+                  )}
+
+                  {!isPending && typeof onDisapproveHost === 'function' && (
+                    <button
+                      type="button"
+                      onClick={() => onDisapproveHost(hostId, host.name)}
+                      disabled={approvingHostId === hostId}
+                      className="px-3 py-1.5 text-[12px] font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      {approvingHostId === hostId ? 'Resetting…' : 'Disapprove'}
                     </button>
                   )}
 

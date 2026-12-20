@@ -20,7 +20,7 @@ const ResidentIdPassModal = lazy(() =>
  import('../schedule/ResidentIdPassModal').then((m) => ({ default: m.ResidentIdPassModal }))
 );
 
-import { isOnlineGuest, isPaidGuest } from '../../../utils/guestFilters';
+import { isOnlineGuest, isPaidGuest, matchesGuestSearchQuery } from '../../../utils/guestFilters';
 export { isOnlineGuest, isPaidGuest };
 
 // Extract sortable epoch timestamp so paid records always sort newest-to-oldest
@@ -236,20 +236,7 @@ export function PaidUsersList({
  if (filterStatus === 'CONFIRMED' && (inhouse || out)) return false;
  if (filterStatus === 'CHECKED_OUT' && !out) return false;
  if (!q) return true;
- return [
- g.userName,
- g.fullName,
- g.guestName,
- g.userPhone,
- g.phone,
- g.guestPhone,
- g.roomNumber,
- g.bookingReferenceId,
- g.bookingId,
- g.roomType,
- ]
- .map((v) => String(v || '').toLowerCase())
- .some((v) => v.includes(q));
+ return matchesGuestSearchQuery(g, q);
  });
  };
 
@@ -317,24 +304,44 @@ export function PaidUsersList({
  return currentGuests.slice(start, start + CARDS_PER_PAGE);
  }, [currentGuests, validPage]);
 
- // Instant Check-In Action
+ // Instant Check-In Action (auto-settles remaining due balance as completed payment)
  const handleMarkCheckIn = async (booking) => {
  const bookingId = booking?.bookingId || booking?._id || booking?.bookingReferenceId;
  if (!bookingId) return;
  setActionLoadingId(bookingId);
  try {
- if (booking._id && /^[0-9a-fA-F]{24}$/.test(booking._id)) {
- await bookingsAPI.updateBookingStatus(booking._id, { status: 'CHECKED_IN' });
- } else if (bookingId && !String(bookingId).startsWith('res_')) {
- await bookingsAPI.updateBookingStatus(bookingId, { status: 'CHECKED_IN' });
- }
+ const targetId =
+ booking._id && /^[0-9a-fA-F]{24}$/.test(booking._id)
+ ? booking._id
+ : !String(bookingId).startsWith('res_')
+ ? bookingId
+ : '';
+ const res = targetId
+ ? await bookingsAPI.updateBookingStatus(targetId, {
+ status: 'CHECKED_IN',
+ collectRemainingBalance: true,
+ })
+ : null;
+ const serverBooking = res?.booking || null;
  setGuests((prev) =>
  prev.map((item) => {
+ const itemId = String(item._id || '');
+ const itemBookingId = String(item.bookingId || '');
+ const bookingTargetId = String(booking._id || booking.bookingId || '');
  const match =
- (item.bookingId && item.bookingId === booking.bookingId) ||
- (item._id && item._id === booking._id) ||
+ (bookingTargetId && (itemId === bookingTargetId || itemBookingId === bookingTargetId)) ||
  (item.bookingReferenceId && item.bookingReferenceId === booking.bookingReferenceId);
- return match ? { ...item, status: 'CHECKED_IN' } : item;
+ if (!match) return item;
+ const totalAmt = Math.max(0, Number(serverBooking?.totalAmount ?? item.totalAmount ?? 0));
+ return {
+ ...item,
+ ...(serverBooking || {}),
+ bookingId: serverBooking?._id || item.bookingId,
+ status: 'CHECKED_IN',
+ paymentStatus: serverBooking?.paymentStatus || 'PAID',
+ paidAmount: serverBooking?.paidAmount !== undefined ? serverBooking.paidAmount : totalAmt,
+ balanceDue: serverBooking?.balanceDue !== undefined ? serverBooking.balanceDue : 0,
+ };
  })
  );
  if (hostProperty?._id) broadcastStayUpdate(hostProperty._id);
@@ -1017,7 +1024,7 @@ export function PaidUsersList({
  setSearchQuery(e.target.value);
  setCurrentPage(0);
  }}
- placeholder="Search guest, phone, room..."
+ placeholder="Search guest, phone, room, pass code..."
  className="w-full pl-10 pr-9 py-2.5 rounded-2xl text-xs sm:text-sm bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 transition-all shadow-2xs"
  />
  {searchQuery && (

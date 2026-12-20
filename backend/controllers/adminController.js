@@ -938,6 +938,51 @@ export const approveHost = async (req, res, next) => {
   }
 };
 
+// @desc    Disapprove host (reset approved property back to Waiting for Approval)
+// @route   PUT /api/admin/hosts/:id/disapprove
+// @access  Public / Admin
+export const disapproveHost = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const host = await Host.findByIdAndUpdate(
+      id,
+      { $set: { status: 'Pending Approval' } },
+      { new: true }
+    );
+
+    if (!host) return res.status(404).json({ success: false, message: 'Host not found' });
+
+    if (host.email) {
+      await User.updateOne({ email: host.email.toLowerCase() }, { $set: { role: 'host' } });
+    }
+
+    await Stay.updateMany(
+      { hostId: host._id },
+      { $set: { isApproved: false, isPublished: false } }
+    );
+
+    const stayDoc = await Stay.findOne({ hostId: host._id }).select('_id').lean();
+    if (host.email) {
+      emitToHost(host.email, 'host:status_updated', {
+        status: 'Pending Approval',
+        isApproved: false,
+      });
+    }
+    if (stayDoc?._id) {
+      emitToGlobal('stay:updated', { stayId: stayDoc._id, hostId: host._id });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Host property reset to Waiting for Approval.',
+      host,
+    });
+  } catch (error) {
+    console.error('Error disapproving host:', error);
+    return next(error);
+  }
+};
+
 // @desc    Reject host
 // @route   PUT /api/admin/hosts/:id/reject
 // @access  Public / Admin

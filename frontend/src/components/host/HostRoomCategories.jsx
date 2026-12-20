@@ -520,17 +520,13 @@ export default function HostRoomCategories({
 
  useEffect(() => {
   if (!isCategoryDropdownOpen) return;
-  const handleClickOutside = (e) => {
-   if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(e.target)) {
+  const handleKeyDown = (e) => {
+   if (e.key === 'Escape') {
     setIsCategoryDropdownOpen(false);
    }
   };
-  document.addEventListener('mousedown', handleClickOutside);
-  document.addEventListener('touchstart', handleClickOutside);
-  return () => {
-   document.removeEventListener('mousedown', handleClickOutside);
-   document.removeEventListener('touchstart', handleClickOutside);
-  };
+  window.addEventListener('keydown', handleKeyDown);
+  return () => window.removeEventListener('keydown', handleKeyDown);
  }, [isCategoryDropdownOpen]);
 
 	const [activeModalCategoryIndex, setActiveModalCategoryIndex] = useState(
@@ -941,18 +937,34 @@ export default function HostRoomCategories({
               />
             </button>
 
-            {/* Dropdown Menu Showing All Added Categories */}
-            {isCategoryDropdownOpen && (
-              <div className="absolute top-full right-0 mt-2.5 z-50 w-64 sm:w-72 max-w-[88vw] rounded-3xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between px-3 pt-1 pb-2 border-b border-slate-100">
-                  <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">
-                    Room Categories
-                  </span>
-                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-mono font-semibold inline-flex items-center justify-center leading-none">
-                    {safeRoomRates.length}
-                  </span>
-                </div>
-                <div className="max-h-60 overflow-y-auto no-scrollbar space-y-1">
+            {/* Centered Modal Window Showing All Added Categories (matching GuestDetailsCard) */}
+            {isCategoryDropdownOpen &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div
+                  className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+                  onClick={() => setIsCategoryDropdownOpen(false)}
+                >
+                  <div
+                    className="fixed inset-0 bg-black/20 transition-opacity"
+                    style={{
+                      backdropFilter: 'blur(4px)',
+                      WebkitBackdropFilter: 'blur(4px)',
+                    }}
+                  />
+                  <div
+                    className="relative z-10 w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] flex flex-col overflow-hidden rounded-[28px] bg-white text-[#1f1b16] border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] my-auto"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-center gap-2 px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white">
+                      <span className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
+                        Room Categories
+                      </span>
+                      <span className="min-w-[24px] h-[24px] px-2 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-semibold inline-flex items-center justify-center leading-none">
+                        {safeRoomRates.length}
+                      </span>
+                    </div>
+                    <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 bg-white overflow-y-auto flex-1 min-h-0 no-scrollbar space-y-1.5">
                   {safeRoomRates.map((rate, idx) => {
                     const isSelected = idx === currentCatIdx;
                     const catMatching = (Array.isArray(rooms) ? rooms : []).filter((r) =>
@@ -1030,9 +1042,11 @@ export default function HostRoomCategories({
                       </button>
                     );
                   })}
-                </div>
-              </div>
-            )}
+                    </div>
+                  </div>
+                </div>,
+                document.body
+              )}
           </div>
         </div>
 

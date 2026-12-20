@@ -246,7 +246,7 @@ export function UploadPerksRulesTab({
             value={newFacilityInput}
             onChange={(e) => setNewFacilityInput(e.target.value)}
             placeholder="Add custom facility (e.g. High-Speed Wi-Fi, Power Backup)..."
-            className="flex-1 h-10 sm:h-11 rounded-none px-3.5 text-[13px] sm:text-[14px] font-medium bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all"
+            className="flex-1 h-10 sm:h-11 rounded-none px-3.5 text-[13px] sm:text-[14px] font-medium bg-slate-50 border border-slate-300/80 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all"
           />
           <button
             type="submit"
@@ -452,7 +452,7 @@ export function UploadPerksRulesTab({
             value={newRuleInput}
             onChange={(e) => setNewRuleInput(e.target.value)}
             placeholder="Add custom rule (e.g. Gate closes at 10:30 PM, No Smoking)..."
-            className="flex-1 h-10 sm:h-11 rounded-none px-3.5 text-[13px] sm:text-[14px] font-medium bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all"
+            className="flex-1 h-10 sm:h-11 rounded-none px-3.5 text-[13px] sm:text-[14px] font-medium bg-slate-50 border border-slate-300/80 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all"
           />
           <button
             type="submit"

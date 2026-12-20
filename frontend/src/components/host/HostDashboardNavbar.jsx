@@ -4,6 +4,24 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '../../context/ToastContext';
 import { Login } from '../navbar/Login';
 
+function TabLockIcon({ className = 'relative z-10 w-3.5 h-3.5 text-amber-500 shrink-0' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
 /**
  * HostDashboardNavbar
  * Configured precisely for the Host Dashboard:
@@ -160,9 +178,9 @@ export function HostDashboardNavbar({
         </div>
       )}
 
-      {/* ── 2. CENTER FLOATING ISLAND: WAITING FOR APPROVAL (DESKTOP) / PLAN DAYS LEFT (MOBILE ONLY) / SEGMENTED TABS (DESKTOP) ── */}
+      {/* ── 2. CENTER FLOATING ISLAND: WAITING FOR APPROVAL (MOBILE & DESKTOP) / PLAN DAYS LEFT (MOBILE ONLY) / SEGMENTED TABS (DESKTOP) ── */}
       {!isApproved && !isRoomOrUsers && (
-        <div className="hidden md:flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] items-center justify-center">
+        <div className="flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] items-center justify-center">
           <div
             onClick={() => toast.info('Your property is currently awaiting admin approval. Full dashboard features unlock once approved.')}
             className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4.5 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-[#FFF5EC] border border-[#FCD9BD] text-[#C26117] text-xs sm:text-sm font-semibold shadow-sm tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all"
@@ -179,8 +197,8 @@ export function HostDashboardNavbar({
         </div>
       )}
 
-      {/* Mobile Center Floating Island: Plan - Days Left (ONLY shown on mobile resolution) */}
-      {!isRoomOrUsers && (
+      {/* Mobile Center Floating Island: Plan - Days Left (ONLY shown on mobile resolution after approval) */}
+      {isApproved && !isRoomOrUsers && (
         <div className="md:hidden fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] flex items-center justify-center">
           <button
             type="button"
@@ -268,12 +286,7 @@ export function HostDashboardNavbar({
               <circle cx="6" cy="12" r="1" fill="currentColor" />
             </svg>
             <span className="relative z-10">Rooms</span>
-            {!isApproved && (
-              <svg className="relative z-10 w-3.5 h-3.5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            )}
+            {!isApproved && <TabLockIcon />}
           </button>
 
           {/* User Visited Tab */}
@@ -314,12 +327,7 @@ export function HostDashboardNavbar({
                 {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
               </span>
             )}
-            {!isApproved && (
-              <svg className="relative z-10 w-3.5 h-3.5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            )}
+            {!isApproved && <TabLockIcon />}
           </button>
         </nav>
 
@@ -429,13 +437,14 @@ export function HostDashboardNavbar({
           <button
             type="button"
             onClick={() => handleSelectTab('room')}
-            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center select-none ${
+            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center gap-1 select-none ${
               !isApproved
                 ? 'cursor-not-allowed opacity-50 text-slate-400'
                 : activeTab === 'room'
                 ? 'text-white cursor-pointer'
                 : 'text-slate-700 hover:text-[#1f1b16] cursor-pointer'
             }`}
+            title={!isApproved ? 'Locked until Admin Approval' : 'Room Categories & Schedule'}
           >
             {activeTab === 'room' && (
               <motion.div
@@ -445,6 +454,7 @@ export function HostDashboardNavbar({
               />
             )}
             <span className="relative z-10">Rooms</span>
+            {!isApproved && <TabLockIcon className="relative z-10 w-3 h-3 text-amber-500 shrink-0" />}
           </button>
 
           {/* Mobile Tab 3: Users (Exact Same Width) */}
@@ -458,6 +468,7 @@ export function HostDashboardNavbar({
                 ? 'text-white cursor-pointer'
                 : 'text-slate-700 hover:text-[#1f1b16] cursor-pointer'
             }`}
+            title={!isApproved ? 'Locked until Admin Approval' : 'Guests and Visitors'}
           >
             {activeTab === 'users' && (
               <motion.div
@@ -467,6 +478,7 @@ export function HostDashboardNavbar({
               />
             )}
             <span className="relative z-10">Users</span>
+            {!isApproved && <TabLockIcon className="relative z-10 w-3 h-3 text-amber-500 shrink-0" />}
             {isApproved && pendingRequestsCount > 0 && (
               <span
                 className={`relative z-10 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-bold inline-flex items-center justify-center leading-none shrink-0 ${
@@ -485,7 +497,7 @@ export function HostDashboardNavbar({
           <button
             type="button"
             onClick={() => handleSelectTab('paid')}
-            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center select-none ${
+            className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center gap-1 select-none ${
               !isApproved
                 ? 'cursor-not-allowed opacity-50 text-slate-400'
                 : activeTab === 'paid'
@@ -502,6 +514,7 @@ export function HostDashboardNavbar({
               />
             )}
             <span className="relative z-10">Paid</span>
+            {!isApproved && <TabLockIcon className="relative z-10 w-3 h-3 text-amber-500 shrink-0" />}
           </button>
         </nav>
       </div>

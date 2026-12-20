@@ -1510,6 +1510,9 @@ export const updateBookingStatus = async (req, res, next) => {
     // Hold room concurrency lock across BOTH overlap verification AND MongoDB persistence to prevent TOCTOU double-bookings
     let releaseApprovalLock = null;
     let updatedBooking = null;
+    let settledBalanceAmount = 0;
+    let balanceCheckInMethod = 'CASH';
+    let balanceCheckInRef = '';
     try {
       if (isApprovalAction) {
         try {
@@ -1572,12 +1575,8 @@ export const updateBookingStatus = async (req, res, next) => {
       booking.paymentStatus !== 'PARTIALLY_PAID' &&
       req.body.paymentStatus !== 'PAID';
 
-    let settledBalanceAmount = 0;
-    let balanceCheckInMethod = 'CASH';
-    let balanceCheckInRef = '';
-
     // Check-in Authorization Guard: Require confirmed booking & verified payment
-    // Remaining advance balance can be collected directly at check-in or settled explicitly when collectRemainingBalance === true
+    // Automatically settle remaining advance balance as completed payment on check-in unless explicitly opted out
     if (targetStatus === 'CHECKED_IN') {
       req.body.status = 'CHECKED_IN';
       updateFields.status = 'CHECKED_IN';
@@ -1591,7 +1590,7 @@ export const updateBookingStatus = async (req, res, next) => {
       }
 
       const remainingBalance = getRemainingBookingBalance(booking);
-      if (remainingBalance > 0 && req.body.collectRemainingBalance === true) {
+      if (remainingBalance > 0 && req.body.collectRemainingBalance !== false) {
         balanceCheckInMethod = String(req.body.balancePaymentMethod || 'CASH').toUpperCase();
         balanceCheckInRef = String(req.body.balanceTransactionRef || '').trim().replace(/[\s\-_]/g, '').toUpperCase();
         if (balanceCheckInMethod === 'UPI' && balanceCheckInRef && !/^\d{12}$/.test(balanceCheckInRef)) {
@@ -1601,7 +1600,27 @@ export const updateBookingStatus = async (req, res, next) => {
           });
         }
 
-        const freshDoc = await Booking.findById(booking._id);
+        if (balanceCheckInRef) {
+          const dupBooking = await Booking.findOne({
+            _id: { $ne: booking._id },
+            $or: [
+              {
+                'upiPayment.transactionRef': balanceCheckInRef,
+                status: { $in: ['CONFIRMED', 'AWAITING_PAYMENT', 'CHECKED_IN'] },
+                'upiPayment.verificationStatus': { $in: ['PENDING_VERIFICATION', 'VERIFIED'] },
+              },
+              { 'paymentHistory.transactionRef': balanceCheckInRef },
+            ],
+          }).lean();
+          if (dupBooking) {
+            return res.status(409).json({
+              success: false,
+              message: 'This UPI transaction reference (UTR) is already recorded for another booking.',
+            });
+          }
+        }
+
+        const freshDoc = (await Booking.findById(booking._id)) || booking;
         if (freshDoc) {
           settledBalanceAmount = applyBalanceSettlementToBooking(freshDoc, {
             hostUser: actorId(req) || booking.hostId,
@@ -1865,6 +1884,18 @@ export const updateBookingStatus = async (req, res, next) => {
             bookingReferenceId: updatedBooking.bookingReferenceId,
           });
         }
+        if (settledBalanceAmount > 0) {
+          emitToUser([updatedBooking.userId, updatedBooking.email], 'payment:verified', {
+            bookingId: updatedBooking._id,
+            bookingReferenceId: updatedBooking.bookingReferenceId,
+            bookingStatus: updatedBooking.status,
+            paymentStatus: updatedBooking.paymentStatus,
+            paidAmount: updatedBooking.paidAmount,
+            balanceDue: updatedBooking.balanceDue,
+            isBalanceSettled: true,
+            booking: updatedBooking,
+          });
+        }
       }
 
       if (updatedBooking.hostId) {
@@ -1873,6 +1904,10 @@ export const updateBookingStatus = async (req, res, next) => {
           bookingId: updatedBooking._id,
           bookingReferenceId: updatedBooking.bookingReferenceId,
           status: updatedBooking.status,
+          paymentStatus: updatedBooking.paymentStatus,
+          paidAmount: updatedBooking.paidAmount,
+          balanceDue: updatedBooking.balanceDue,
+          isBalanceSettled: settledBalanceAmount > 0,
         });
       }
 
@@ -1886,7 +1921,11 @@ export const updateBookingStatus = async (req, res, next) => {
 
     return res.json({
       success: true,
-      message: 'Booking updated successfully',
+      message:
+        settledBalanceAmount > 0
+          ? `Checked in & ₹${settledBalanceAmount.toLocaleString('en-IN')} due marked as paid in full!`
+          : 'Booking updated successfully',
+      settledAmount: settledBalanceAmount,
       booking: updatedBooking,
     });
   } catch (error) {

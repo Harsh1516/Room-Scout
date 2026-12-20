@@ -192,6 +192,21 @@ describe('Host Subscription System Tests', () => {
       assert.strictEqual(halfYearly.price, 3000);
     });
 
+    it('should calculate correct plans for HomeStay matching Hotel pricing (50rs/room/mo)', () => {
+      const result = calculateSubscriptionPlans({
+        propertyType: 'HomeStay',
+        roomCount: 10,
+      });
+
+      assert.strictEqual(result.propertyType, 'HomeStay');
+      assert.strictEqual(result.roomCount, 10);
+      assert.strictEqual(result.ratePerRoom, 50);
+      assert.strictEqual(result.monthlyBase, 500);
+      assert.strictEqual(result.plans[0].price, 500);
+      assert.strictEqual(result.plans[1].price, 1500);
+      assert.strictEqual(result.plans[2].price, 3000);
+    });
+
     it('should calculate correct plans for Independent Room with 10 rooms (20rs/room/mo, 200/mo, 600 3-mo, 1200 6-mo)', () => {
       const result = calculateSubscriptionPlans({
         propertyType: 'Independent Room',

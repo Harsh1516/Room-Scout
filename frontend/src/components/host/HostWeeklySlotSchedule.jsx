@@ -11,7 +11,7 @@ import {
 
 import { HostScheduleCalendar } from './schedule/HostScheduleCalendar';
 import { HostOccupantsList } from './schedule/HostOccupantsList';
-import { HostBookingForm } from './schedule/HostBookingForm';
+import { GuestDetailsCard } from '../booking/GuestDetailsCard';
 import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 
@@ -83,16 +83,6 @@ export default function HostWeeklySlotSchedule({
  window.addEventListener('keydown', handleKeyDown);
  return () => window.removeEventListener('keydown', handleKeyDown);
  }, [selectedOccupantForModal]);
-
- const handleHostNameChange = (e) => {
- const textOnly = e.target.value.replace(/[^a-zA-Z\s]/g, '');
- setHostUserName(textOnly);
- };
-
- const handleHostPhoneChange = (e) => {
- const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
- setHostUserPhone(digitsOnly);
- };
 
  const handleModalNameChange = (e) => {
  const textOnly = e.target.value.replace(/[^a-zA-Z\s]/g, '');
@@ -707,7 +697,7 @@ export default function HostWeeklySlotSchedule({
  }
  }, [reservationDetails, hostPersonCount, selectedRoomCard, activeCategory, hostProperty, sortedSelected.length]);
 
- const handleHostMarkSlotBooked = async () => {
+ const handleHostMarkSlotBooked = async (_e, resolvedAadharPhoto) => {
  if (isUserRequestSelection && isExpiredRequest) {
  showToast('Booking request expired', 'error');
  if (onClearRequestedBooking) onClearRequestedBooking();
@@ -760,6 +750,7 @@ export default function HostWeeklySlotSchedule({
 
  const parsedPaid = parseInt(String(hostPaidAmount).replace(/\D/g, ''), 10);
  const finalAmount = !isNaN(parsedPaid) ? parsedPaid : (reservationDetails?.totalPrice || 0);
+ const finalAadharPhoto = resolvedAadharPhoto || hostUserAadharPhoto || '';
 
  // --- MONTHLY RESERVATION FLOW ---
  if (isMonthly) {
@@ -799,7 +790,7 @@ export default function HostWeeklySlotSchedule({
  guestName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadharPhoto: hostUserAadharPhoto || '',
+ aadharPhoto: finalAadharPhoto,
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  bookedDates: chosenMonths,
@@ -889,7 +880,7 @@ export default function HostWeeklySlotSchedule({
  guestName: cleanName,
  phone: cleanPhone,
  email: cleanEmail,
- aadharPhoto: hostUserAadharPhoto || '',
+ aadharPhoto: finalAadharPhoto,
  personCount: hostPersonCount,
  gender: hostGender || 'Other',
  bookedDates: chosenDates,
@@ -1489,37 +1480,33 @@ export default function HostWeeklySlotSchedule({
  }}
  className="w-full"
  >
- <HostBookingForm
+ <GuestDetailsCard
+ mode="host"
  isPropertyApproved={isPropertyApproved}
  isRoomSavedToDb={isRoomSavedToDb}
  isMonthly={isMonthly}
  roomDisplay={roomDisplay}
  roomTypeDisplay={roomTypeDisplay}
  reservationDetails={reservationDetails}
- hostUserName={hostUserName}
- handleHostNameChange={handleHostNameChange}
- hostUserPhone={hostUserPhone}
- handleHostPhoneChange={handleHostPhoneChange}
- hostGender={hostGender}
- setHostGender={setHostGender}
- hostPersonCount={hostPersonCount}
- setHostPersonCount={handleHostPersonCountChange}
+ guestName={hostUserName}
+ setGuestName={setHostUserName}
+ guestPhone={hostUserPhone}
+ setGuestPhone={setHostUserPhone}
+ personCount={hostPersonCount}
+ setPersonCount={handleHostPersonCountChange}
  maxAllowedPersons={maxAllowedPersons}
- roomCapacity={roomCapacity}
- hostUserEmail={hostUserEmail}
- setHostUserEmail={setHostUserEmail}
- hostUserAadharPhoto={hostUserAadharPhoto}
- setHostUserAadharPhoto={setHostUserAadharPhoto}
- hostPaidAmount={hostPaidAmount}
- setHostPaidAmount={setHostPaidAmount}
- isUpdatingSlot={isUpdatingSlot}
- sortedSelected={sortedSelected}
- handleHostMarkSlotBooked={handleHostMarkSlotBooked}
+ guestAadharPhoto={hostUserAadharPhoto}
+ setGuestAadharPhoto={setHostUserAadharPhoto}
+ paidAmount={hostPaidAmount}
+ setPaidAmount={setHostPaidAmount}
+ submitting={isUpdatingSlot}
+ selectedSlotIndices={sortedSelected}
+ onSubmit={handleHostMarkSlotBooked}
  isUserRequestSelection={isUserRequestSelection}
  isExpiredRequest={isExpiredRequest}
  requestedUserBooking={activeRequestedBooking}
  onClearRequestedBooking={onClearRequestedBooking}
- clearForm={() => {
+ onClearForm={() => {
  setSelectedSlotIndices([]);
  setHostUserName('');
  setHostUserPhone('');
@@ -1564,11 +1551,11 @@ export default function HostWeeklySlotSchedule({
  </div>
  </div>
 
- {/* "Add Guest" Pop Tab in the center of the screen with luxury white tab color and balanced text size */}
- {isAddGuestModalOpen && (
- <HostBookingForm
+ {/* Native Top-Layer Modal Dialog for Host "Add Guest" matching User Side */}
+ <GuestDetailsCard
+ mode="host"
  isModal={true}
- theme="white"
+ isOpen={isAddGuestModalOpen}
  onClose={() => setIsAddGuestModalOpen(false)}
  isPropertyApproved={isPropertyApproved}
  isRoomSavedToDb={isRoomSavedToDb}
@@ -1576,33 +1563,28 @@ export default function HostWeeklySlotSchedule({
  roomDisplay={roomDisplay}
  roomTypeDisplay={roomTypeDisplay}
  reservationDetails={reservationDetails}
- hostUserName={hostUserName}
- handleHostNameChange={handleHostNameChange}
- hostUserPhone={hostUserPhone}
- handleHostPhoneChange={handleHostPhoneChange}
- hostGender={hostGender}
- setHostGender={setHostGender}
- hostPersonCount={hostPersonCount}
- setHostPersonCount={handleHostPersonCountChange}
+ guestName={hostUserName}
+ setGuestName={setHostUserName}
+ guestPhone={hostUserPhone}
+ setGuestPhone={setHostUserPhone}
+ personCount={hostPersonCount}
+ setPersonCount={handleHostPersonCountChange}
  maxAllowedPersons={maxAllowedPersons}
- roomCapacity={roomCapacity}
- hostUserEmail={hostUserEmail}
- setHostUserEmail={setHostUserEmail}
- hostUserAadharPhoto={hostUserAadharPhoto}
- setHostUserAadharPhoto={setHostUserAadharPhoto}
- hostPaidAmount={hostPaidAmount}
- setHostPaidAmount={setHostPaidAmount}
- isUpdatingSlot={isUpdatingSlot}
- sortedSelected={sortedSelected}
- handleHostMarkSlotBooked={async () => {
- const ok = await handleHostMarkSlotBooked();
+ guestAadharPhoto={hostUserAadharPhoto}
+ setGuestAadharPhoto={setHostUserAadharPhoto}
+ paidAmount={hostPaidAmount}
+ setPaidAmount={setHostPaidAmount}
+ submitting={isUpdatingSlot}
+ selectedSlotIndices={sortedSelected}
+ onSubmit={async (e, resolvedAadharPhoto) => {
+ const ok = await handleHostMarkSlotBooked(e, resolvedAadharPhoto);
  if (ok) setIsAddGuestModalOpen(false);
  }}
  isUserRequestSelection={isUserRequestSelection}
  isExpiredRequest={isExpiredRequest}
  requestedUserBooking={activeRequestedBooking}
  onClearRequestedBooking={onClearRequestedBooking}
- clearForm={() => {
+ onClearForm={() => {
  setSelectedSlotIndices([]);
  setHostUserName('');
  setHostUserPhone('');
@@ -1614,7 +1596,6 @@ export default function HostWeeklySlotSchedule({
  if (onClearRequestedBooking) onClearRequestedBooking();
  }}
  />
- )}
 
  {selectedOccupantForModal && (
  <Suspense fallback={<DotGridWaveLoader />}>

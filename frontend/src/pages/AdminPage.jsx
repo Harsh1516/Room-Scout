@@ -501,6 +501,29 @@ export function AdminPage() {
   }
  };
 
+ const handleDisapproveHost = async (hostId, hostName) => {
+  setHosts((prev) =>
+    prev.map((h) =>
+      String(h._id) === String(hostId)
+        ? { ...h, status: 'Pending Approval', isApproved: false }
+        : h
+    )
+  );
+  broadcastUpdate();
+  showToast(`${hostName || 'Host'} reset to Waiting for Approval`);
+
+  try {
+    setApprovingHostId(hostId);
+    await adminAPI.disapproveHost(hostId);
+  } catch (err) {
+    console.error('Failed to disapprove host:', err);
+    showToast(`Error resetting host: ${err.message}`);
+    fetchData(true);
+  } finally {
+    setApprovingHostId(null);
+  }
+ };
+
  const handleToggleSelectHost = (hostId) => {
  setSelectedHostIds((prev) =>
  prev.includes(hostId) ? prev.filter((id) => id !== hostId) : [...prev, hostId]
@@ -1566,6 +1589,7 @@ export function AdminPage() {
               formatDateTime={formatDateTime}
               onOpenHostPortal={handleOpenHostPortal}
               onApproveHost={handleApproveHost}
+              onDisapproveHost={handleDisapproveHost}
               onDeleteHost={handleDeleteHost}
               approvingHostId={approvingHostId}
               deletingHostId={deletingHostId}

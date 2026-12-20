@@ -358,7 +358,7 @@ export function resolveRoomMonthlyPrice(stay, roomNumber, fallbackAmount = 0) {
 
 /**
  * Determines whether pricing for a stay/room is per-person (PG, Hostel, Independent Room)
- * versus per-unit (Hotel, Flat).
+ * versus per-unit (Hotel, HomeStay, Flat).
  */
 export function isPerPersonRoomPricing(stayOrProperty, categoryOrRoom) {
   const pType = String(
@@ -374,7 +374,11 @@ export function isPerPersonRoomPricing(stayOrProperty, categoryOrRoom) {
   ).trim().toLowerCase();
 
   const isHotelOrFlat =
-    (pType === 'hotel' || pType === 'flat') &&
+    (pType === 'hotel' ||
+      pType === 'homestay' ||
+      pType === 'home stay' ||
+      pType === 'home_stay' ||
+      pType === 'flat') &&
     !pType.includes('independent') &&
     !rType.includes('independent');
   if (isHotelOrFlat) {

@@ -378,7 +378,7 @@ export function UploadPhotosTab({
                 onChange={(e) => setFormData({ ...formData, instagramVideoUrl: e.target.value })}
                 placeholder="Instagram Reel or YouTube video walkthrough link..."
                 className="w-full h-11 sm:h-12 md:h-10 px-4 pr-10 md:px-3 md:pr-10 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all
-                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-slate-300/80 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
                 md:bg-[#f7f4ee]/70 md:border-slate-200 md:text-[#1f1b16] md:placeholder-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15"
               />
               {formData.instagramVideoUrl?.trim() && (

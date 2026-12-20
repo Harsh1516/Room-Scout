@@ -6,6 +6,7 @@ import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
 const DEFAULT_PROPERTY_PRICING = {
  PG: 10,
  Hotel: 50,
+ HomeStay: 50,
  Flat: 25,
  'Independent Room': 20,
 };
@@ -18,6 +19,7 @@ const DEFAULT_DISCOUNTS = {
 const PROPERTY_TYPES = [
  { key: 'PG', label: 'PG', desc: 'Paying Guest / Student co-living stay' },
  { key: 'Hotel', label: 'Hotel', desc: 'Private hospitality suites & rooms' },
+ { key: 'HomeStay', label: 'HomeStay', desc: 'Private homestay rooms & hosted stays' },
  { key: 'Flat', label: 'Flat', desc: 'Independent apartment or studio unit' },
  { key: 'Independent Room', label: 'Independent Room', desc: 'Private individual room rental' },
 ];
@@ -266,7 +268,7 @@ export default function PlatformPaymentSettingsPage() {
             Configure the base rate per room per month for each property type. Subscription plans multiply a host's room count by this rate.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             {PROPERTY_TYPES.map((pt) => {
               const currentRate = form.propertyPricing[pt.key] ?? '';
               const example10Rooms = Number(currentRate) > 0 ? Number(currentRate) * 10 : 0;

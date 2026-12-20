@@ -9,6 +9,7 @@ const DEFAULT_PLANS = [
 const DEFAULT_PROPERTY_PRICING = {
   PG: 10,
   Hotel: 50,
+  HomeStay: 50,
   Flat: 25,
   'Independent Room': 20,
 };
@@ -36,6 +37,11 @@ export async function getPlatformPaymentSettings(req, res, next) {
       settings.propertyPricing = {
         PG: Number(settings.propertyPricing.PG !== undefined ? settings.propertyPricing.PG : 10),
         Hotel: Number(settings.propertyPricing.Hotel !== undefined ? settings.propertyPricing.Hotel : 50),
+        HomeStay: Number(
+          settings.propertyPricing.HomeStay !== undefined
+            ? settings.propertyPricing.HomeStay
+            : (settings.propertyPricing.Hotel !== undefined ? settings.propertyPricing.Hotel : 50)
+        ),
         Flat: Number(settings.propertyPricing.Flat !== undefined ? settings.propertyPricing.Flat : 25),
         'Independent Room': Number(
           settings.propertyPricing['Independent Room'] !== undefined
@@ -80,6 +86,14 @@ export async function updatePlatformPaymentSettings(req, res, next) {
     const cleanPropertyPricing = {
       PG: Math.max(0, Number(propertyPricing?.PG !== undefined ? propertyPricing.PG : 10)),
       Hotel: Math.max(0, Number(propertyPricing?.Hotel !== undefined ? propertyPricing.Hotel : 50)),
+      HomeStay: Math.max(
+        0,
+        Number(
+          propertyPricing?.HomeStay !== undefined
+            ? propertyPricing.HomeStay
+            : (propertyPricing?.Hotel !== undefined ? propertyPricing.Hotel : 50)
+        )
+      ),
       Flat: Math.max(0, Number(propertyPricing?.Flat !== undefined ? propertyPricing.Flat : 25)),
       'Independent Room': Math.max(
         0,

@@ -48,6 +48,7 @@ export function VisitedRequestsView({
  onMarkCheckIn = () => {},
  onMarkCheckOut = () => {},
  onVerifyPayment,
+ onSettleBalance = null,
  scope = 'all',
 }) {
  const {
@@ -775,7 +776,7 @@ export function VisitedRequestsView({
                 setSearchQuery(e.target.value);
                 setCurrentPage(0);
               }}
-              placeholder="Search guest, phone, room..."
+              placeholder="Search guest, phone, room, pass code..."
               className="w-full pl-10 pr-9 py-2.5 rounded-2xl text-xs sm:text-sm bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 transition-all shadow-2xs"
             />
             {searchQuery && (
@@ -871,6 +872,7 @@ export function VisitedRequestsView({
                     onMarkCheckIn={onMarkCheckIn}
                     onMarkCheckOut={handleCheckOutWithClear}
                     onVerifyPayment={handleVerifyPaymentWithClear}
+                    onSettleBalance={onSettleBalance}
                     onOpenAadharPhoto={openAadharPhoto}
                     aadharLoadingId={aadharLoadingId}
                     isSlotSelected={

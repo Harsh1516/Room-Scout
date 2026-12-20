@@ -546,6 +546,8 @@ function AppContent() {
             if (catId === 'pg') catName = 'PG';
             else if (catId === 'flats') catName = 'Flat';
             else if (catId === 'hotels') catName = 'Hotel';
+            else if (catId === 'homestay') catName = 'HomeStay';
+            else if (catId === 'independent_room') catName = 'Independent Room';
             setCategoryFilter(catName);
             navigate('/search');
           }}

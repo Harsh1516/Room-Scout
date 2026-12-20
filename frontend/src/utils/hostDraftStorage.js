@@ -61,7 +61,7 @@ export const hostPropertySchema = z
     email: z.string().trim().email('Please enter a valid host email address'),
     phone: z.string().trim().min(10, 'Please fill Host details first (Contact number must be at least 10 digits)'),
     propertyName: z.string().trim().min(3, 'Property name must be at least 3 characters'),
-    propertyType: z.enum(['PG', 'Hotel', 'Flat', 'Independent Room']),
+    propertyType: z.enum(['PG', 'Hotel', 'HomeStay', 'Flat', 'Independent Room']),
     genderType: z.enum(['Boys', 'Girls', 'Both', 'Family', 'Male', 'Female']),
     roadArea: z.string().trim().min(2, 'Road name / area / colony is required'),
     pincode: z.string().trim().min(4, 'Valid pincode is required'),

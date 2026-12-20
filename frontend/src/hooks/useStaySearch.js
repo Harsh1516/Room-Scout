@@ -321,6 +321,7 @@ export function useStaySearch() {
  stayType === targetType ||
  (targetType === 'stays & villas' && (stayType === 'villa' || stayType === 'resort')) ||
  (targetType === 'flat' && (stayType === 'flat' || stayType === 'apartment')) ||
+ (targetType === 'homestay' && (stayType === 'homestay' || stayType === 'home stay' || stayType === 'home_stay')) ||
  (targetType === 'independent room' && (stayType === 'independent room' || stayType === 'independent' || stayType.includes('independent')));
 
  // 3. Gender / Occupancy match

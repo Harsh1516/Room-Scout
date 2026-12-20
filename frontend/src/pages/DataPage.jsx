@@ -135,6 +135,9 @@ export function DataPage({ onStayClick, onBookClick }) {
  if (catLower === 'flat') {
  return type === 'flat' || type === 'apartment';
  }
+ if (catLower === 'homestay') {
+ return type === 'homestay' || type === 'home stay' || type === 'home_stay';
+ }
  if (catLower === 'stays & villas') {
  return type === 'villa' || type === 'resort' || type.includes('villa');
  }
@@ -184,7 +187,7 @@ export function DataPage({ onStayClick, onBookClick }) {
  });
  }, [stays, searchQuery, selectedCategory, selectedGender, sortOrder]);
 
- const categories = ['All', 'PG', 'Flat', 'Hotel', 'Independent Room'];
+ const categories = ['All', 'PG', 'Flat', 'Hotel', 'HomeStay', 'Independent Room'];
 
   return (
     <div className="min-h-screen w-full bg-white text-[#1f1b16] antialiased selection:bg-[#1f1b16] selection:text-white font-sans flex flex-col">

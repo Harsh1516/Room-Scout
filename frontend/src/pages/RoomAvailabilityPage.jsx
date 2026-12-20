@@ -7,7 +7,7 @@ import { staysAPI, bookingsAPI } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { UserRoomCategoriesPanel } from '../components/room/UserRoomCategoriesPanel';
 import { UserMonthlySlotCard } from '../components/room/UserMonthlySlotCard';
-import { UserGuestConfirmationCard } from '../components/room/UserGuestConfirmationCard';
+import { GuestDetailsCard } from '../components/booking/GuestDetailsCard';
 import { cancelUserBooking } from '../utils/bookingPayment';
 import { Left } from '../components/navbar/Left';
 import { Right } from '../components/navbar/Right';
@@ -1216,7 +1216,8 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  {/* TAB 3 (RIGHT, 3 COLS): GUEST DETAILS & CONFIRMATION (HIDDEN ONCE BOOKED & CONFIRMED) */}
  {showGuestDetailsTab && (
  <div className="hidden xl:flex xl:col-span-3 flex-col justify-center my-auto min-h-0">
- <UserGuestConfirmationCard
+ <GuestDetailsCard
+ mode="user"
  selectedRoom={selectedRoom}
  formatRoomNo={formatRoomNo}
  upcomingWeek={upcomingWeek}
@@ -1227,18 +1228,13 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  setGuestName={setGuestName}
  guestPhone={guestPhone}
  setGuestPhone={setGuestPhone}
- guestEmail={guestEmail}
- setGuestEmail={setGuestEmail}
- guestGender={guestGender}
- setGuestGender={setGuestGender}
  personCount={personCount}
  setPersonCount={handlePersonCountChange}
  maxAllowedPersons={maxAllowedPersons}
- roomCapacity={roomCapacity}
  guestAadharPhoto={guestAadharPhoto}
  setGuestAadharPhoto={setGuestAadharPhoto}
  submitting={submitting}
- onSubmitBooking={handleRequestApproval}
+ onSubmit={handleRequestApproval}
  isMonthly={isMonthly}
  upcomingMonths={upcomingMonths}
  selectedMonthIndices={selectedMonthIndices}
@@ -1252,50 +1248,44 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </div>
  )}
 
-        {/* Modal Dialog for Guest Details (Mobile Center Popup Tab with Gray Background, instant open) */}
-        {isGuestDetailsModalOpen && (
-            <UserGuestConfirmationCard
-              isModal={true}
-              isOpen={isGuestDetailsModalOpen}
-              onClose={() => setIsGuestDetailsModalOpen(false)}
-              selectedRoom={selectedRoom}
-              formatRoomNo={formatRoomNo}
-              upcomingWeek={upcomingWeek}
-              selectedSlotIndices={selectedSlotIndices}
-              stay={stay}
-              propertyType={stay?.propertyType || stay?.type || 'PG'}
-              guestName={guestName}
-              setGuestName={setGuestName}
-              guestPhone={guestPhone}
-              setGuestPhone={setGuestPhone}
-              guestEmail={guestEmail}
-              setGuestEmail={setGuestEmail}
-              guestGender={guestGender}
-              setGuestGender={setGuestGender}
-              personCount={personCount}
-              setPersonCount={handlePersonCountChange}
-              maxAllowedPersons={maxAllowedPersons}
-              roomCapacity={roomCapacity}
-              guestAadharPhoto={guestAadharPhoto}
-              setGuestAadharPhoto={setGuestAadharPhoto}
-              submitting={submitting}
-              onSubmitBooking={async (e, resolvedAadharPhoto) => {
-                const res = await handleRequestApproval(e, resolvedAadharPhoto);
-                if (res !== false) {
-                  setIsGuestDetailsModalOpen(false);
-                }
-              }}
-              isMonthly={isMonthly}
-              upcomingMonths={upcomingMonths}
-              selectedMonthIndices={selectedMonthIndices}
-              user={user}
-              pendingBooking={userPendingBookingForSelectedRoom}
-              userRequestedMonths={userRequestedMonthsForRoom}
-              userRequestedSlots={userRequestedSlotsForRoom}
-              onCancelPendingBooking={userPendingBookingForSelectedRoom ? handleCancelPendingBooking : null}
-              cancelling={cancellingPendingBooking}
-            />
-        )}
+        {/* Native Top-Layer Modal Dialog for Guest Details */}
+        <GuestDetailsCard
+          mode="user"
+          isModal={true}
+          isOpen={isGuestDetailsModalOpen}
+          onClose={() => setIsGuestDetailsModalOpen(false)}
+          selectedRoom={selectedRoom}
+          formatRoomNo={formatRoomNo}
+          upcomingWeek={upcomingWeek}
+          selectedSlotIndices={selectedSlotIndices}
+          stay={stay}
+          propertyType={stay?.propertyType || stay?.type || 'PG'}
+          guestName={guestName}
+          setGuestName={setGuestName}
+          guestPhone={guestPhone}
+          setGuestPhone={setGuestPhone}
+          personCount={personCount}
+          setPersonCount={handlePersonCountChange}
+          maxAllowedPersons={maxAllowedPersons}
+          guestAadharPhoto={guestAadharPhoto}
+          setGuestAadharPhoto={setGuestAadharPhoto}
+          submitting={submitting}
+          onSubmit={async (e, resolvedAadharPhoto) => {
+            const res = await handleRequestApproval(e, resolvedAadharPhoto);
+            if (res !== false) {
+              setIsGuestDetailsModalOpen(false);
+            }
+          }}
+          isMonthly={isMonthly}
+          upcomingMonths={upcomingMonths}
+          selectedMonthIndices={selectedMonthIndices}
+          user={user}
+          pendingBooking={userPendingBookingForSelectedRoom}
+          userRequestedMonths={userRequestedMonthsForRoom}
+          userRequestedSlots={userRequestedSlotsForRoom}
+          onCancelPendingBooking={userPendingBookingForSelectedRoom ? handleCancelPendingBooking : null}
+          cancelling={cancellingPendingBooking}
+        />
  </div>
  </div>
  </main>

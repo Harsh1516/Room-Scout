@@ -224,8 +224,15 @@ export function isPerPersonPricing(stayOrProperty, categoryOrRoom) {
       : (categoryOrRoom?.type || categoryOrRoom?.categoryName || categoryOrRoom?.name)) || ''
   ).trim().toLowerCase();
 
-  // If explicitly Hotel or Flat and not independent room, pricing is per unit/room
-  const isHotelOrFlat = (pType === 'hotel' || pType === 'flat') && !pType.includes('independent') && !rType.includes('independent');
+  // If explicitly Hotel, HomeStay, or Flat and not independent room, pricing is per unit/room
+  const isHotelOrFlat =
+    (pType === 'hotel' ||
+      pType === 'homestay' ||
+      pType === 'home stay' ||
+      pType === 'home_stay' ||
+      pType === 'flat') &&
+    !pType.includes('independent') &&
+    !rType.includes('independent');
   if (isHotelOrFlat) {
     return false;
   }

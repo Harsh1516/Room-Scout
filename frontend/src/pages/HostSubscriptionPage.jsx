@@ -245,18 +245,18 @@ export function HostSubscriptionPage() {
         {/* Left Floating Island: Circular Back Button (<Left />) */}
         <Left showBadge={false} onBack={handleBack} fallbackUrl="/host/dashboard" />
 
-        {/* Right Floating Island: Buy Plan Button */}
-        <div className="fixed top-2.5 sm:top-5 right-2.5 sm:right-6 z-50 flex items-center pointer-events-auto select-none h-[54px] sm:h-[56px]">
+        {/* Right Floating Island: Buy Plan Button (Matches Host Dashboard Navbar center Plan button configuration) */}
+        <div className="fixed top-2.5 sm:top-5 right-2.5 sm:right-6 z-50 flex items-center justify-center pointer-events-auto select-none h-[54px] sm:h-[56px]">
           <button
             type="button"
             onClick={() => navigate('/host/subscription/buy')}
-            className="inline-flex items-center justify-center h-[54px] sm:h-[56px] px-5 sm:px-6 gap-2 rounded-full bg-[#0066ff] hover:bg-[#0057e0] active:bg-[#004ac2] text-white text-sm sm:text-base font-semibold shadow-md shadow-blue-600/30 transition-all cursor-pointer select-none active:scale-95 shrink-0 tracking-tight"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-[#0066ff] hover:bg-[#0057e0] active:bg-[#004ac2] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-600/25 tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all"
             title="Buy or Renew Subscription Plan"
           >
-            <svg className="w-4 h-4 sm:w-4.5 sm:h-4.5 stroke-[1.8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
-            <span>Buy Plan</span>
+            <span className="whitespace-nowrap flex items-center leading-none">Buy Plan</span>
           </button>
         </div>
       </header>

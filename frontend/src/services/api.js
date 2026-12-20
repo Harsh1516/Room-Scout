@@ -568,6 +568,11 @@ export const adminAPI = {
  method: 'PUT',
  }),
 
+ disapproveHost: (id) =>
+ request(`/enter/hosts/${id}/disapprove`, {
+ method: 'PUT',
+ }),
+
  rejectHost: (id) =>
  request(`/enter/hosts/${id}/reject`, {
  method: 'PUT',

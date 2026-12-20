@@ -7,6 +7,7 @@ import {
   getHostByEmail,
   createHost,
   approveHost,
+  disapproveHost,
   bulkApproveHosts,
   rejectHost,
   getHostGuests,
@@ -54,6 +55,7 @@ router.route('/users/:id').delete(adminLimiter, requireAdmin, validate({ params:
 router.route('/stats').get(adminLimiter, requireAdmin, getStats);
 router.route('/hosts/bulk-approve').put(adminLimiter, requireAdmin, bulkApproveHosts);
 router.route('/hosts/:id/approve').put(adminLimiter, requireAdmin, validate({ params: idParamSchema }), approveHost);
+router.route('/hosts/:id/disapprove').put(adminLimiter, requireAdmin, validate({ params: idParamSchema }), disapproveHost);
 router.route('/hosts/:id/reject').put(adminLimiter, requireAdmin, validate({ params: idParamSchema }), rejectHost);
 router.route('/hosts/:id').delete(adminLimiter, requireAdmin, validate({ params: idParamSchema }), deleteHost);
 router.route('/hosts').get(adminLimiter, requireAdmin, getHosts).post(protect, createHost);

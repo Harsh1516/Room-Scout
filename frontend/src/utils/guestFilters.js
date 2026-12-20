@@ -129,3 +129,36 @@ export const isPaidGuest = (g) => {
 
  return isConfirmedOffline && hasValidAmount;
 };
+
+/**
+ * Matches a host guest/booking record against a search query by guest name,
+ * phone number, room number/type, booking reference ID, or entry pass code
+ * (supporting both compact "12345678" and spaced/dashed "1234 5678" formats).
+ */
+export const matchesGuestSearchQuery = (g, rawQuery) => {
+ const q = String(rawQuery || '').trim().toLowerCase();
+ if (!q) return true;
+ if (!g) return false;
+
+ const compactQ = q.replace(/[\s-]+/g, '');
+ const passCode = String(g.checkInCode || g.booking?.checkInCode || g.passCode || '').toLowerCase();
+ const compactPassCode = passCode.replace(/[\s-]+/g, '');
+
+ if (passCode.includes(q) || (compactQ && compactPassCode.includes(compactQ))) {
+  return true;
+ }
+
+ return [
+  g.userName,
+  g.fullName,
+  g.guestName,
+  g.userPhone,
+  g.phone,
+  g.guestPhone,
+  g.roomNumber,
+  g.roomType,
+  g.bookingId,
+  g.bookingReferenceId,
+  g._id,
+ ].some((val) => String(val || '').toLowerCase().includes(q));
+};

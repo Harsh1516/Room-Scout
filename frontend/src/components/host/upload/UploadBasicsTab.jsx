@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { User, Phone, Mail, Building, Building2, Home, DoorOpen } from 'lucide-react';
+import { User, Phone, Mail, Building, Building2, Home, DoorOpen, BedDouble } from 'lucide-react';
 
 const PROPERTY_TYPES = [
   {
@@ -11,6 +11,11 @@ const PROPERTY_TYPES = [
     label: 'Hotel',
     desc: 'Private hospitality suites & rooms',
     icon: Building2,
+  },
+  {
+    label: 'HomeStay',
+    desc: 'Private homestay rooms & hosted stays',
+    icon: BedDouble,
   },
   {
     label: 'Flat',
@@ -205,11 +210,11 @@ export function UploadBasicsTab({
                   }}
                   placeholder="Host Name *"
                   className={`w-full min-h-[50px] sm:min-h-[52px] pl-11 md:pl-10 pr-4 rounded-xl border text-base focus:outline-none transition-all
-                    max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
-                    md:bg-slate-50/70 md:border-slate-200 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                    max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                    md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
                     fieldErrors.name
                       ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-500/10'
-                      : ''
+                      : 'border-slate-300/80 md:border-slate-200'
                   }`}
                 />
               </div>
@@ -245,11 +250,11 @@ export function UploadBasicsTab({
                   }}
                   placeholder="Mobile Number *"
                   className={`w-full min-h-[50px] sm:min-h-[52px] pl-19 md:pl-17 pr-4 rounded-xl border text-base focus:outline-none transition-all
-                    max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
-                    md:bg-slate-50/70 md:border-slate-200 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                    max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                    md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
                     fieldErrors.phone
                       ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-500/10'
-                      : ''
+                      : 'border-slate-300/80 md:border-slate-200'
                   }`}
                 />
               </div>
@@ -301,11 +306,11 @@ export function UploadBasicsTab({
               }}
               placeholder="Property Name *"
               className={`w-full h-11 sm:h-11.5 md:h-10 px-4 md:px-3.5 rounded-xl border text-[14px] sm:text-base md:text-xs focus:outline-none transition-all
-                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:border-0 max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
-                md:bg-slate-50/70 md:border-slate-200 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
                 fieldErrors.propertyName
                   ? 'border-rose-400/60 focus:border-rose-400/60 ring-2 ring-rose-500/20 bg-rose-500/10'
-                  : ''
+                  : 'border-slate-300/80 md:border-slate-200'
               }`}
             />
             {fieldErrors.propertyName && (
@@ -320,16 +325,17 @@ export function UploadBasicsTab({
             </label>
             <motion.div
               onPanEnd={handleCategoryPanEnd}
-              className={`relative w-full rounded-[28px] sm:rounded-3xl md:rounded-2xl p-1.5 border grid grid-cols-4 gap-0 select-none overflow-hidden touch-pan-y transition-colors ${
+              className={`relative w-full rounded-[28px] sm:rounded-3xl md:rounded-2xl p-1.5 border grid grid-cols-6 sm:grid-cols-5 gap-0 select-none overflow-hidden touch-pan-y transition-colors ${
                 fieldErrors.propertyType
                   ? 'bg-rose-50/50 border-rose-300/80 ring-2 ring-rose-500/10'
                   : 'max-md:bg-slate-200/50 max-md:backdrop-blur-sm max-md:border-slate-300/60 md:bg-slate-100/80 md:border-slate-200/90 shadow-inner md:shadow-xs'
               }`}
               style={{ WebkitTapHighlightColor: 'transparent' }}
             >
-              {PROPERTY_TYPES.map((pt) => {
+              {PROPERTY_TYPES.map((pt, idx) => {
                 const isSelected = formData.propertyType === pt.label;
                 const IconComp = pt.icon;
+                const mobileSpanClass = idx >= 3 ? 'col-span-3 sm:col-span-1' : 'col-span-2 sm:col-span-1';
 
                 return (
                   <button
@@ -345,7 +351,7 @@ export function UploadBasicsTab({
                         });
                       }
                     }}
-                    className="relative min-h-[84px] sm:min-h-0 sm:aspect-auto sm:py-4 md:py-2.5 p-1 sm:p-3 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 md:gap-1.5 rounded-[22px] sm:rounded-[22px] md:rounded-xl cursor-pointer select-none transition-colors group z-10 outline-none focus:outline-none"
+                    className={`relative min-h-[84px] sm:min-h-0 sm:aspect-auto sm:py-4 md:py-2.5 p-1 sm:p-2 md:p-2 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 md:gap-1.5 rounded-[22px] sm:rounded-[22px] md:rounded-xl cursor-pointer select-none transition-colors group z-10 outline-none focus:outline-none ${mobileSpanClass}`}
                     style={{ WebkitTapHighlightColor: 'transparent' }}
                   >
                     {/* Sliding Window Highlight Pill/Card */}

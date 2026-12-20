@@ -13,6 +13,11 @@ const ALL_CATEGORIES = [
  matchTypes: ['hotel'],
  },
  {
+ id: 'homestay',
+ title: 'HomeStay',
+ matchTypes: ['homestay', 'home stay', 'home_stay'],
+ },
+ {
  id: 'flats',
  title: 'Flat',
  matchTypes: ['flat'],
@@ -41,6 +46,15 @@ function renderCategoryIcon(id) {
  <path d="M10 10h4" />
  <path d="M10 14h4" />
  <path d="M10 18h4" />
+ </svg>
+ );
+ case 'homestay':
+ return (
+ <svg className="w-5 h-5 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+ <path d="M3 10.5 12 3l9 7.5" />
+ <path d="M5 9.5V21h14V9.5" />
+ <path d="M9 21v-5a3 3 0 0 1 6 0v5" />
+ <path d="M12 10h.01" />
  </svg>
  );
  case 'flats':

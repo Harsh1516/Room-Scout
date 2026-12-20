@@ -87,9 +87,12 @@ export function calculateSubscriptionPlans({
   const validRates = {
     PG: 10,
     Hotel: 50,
+    HomeStay: 50,
     Flat: 25,
     'Independent Room': 20,
-    ...(propertyPricing || {}),
+    ...Object.fromEntries(
+      Object.entries(propertyPricing || {}).filter(([, v]) => v !== undefined && v !== null)
+    ),
   };
 
   // Find matching rate (case-insensitive fallback)
@@ -327,6 +330,7 @@ export async function getSubscriptionPlans(req, res, next) {
       propertyPricing: settings.propertyPricing || {
         PG: 10,
         Hotel: 50,
+        HomeStay: 50,
         Flat: 25,
         'Independent Room': 20,
       },
