@@ -129,18 +129,18 @@ export function MonthOccupantsListModal({
 
  {/* Occupants List Body */}
  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-0 bg-white">
- <div className="flex items-center justify-between gap-2 w-full pb-1 text-xs leading-tight font-semibold">
- <span className="font-medium text-xs text-slate-600 truncate">
+ <div className="flex items-center justify-between gap-2 w-full pb-1 text-[15px] leading-tight font-semibold">
+ <span className="font-medium text-[15px] text-slate-600 truncate">
  {cleanRoomName || 'Room'}{roomTypeDisplay ? ` • ${roomTypeDisplay}` : ''}
  </span>
- <span className="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
+ <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
  {isLoading ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
  </span>
  </div>
  {isLoading ? (
  <DotGridWaveLoader fullScreen={false} className="min-h-[220px]" />
  ) : occupants.length === 0 ? (
- <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400 space-y-1">
+ <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl text-[15px] text-slate-400 space-y-1">
  <div>No occupants booked for this room yet.</div>
  </div>
  ) : (
@@ -167,11 +167,11 @@ export function MonthOccupantsListModal({
  title={`Click to open Resident ID Pass for ${name}`}
  >
  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
- <h4 className="text-[14.5px] sm:text-[15.5px] font-medium text-[#1f1b16] group-hover:text-[#1f1b16] transition-colors truncate leading-snug">
+ <h4 className="text-[15px] sm:text-base font-semibold text-[#1f1b16] group-hover:text-[#1f1b16] transition-colors truncate leading-snug">
  {name}
  </h4>
  <div className="flex items-center justify-center px-1">
- <span className={`text-[10px] sm:text-[10.5px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${
+ <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
  isOnline
  ? 'text-purple-600 bg-purple-50/80 border-purple-200/80'
  : 'text-[#9c6644] bg-[#9c6644]/10 border-[#9c6644]/25'
@@ -181,7 +181,7 @@ export function MonthOccupantsListModal({
  </div>
  <div className="flex justify-end items-center">
  {paid > 0 ? (
- <span className="text-[13.5px] sm:text-[14.5px] font-medium text-emerald-600 tracking-tight leading-none">
+ <span className="text-[21px] sm:text-[23px] font-extrabold text-emerald-600 tracking-tight tabular-nums leading-none">
  {`₹${paid.toLocaleString('en-IN')}`}
  </span>
  ) : (
@@ -191,12 +191,12 @@ export function MonthOccupantsListModal({
  </div>
 
  <div className="flex items-center justify-between gap-2 mt-1.5">
- <div className="text-[11.5px] sm:text-xs font-medium text-slate-500 truncate min-w-0">
+ <div className="text-[15px] font-medium text-slate-500 truncate min-w-0">
  {stayMonths}
  </div>
- <span className="text-[13.5px] sm:text-[14.5px] font-medium text-amber-600 flex items-center transition-colors group-hover:text-amber-700 leading-none whitespace-nowrap shrink-0">
+ <span className="text-[15px] font-semibold text-amber-600 flex items-center transition-colors group-hover:text-amber-700 leading-none whitespace-nowrap shrink-0">
  <span>View Pass</span>
- <span className="text-[16px] sm:text-[17px] font-medium ml-0.5 leading-none">›</span>
+ <span className="text-[18px] font-medium ml-0.5 leading-none">›</span>
  </span>
  </div>
  </div>
@@ -245,7 +245,7 @@ export function MonthOccupantsListModal({
  <button
  type="button"
  onClick={onBookOpenSlot}
- className="w-auto shrink-0 h-13 sm:h-14 px-6 sm:px-7 rounded-full font-medium text-[15px] sm:text-[16px] shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#0f766e] hover:bg-emerald-500 text-white shadow-emerald-700/25"
+ className="w-auto shrink-0 min-h-[48px] px-7 rounded-full font-semibold text-[15px] shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#0f766e] hover:bg-emerald-500 text-white shadow-emerald-700/25"
  >
  Book Bed
  </button>

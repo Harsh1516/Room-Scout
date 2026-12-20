@@ -550,18 +550,18 @@ export function HostScheduleCalendar({
 						<button
 							type="button"
 							onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
-							className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full font-medium text-xs sm:text-[13.5px] shadow-sm border transition-all active:scale-95 cursor-pointer shrink-0 ${
+							className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full font-semibold text-[15px] shadow-sm border transition-all active:scale-95 cursor-pointer shrink-0 ${
 								forceLight
 									? 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
 									: 'max-xl:bg-white max-xl:hover:bg-slate-50 max-xl:text-slate-800 max-xl:border-slate-200 xl:bg-white/15 xl:hover:bg-white/25 xl:text-white xl:border-white/25'
 							}`}
 							title="View occupants for this room"
 						>
-							<span className="material-symbols-outlined text-[16px] sm:text-[17px]">group</span>
+							<span className="material-symbols-outlined text-[18px]">group</span>
 							<span className="leading-none tracking-tight">Occupant</span>
 							{roomOccupantsList.length > 0 && (
 								<span
-									className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono font-semibold inline-flex items-center justify-center leading-none ${
+									className={`min-w-[20px] h-[20px] px-1 rounded-full text-[11px] font-mono font-semibold inline-flex items-center justify-center leading-none ${
 										forceLight
 											? 'bg-slate-900 text-white'
 											: 'max-xl:bg-slate-900 max-xl:text-white xl:bg-white/25 xl:text-white'
@@ -575,10 +575,10 @@ export function HostScheduleCalendar({
 						<button
 							type="button"
 							onClick={onOpenAddGuestModal}
-							className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#1f1b16] hover:bg-black text-white font-medium text-xs sm:text-[13.5px] shadow-sm border border-white/20 transition-all active:scale-95 cursor-pointer shrink-0"
+							className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-[#1f1b16] hover:bg-black text-white font-semibold text-[15px] shadow-sm border border-white/20 transition-all active:scale-95 cursor-pointer shrink-0"
 							title="Add a new guest to this room"
 						>
-							<span className="material-symbols-outlined text-[17px] sm:text-[18px] text-emerald-400 font-medium">person_add</span>
+							<span className="material-symbols-outlined text-[18px] text-emerald-400 font-medium">person_add</span>
 							<span className="leading-none tracking-tight">Add Guest</span>
 						</button>
 					</div>
@@ -587,7 +587,7 @@ export function HostScheduleCalendar({
 		</div>
 		)}
 
-		<div className={`px-1.5 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold w-full ${forceLight ? 'text-[#0b0b0b]' : 'max-xl:text-[#0b0b0b] xl:text-white'}`}>
+		<div className={`px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold w-full ${forceLight ? 'text-[#0b0b0b]' : 'max-xl:text-[#0b0b0b] xl:text-white'}`}>
 
 		{/* User Request Display-Only Banner */}
  <AnimatePresence initial={false} mode="sync">
@@ -1054,7 +1054,7 @@ export function HostScheduleCalendar({
  )}
 
  <div className={`flex flex-col w-full bg-transparent border-0 shadow-none p-0 ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}>
- <div className={`grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3 pt-0.5 select-none ${forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'}`}>
+ <div className={`grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none ${forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'}`}>
  {WEEKDAYS.map((wd) => (
  <span key={wd}>{wd}</span>
  ))}
@@ -1081,6 +1081,16 @@ export function HostScheduleCalendar({
  const rowDividerClass = forceLight
  ? 'border-b border-slate-200/80'
  : 'border-b border-slate-200/80 xl:border-white/15';
+ const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
+ const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
+ const dateBarHeightClass = 'h-14 sm:h-15.5';
+ const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
+ if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
+ if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
+ if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
+ if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
+ return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
+ };
 
  return (
  <motion.div
@@ -1098,7 +1108,7 @@ export function HostScheduleCalendar({
  {leadingBlanks.map((_, bIdx) => (
  <div
  key={`blank-${bIdx}`}
- className={`flex items-center justify-center h-16 sm:h-[70px] w-full ${bIdx < lastRowStartIdx ? rowDividerClass : ''}`}
+ className={`flex items-center justify-center ${rowCellHeightClass} w-full ${bIdx < lastRowStartIdx ? rowDividerClass : ''}`}
  />
  ))}
 
@@ -1199,29 +1209,19 @@ export function HostScheduleCalendar({
  ? 'border-red-500 animate-red-white-border z-10'
  : 'border-orange-500';
 
- let capsuleTrack = 'mx-auto w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full aspect-square shrink-0';
- if (isBooked || isBlinkingUserDay) {
- if ((hasPrevInRow || wrapsFromPrevRow) && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-none border-y-2 ${lightBorderTone}`;
- } else if ((hasPrevInRow || wrapsFromPrevRow) && !hasNextInRow) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-r-full rounded-l-none border-y-2 border-r-2 ${lightBorderTone}`;
- } else if (!hasPrevInRow && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-l-full rounded-r-none border-y-2 border-l-2 ${lightBorderTone}`;
- } else {
- capsuleTrack = `w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full mx-auto border-2 ${lightBorderTone} aspect-square shrink-0`;
- }
- } else if (isUserReqSelected) {
- const reqBorderClass = 'border-sky-400';
- if ((hasPrevInRow || wrapsFromPrevRow) && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-none border-y-2 ${reqBorderClass}`;
- } else if ((hasPrevInRow || wrapsFromPrevRow) && !hasNextInRow) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-r-full rounded-l-none border-y-2 border-r-2 ${reqBorderClass}`;
- } else if (!hasPrevInRow && (hasNextInRow || wrapsToNextRow)) {
- capsuleTrack = `w-full h-12.5 sm:h-13 rounded-l-full rounded-r-none border-y-2 border-l-2 ${reqBorderClass}`;
- } else {
- capsuleTrack = `w-12.5 h-12.5 sm:w-13 sm:h-13 max-w-[96%] rounded-full mx-auto border-2 ${reqBorderClass} aspect-square shrink-0`;
- }
- }
+ const capsuleTrack = isBooked || isBlinkingUserDay
+ ? buildCapsuleTrackClass(lightBorderTone, {
+ isRange: true,
+ hasPrev: hasPrevInRow || wrapsFromPrevRow,
+ hasNext: hasNextInRow || wrapsToNextRow,
+ })
+ : isUserReqSelected
+ ? buildCapsuleTrackClass('border-sky-400', {
+ isRange: true,
+ hasPrev: hasPrevInRow || wrapsFromPrevRow,
+ hasNext: hasNextInRow || wrapsToNextRow,
+ })
+ : buildCapsuleTrackClass();
 
  const capsuleBg = isBlinkingUserDay
  ? 'bg-white text-slate-900 font-semibold'
@@ -1245,7 +1245,7 @@ export function HostScheduleCalendar({
  const hasRowDivider = gridCellIdx < lastRowStartIdx;
 
  return (
- <div key={slot.fullISO} className={`flex items-center justify-center h-16 sm:h-[70px] relative w-full ${hasRowDivider ? rowDividerClass : ''} ${boundaryGap}`}>
+ <div key={slot.fullISO} className={`flex items-center justify-center ${rowCellHeightClass} relative w-full ${hasRowDivider ? rowDividerClass : ''} ${boundaryGap}`}>
  <button
  type="button"
  disabled={!isBooked && (!isPropertyApproved || !isRoomSavedToDb || isUserRequestSelection)}
@@ -1266,13 +1266,13 @@ export function HostScheduleCalendar({
  : isUserRequestSelection
 										? `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
 										: isSelected
-										? 'bg-white text-[#1f1b16] font-normal cursor-pointer border-2 border-white rounded-full z-10'
+										? 'bg-emerald-600 text-white font-normal cursor-pointer border-2 border-emerald-600 rounded-full z-10 shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 hover:border-emerald-700 transition-colors'
 										: `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
  }`}
  >
  <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
  isSelected && !isUserRequestSelection
- ? 'text-[#1f1b16]'
+ ? 'text-white'
  : isBooked && !isBlinkingUserDay && !isThisSlotSelectedGuest && !forceLight
  ? 'text-orange-700'
  : forceLight

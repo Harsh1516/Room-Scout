@@ -92,13 +92,24 @@ function resolvePendingDateRange({ isMonthly, pendingBooking, requestedSet, upco
  */
 export function formatRangeSummary(details, isMonthly) {
   if (!details) return '';
-  const normalizePart = (val) =>
-    isMonthly && val ? String(val).replace(/^\d+(?:st|nd|rd|th)?\s+/i, '').trim() : val;
+  const normalizePart = (val) => {
+    if (!val) return '';
+    const str = String(val).trim();
+    if (isMonthly) {
+      return str.replace(/^\d+(?:st|nd|rd|th)?\s+/i, '').trim();
+    }
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    }
+    const noWeekday = str.replace(/^[A-Za-z]{3},\s*/, '').replace(/\s+\d{4}$/, '').trim();
+    const m = noWeekday.match(/^([A-Za-z]{3})\s+(\d{1,2})$/);
+    return m ? `${m[2]} ${m[1]}` : noWeekday;
+  };
   const startLabel = normalizePart(details.checkInDate);
   const endLabel = normalizePart(details.checkOutDate);
   if (startLabel && endLabel) {
-    const separator = isMonthly ? ' - ' : ' → ';
-    return startLabel === endLabel ? startLabel : `${startLabel}${separator}${endLabel}`;
+    return startLabel === endLabel ? startLabel : `${startLabel} - ${endLabel}`;
   }
   return details.durationLabel || '';
 }

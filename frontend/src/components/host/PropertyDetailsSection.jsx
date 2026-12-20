@@ -91,6 +91,38 @@ export function PropertyDetailsSection({
       ? allGuests
       : (Array.isArray(guests) ? guests : []);
 
+    let avgRespMs = hostProperty?.hostAvgResponseMs;
+    let avgRespCount = Number(hostProperty?.hostResponseCount || 0);
+    if (typeof avgRespMs !== 'number' || !Number.isFinite(avgRespMs) || avgRespCount <= 0) {
+      const diffs = allGuestsList
+        .filter((b) => b && b.approvedAt && b.createdAt && (b.bookingSource === 'ONLINE' || b.isOnline === true || (b.source === 'booking' && b.bookingSource !== 'OFFLINE_HOST')))
+        .map((b) => new Date(b.approvedAt).getTime() - new Date(b.createdAt).getTime())
+        .filter((d) => Number.isFinite(d) && d >= 0 && d <= 7 * 24 * 60 * 60 * 1000);
+      if (diffs.length > 0) {
+        avgRespMs = diffs.reduce((sum, d) => sum + d, 0) / diffs.length;
+        avgRespCount = diffs.length;
+      }
+    }
+    let responseTimeText = 'New Host';
+    if (typeof avgRespMs === 'number' && Number.isFinite(avgRespMs) && avgRespMs >= 0 && avgRespCount > 0) {
+      if (avgRespMs < 60_000) {
+        responseTimeText = '< 1 min';
+      } else {
+        const mins = Math.round(avgRespMs / 60_000);
+        if (mins < 60) {
+          responseTimeText = `~${mins} ${mins === 1 ? 'min' : 'mins'}`;
+        } else {
+          const hrs = Math.round(avgRespMs / 3_600_000);
+          if (hrs < 24) {
+            responseTimeText = `~${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`;
+          } else {
+            const days = Math.round(avgRespMs / 86_400_000);
+            responseTimeText = `~${days} ${days === 1 ? 'day' : 'days'}`;
+          }
+        }
+      }
+    }
+
     const now = new Date();
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -170,6 +202,8 @@ export function PropertyDetailsSection({
       offlineCount: offlineBookings.length,
       totalBookingsCount: sourceGuests.length,
       categoryBreakdown,
+      responseTimeText,
+      responseTimeMeasured: avgRespCount > 0,
     };
   }, [hostProperty, guests, allGuests, activePaidUsers]);
 
@@ -198,8 +232,8 @@ export function PropertyDetailsSection({
               </p>
             )}
 
-            {/* Category and Rating (Unboxed) */}
-            <div className="flex items-center gap-3.5 mt-3.5 pb-4 border-b border-slate-200/70">
+            {/* Category, Rating, and Host Response Time (Unboxed) */}
+            <div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 mt-3.5 pb-4 border-b border-slate-200/70">
               <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
                 <svg className="w-[17px] h-[17px] text-slate-800 fill-current shrink-0" viewBox="0 0 24 24">
                   <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
@@ -210,6 +244,17 @@ export function PropertyDetailsSection({
               <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
                 <span className="text-amber-500 text-[17px] leading-none">★</span>
                 <span>{rating}</span>
+              </div>
+              <span className="text-slate-300 text-base">&bull;</span>
+              <div
+                className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight"
+                title="Average time taken to approve online booking requests"
+              >
+                <svg className={`w-4 h-4 shrink-0 ${analytics.responseTimeMeasured ? 'text-emerald-600' : 'text-slate-400'}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+                </svg>
+                <span>{analytics.responseTimeText}</span>
               </div>
             </div>
 
