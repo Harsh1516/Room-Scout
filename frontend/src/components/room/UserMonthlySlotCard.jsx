@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useRef, useLayoutEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { groupDaysByMonth } from '../../utils/dateUtils';
 import { PersonOccupancyGrid } from '../common/PersonOccupancyGrid';
 import { isPerPersonPricing } from '../../utils/priceUtils';
@@ -38,31 +38,6 @@ export function UserMonthlySlotCard({
 }) {
   const monthGroups = useMemo(() => groupDaysByMonth(upcomingWeek), [upcomingWeek]);
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
-
-  const calendarCardRef = useRef(null);
-  const calendarGridContentRef = useRef(null);
-  const [calendarGridHeight, setCalendarGridHeight] = useState('auto');
-
-  useLayoutEffect(() => {
-    if (!calendarGridContentRef.current) return;
-    const el = calendarGridContentRef.current;
-
-    const measureHeight = () => {
-      const h = el.offsetHeight;
-      if (h > 0) {
-        setCalendarGridHeight(h);
-      }
-    };
-
-    measureHeight();
-
-    const ro = new ResizeObserver(() => {
-      measureHeight();
-    });
-    ro.observe(el);
-
-    return () => ro.disconnect();
-  }, [selectedMonthIdx, monthGroups]);
 
   const sortedSelected = useMemo(() => {
     return isMonthly
@@ -184,36 +159,31 @@ export function UserMonthlySlotCard({
 
 
   return (
-    <motion.div
-      ref={calendarCardRef}
-      layout="position"
-      transition={{
-        layout: { duration: 0.36, ease: [0.25, 1, 0.5, 1] },
-      }}
+    <div
       className="w-full flex flex-col bg-transparent border-0 rounded-none shadow-none overflow-visible select-none host-page-scope host-font-scope font-body-md antialiased"
     >
-      {/* Desktop % Full pill */}
-      {!isMonthly && selectedRoomFreeStat && (() => {
-        const pct = selectedRoomFreeStat.percentFull ?? Math.max(0, 100 - (selectedRoomFreeStat.percentFree ?? 0));
-        return (
-          <div className="hidden md:flex justify-end pt-3 px-5">
-            <span className="h-8 sm:h-9 px-3.5 sm:px-4 text-[14px] sm:text-[15px] rounded-full font-bold tracking-tight text-white bg-[#1a74e8] flex items-center select-none shadow-sm">
-              {pct}% Full
-            </span>
-          </div>
-        );
-      })()}
-
-      <div className="w-full px-3 sm:px-4 md:px-0 pb-3.5 sm:pb-4 pt-1 sm:pt-2 flex flex-col gap-2.5">
-        {/* Lower Tab Heading: Centered Room Number with Fully Rounded Border (Room No. in black, 101 in gray) */}
-        <div className="flex items-center justify-center text-center w-full py-1.5 sm:py-2">
-          <div className="inline-flex items-center justify-center px-5 sm:px-6 py-1.5 sm:py-2 rounded-full border border-slate-300 bg-white shadow-2xs select-none">
-            <h2 className="text-[17px] sm:text-xl md:text-[22px] font-black tracking-tight leading-none flex items-center gap-1.5">
+      {/* Centered Room No. Banner matching HostScheduleCalendar */}
+      <div className="px-2.5 sm:px-4 pt-3 sm:pt-3.5 pb-2.5 border-b border-slate-100 relative z-10 w-full">
+        <div className="flex items-center justify-center relative w-full gap-2">
+          <div className="inline-flex items-center justify-center py-0.5 select-none min-w-0">
+            <h2 className="text-[17px] sm:text-lg md:text-xl font-black tracking-tight leading-none flex items-center gap-1.5 truncate">
               <span className="text-black">Room No.</span>
               <span className="text-slate-400 font-semibold">{cleanRoomNum || (roomDisplay || 'Room')}</span>
             </h2>
           </div>
+
+          {!isMonthly && selectedRoomFreeStat && (() => {
+            const pct = selectedRoomFreeStat.percentFull ?? Math.max(0, 100 - (selectedRoomFreeStat.percentFree ?? 0));
+            return (
+              <span className="hidden md:flex md:absolute md:right-0 h-8 sm:h-9 px-3.5 sm:px-4 text-[13.5px] sm:text-[14.5px] rounded-full font-bold tracking-tight text-white bg-[#1a74e8] items-center select-none shadow-sm shrink-0">
+                {pct}% Full
+              </span>
+            );
+          })()}
         </div>
+      </div>
+
+      <div className="w-full px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold text-[#0b0b0b]">
 
         {/* Schedule Matrix */}
         {isMonthly ? (
@@ -305,10 +275,10 @@ export function UserMonthlySlotCard({
               </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            {/* Month Filter Pill Buttons (with smooth spring active pill) */}
-            {monthGroups.length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <>
+            {/* Month Filter Pill Buttons matching HostScheduleCalendar */}
+            {monthGroups.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-2">
                 {monthGroups.map((group, gIdx) => {
                   const isCurrent = selectedMonthIdx === gIdx;
                   return (
@@ -316,22 +286,22 @@ export function UserMonthlySlotCard({
                       key={group.monthYear}
                       type="button"
                       onClick={() => setSelectedMonthIdx(gIdx)}
-                      className="relative min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap outline-none select-none transition-colors inline-flex items-center justify-center"
+                      className="relative px-5 sm:px-6 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[15px] cursor-pointer whitespace-nowrap outline-none select-none transition-colors"
                     >
                       {isCurrent && (
                         <motion.span
                           layoutId="activeMonthSchedulePill"
-                          className="absolute inset-0 rounded-full bg-[#00e599] shadow-xs shadow-[#00e599]/20 z-0"
+                          className="absolute inset-0 rounded-full bg-[#c0c1ff] shadow-sm shadow-[#c0c1ff]/30 z-0"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         />
                       )}
                       {!isCurrent && (
-                        <span className="absolute inset-0 rounded-full bg-slate-50 border border-slate-200 z-0" />
+                        <span className="absolute inset-0 rounded-full bg-slate-100 border border-slate-200/80 z-0" />
                       )}
                       <span className={`relative z-10 transition-colors ${
                         isCurrent
-                          ? 'text-[#071320] font-bold'
-                          : 'text-slate-600 hover:text-slate-900 font-semibold'
+                          ? 'text-[#07006c] font-medium'
+                          : 'text-slate-600 hover:text-[#1f1b16] font-medium'
                       }`}>
                         {group.monthYear}
                       </span>
@@ -341,49 +311,47 @@ export function UserMonthlySlotCard({
               </div>
             )}
 
-            {/* Calendar Box (Exact Pic 1 Design) */}
-            <div className="flex flex-col rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white shadow-2xs p-3 sm:p-3.5">
-              <div className="grid grid-cols-7 text-center text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider pb-2 select-none">
+            {/* Open Matrix Calendar matching HostScheduleCalendar */}
+            <div className="flex flex-col w-full bg-transparent border-0 shadow-none p-0 text-slate-900">
+              <div className="grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none text-slate-500">
                 {WEEKDAYS.map((wd) => (
                   <span key={wd}>{wd}</span>
                 ))}
               </div>
 
-              <motion.div
-                initial={false}
-                animate={{ height: calendarGridHeight }}
-                transition={{
-                  height: { type: 'spring', stiffness: 280, damping: 28, mass: 0.85 },
-                }}
-                className="overflow-hidden relative w-full"
-              >
-                <div ref={calendarGridContentRef} className="w-full relative pb-2 sm:pb-2.5">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    {(() => {
-                      const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
-                      if (!activeGroup) return null;
+              <div className="relative w-full">
+                <div className="w-full relative pb-2.5 sm:pb-3 min-h-[346px] sm:min-h-[380px]">
+                  {(() => {
+                    const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
+                    if (!activeGroup) return null;
 
-                      const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
-                      const leadingBlanks = Array.from({ length: firstDayOfWeek });
+                    const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
+                    const leadingBlanks = Array.from({ length: firstDayOfWeek });
+                    const totalGridCells = leadingBlanks.length + activeGroup.days.length;
+                    const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
+                    const rowDividerClass = 'border-b border-slate-200/80';
+                    const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
+                    const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
+                    const dateBarHeightClass = 'h-14 sm:h-15.5';
+                    const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
+                      if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
+                      if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
+                      if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
+                      if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
+                      return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
+                    };
 
-                      return (
-                        <motion.div
-                          key={activeGroup.monthYear}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8, position: 'absolute', top: 0, left: 0, right: 0 }}
-                          transition={{
-                            opacity: { duration: 0.18, ease: 'easeOut' },
-                            y: { duration: 0.22, ease: [0.25, 1, 0.5, 1] },
-                          }}
-                          className="w-full"
-                        >
-                          <div className="grid grid-cols-7 gap-y-2 sm:gap-y-2.5 items-center text-center">
+                    return (
+                      <div key={activeGroup.monthYear} className="w-full">
+                          <div className="grid grid-cols-7 gap-y-0 items-center text-center">
                             {leadingBlanks.map((_, bIdx) => (
-                              <div key={`blank-${bIdx}`} className="flex items-center justify-center h-9 sm:h-9.5" />
+                              <div
+                                key={`blank-${bIdx}`}
+                                className={`flex items-center justify-center ${rowCellHeightClass} w-full ${bIdx < lastRowStartIdx ? rowDividerClass : ''}`}
+                              />
                             ))}
 
-                            {activeGroup.days.map((slot) => {
+                            {activeGroup.days.map((slot, dayIdx) => {
                               const isBooked = bookedSlotsForRoom.has(slot.fullISO);
                               const isUserSlot = isBooked && userBookedSlotsForRoom.has(slot.fullISO);
                               const isUserRequested = !isBooked && userRequestedSlotsForRoom.has(slot.fullISO);
@@ -396,67 +364,95 @@ export function UserMonthlySlotCard({
 
                               const prevBooked = bookedSlotsForRoom.has(prevDateISO);
                               const nextBooked = bookedSlotsForRoom.has(nextDateISO);
-
                               const prevIsUser = userBookedSlotsForRoom.has(prevDateISO);
                               const nextIsUser = userBookedSlotsForRoom.has(nextDateISO);
+                              const prevRequested = !prevBooked && userRequestedSlotsForRoom.has(prevDateISO);
+                              const nextRequested = !nextBooked && userRequestedSlotsForRoom.has(nextDateISO);
 
                               const isSameAsPrev = isBooked && prevBooked && (isUserSlot === prevIsUser);
                               const isSameAsNext = isBooked && nextBooked && (isUserSlot === nextIsUser);
+                              const isReqSameAsPrev = isUserRequested && prevRequested;
+                              const isReqSameAsNext = isUserRequested && nextRequested;
 
-                              const hasPrevInRow = dayOfWeek !== 0 && isSameAsPrev;
-                              const hasNextInRow = dayOfWeek !== 6 && isSameAsNext;
-                              const wrapsToNextRow = dayOfWeek === 6 && isSameAsNext;
-                              const wrapsFromPrevRow = dayOfWeek === 0 && isSameAsPrev;
+                              const connectPrev = isUserRequested ? isReqSameAsPrev : isBooked ? isSameAsPrev : false;
+                              const connectNext = isUserRequested ? isReqSameAsNext : isBooked ? isSameAsNext : false;
 
-                              let capsuleTrack = 'mx-auto w-9 h-9 sm:w-9.5 sm:h-9.5 rounded-full';
-                              if (isBooked) {
-                                if ((hasPrevInRow || wrapsFromPrevRow) && (hasNextInRow || wrapsToNextRow)) {
-                                  capsuleTrack = 'w-full h-9 sm:h-9.5 rounded-none border-y-2 border-[#38BDF8] border-l border-[#BAE6FD]';
-                                } else if ((hasPrevInRow || wrapsFromPrevRow) && !hasNextInRow) {
-                                  capsuleTrack = 'w-full h-9 sm:h-9.5 rounded-r-full rounded-l-none border-y-2 border-r-2 border-[#38BDF8] border-l border-[#BAE6FD]';
-                                } else if (!hasPrevInRow && (hasNextInRow || wrapsToNextRow)) {
-                                  capsuleTrack = 'w-full h-9 sm:h-9.5 rounded-l-full rounded-r-none border-y-2 border-l-2 border-[#38BDF8]';
-                                } else {
-                                  capsuleTrack = 'w-9 h-9 sm:w-9.5 sm:h-9.5 rounded-full mx-auto border-2 border-[#38BDF8]';
-                                }
+                              const hasPrevInRow = dayOfWeek !== 0 && connectPrev;
+                              const hasNextInRow = dayOfWeek !== 6 && connectNext;
+                              const wrapsToNextRow = dayOfWeek === 6 && connectNext;
+                              const wrapsFromPrevRow = dayOfWeek === 0 && connectPrev;
+
+                              const prevOccupied = prevBooked || prevRequested;
+                              const nextOccupied = nextBooked || nextRequested;
+                              let boundaryGap = '';
+                              if (isBooked || isUserRequested) {
+                                if (prevOccupied && !connectPrev && dayOfWeek !== 0) boundaryGap += ' pl-1';
+                                if (nextOccupied && !connectNext && dayOfWeek !== 6) boundaryGap += ' pr-1';
                               }
+
+                              const slotBorderTone = isBooked
+                                ? (isUserSlot ? 'border-[#38BDF8]' : 'border-orange-500')
+                                : 'border-sky-400';
+
+                              const capsuleTrack = isBooked || isUserRequested
+                                ? buildCapsuleTrackClass(slotBorderTone, {
+                                    isRange: true,
+                                    hasPrev: hasPrevInRow || wrapsFromPrevRow,
+                                    hasNext: hasNextInRow || wrapsToNextRow,
+                                  })
+                                : buildCapsuleTrackClass();
 
                               const capsuleBg = isBooked
                                 ? isUserSlot
-                                  ? 'bg-purple-100 text-purple-950 border border-purple-300'
-                                  : 'bg-[#E0F2FE] text-slate-900 font-bold'
+                                  ? 'bg-[#E0F2FE] text-[#1f1b16] font-semibold'
+                                  : 'bg-orange-50 text-orange-700 font-semibold'
                                 : isUserRequested
-                                ? 'bg-purple-50 text-purple-950 border border-purple-300'
+                                ? 'bg-[#E0F2FE] text-[#1f1b16] font-medium'
                                 : '';
 
                               const isCheckInDay = isBooked && !isSameAsPrev;
+                              const isReqStartDay = isUserRequested && !isReqSameAsPrev;
+                              const gridCellIdx = leadingBlanks.length + dayIdx;
+                              const hasRowDivider = gridCellIdx < lastRowStartIdx;
 
                               return (
-                                <div key={slot.fullISO} className="flex items-center justify-center h-9 sm:h-9.5 relative w-full">
+                                <div key={slot.fullISO} className={`flex items-center justify-center ${rowCellHeightClass} relative w-full ${hasRowDivider ? rowDividerClass : ''} ${boundaryGap}`}>
                                   <button
                                     type="button"
                                     disabled={isBooked || isUserRequested}
                                     onClick={() => onToggleSlotDay && onToggleSlotDay(slot.index)}
-                                    className={`flex flex-col items-center justify-center text-sm sm:text-base font-semibold select-none outline-none relative ${capsuleTrack} ${
+                                    className={`flex flex-col items-center justify-center select-none outline-none relative ${capsuleTrack} ${
                                       isBooked
                                         ? `${capsuleBg} cursor-not-allowed`
                                         : isUserRequested
                                         ? `${capsuleBg} cursor-not-allowed`
                                         : isSelected
-                                        ? 'bg-[#00e599] text-[#071320] font-black cursor-pointer shadow-md shadow-[#00e599]/20 rounded-full'
-                                        : 'text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 transition-colors cursor-pointer rounded-full'
+                                        ? 'bg-emerald-600 text-white font-normal cursor-pointer border-2 border-emerald-600 rounded-full z-10 shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 hover:border-emerald-700 transition-colors'
+                                        : 'text-slate-700 hover:bg-slate-100 flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full'
                                     }`}
                                   >
-                                    <span>{slot.dayNum}</span>
+                                    <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
+                                      isSelected
+                                        ? 'text-white'
+                                        : isBooked
+                                        ? (isUserSlot ? 'text-[#0369A1]' : 'text-orange-700')
+                                        : isUserRequested
+                                        ? 'text-[#0369A1]'
+                                        : 'text-slate-900'
+                                    }`}>{slot.dayNum}</span>
                                     {isCheckInDay ? (
                                       <span
-                                        className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1] font-mono text-[9.5px] leading-none font-bold whitespace-nowrap shadow-xs"
+                                        className={`absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs ${
+                                          isUserSlot
+                                            ? 'bg-[#0369A1] text-white border border-[#0369A1]'
+                                            : 'bg-black text-white border border-black'
+                                        }`}
                                       >
                                         {isUserSlot ? 'You' : 'Booked'}
                                       </span>
-                                    ) : isUserRequested ? (
+                                    ) : isReqStartDay ? (
                                       <span
-                                        className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-2 py-0.5 rounded-full bg-purple-100 border border-purple-300 text-purple-900 font-mono text-[9.5px] leading-none font-bold whitespace-nowrap shadow-xs"
+                                        className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1]"
                                       >
                                         Requested
                                       </span>
@@ -466,17 +462,16 @@ export function UserMonthlySlotCard({
                               );
                             })}
                           </div>
-                        </motion.div>
-                      );
-                    })()}
-                  </AnimatePresence>
+                      </div>
+                    );
+                  })()}
                 </div>
-              </motion.div>
+              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }
 

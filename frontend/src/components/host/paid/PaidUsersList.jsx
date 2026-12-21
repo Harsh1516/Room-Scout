@@ -22,6 +22,8 @@ const ResidentIdPassModal = lazy(() =>
 
 import { isOnlineGuest, isPaidGuest, matchesGuestSearchQuery } from '../../../utils/guestFilters';
 export { isOnlineGuest, isPaidGuest };
+import { usePaidUsersActions } from './usePaidUsersActions';
+import { ResetRevenueModal } from './ResetRevenueModal';
 
 // Extract sortable epoch timestamp so paid records always sort newest-to-oldest
 const getRecordTimestamp = (g) => {
@@ -72,51 +74,6 @@ export function PaidUsersList({
  const [sectionFilter, setSectionFilter] = useState('ONLINE');
  const [direction, setDirection] = useState(1);
  const [currentPage, setCurrentPage] = useState(0);
- const [actionLoadingId, setActionLoadingId] = useState(null);
- const [confirmCheckoutId, setConfirmCheckoutId] = useState(null);
- const [showResetModal, setShowResetModal] = useState(false);
- const [isResettingRevenue, setIsResettingRevenue] = useState(false);
-
- // Revenue Reset State with Stay DB settings as primary source and localStorage fallback
- const storageKey = `stayin_rev_reset_${hostProperty?._id || 'default'}`;
- const [localRevenueReset, setLocalRevenueReset] = useState(() => {
- try {
- const saved = localStorage.getItem(storageKey);
- if (saved) return JSON.parse(saved);
- } catch {
- // fallback
- }
- return null;
- });
-
- const revenueReset = useMemo(() => {
- const remote = hostProperty?.revenueResetSettings;
- if (remote !== undefined) {
- return remote?.resetAt ? remote : null;
- }
- return localRevenueReset?.resetAt ? localRevenueReset : null;
- }, [hostProperty?.revenueResetSettings, localRevenueReset]);
-
- // Modal occupant state
- const [selectedOccupantForModal, setSelectedOccupantForModal] = useState(null);
- const [slotModalGuest, setSlotModalGuest] = useState(null);
- const [settleBalanceGuest, setSettleBalanceGuest] = useState(null);
- const [isModalEditing, setIsModalEditing] = useState(false);
- const [modalName, setModalName] = useState('');
- const [modalPhone, setModalPhone] = useState('');
- const [modalEmail, setModalEmail] = useState('');
- const [modalPaidAmount, setModalPaidAmount] = useState('');
- const [modalGender, setModalGender] = useState('Male');
- const {
-   previewUrl: aadharPreviewUrl,
-   errorMessage: aadharErrorMsg,
-   loadingId: aadharLoadingId,
-   openForRecord: openAadharPhoto,
-   close: closeAadharLightbox,
- } = useAadharPhotoViewer();
- const [isSavingModalOccupant, setIsSavingModalOccupant] = useState(false);
- const [confirmModalDelete, setConfirmModalDelete] = useState(false);
- const [isRemovingModalOccupant, setIsRemovingModalOccupant] = useState(false);
 
  const switchTab = (tab) => {
  if (tab === sectionFilter) return;
@@ -305,468 +262,62 @@ export function PaidUsersList({
  }, [currentGuests, validPage]);
 
  // Instant Check-In Action (auto-settles remaining due balance as completed payment)
- const handleMarkCheckIn = async (booking) => {
- const bookingId = booking?.bookingId || booking?._id || booking?.bookingReferenceId;
- if (!bookingId) return;
- setActionLoadingId(bookingId);
- try {
- const targetId =
- booking._id && /^[0-9a-fA-F]{24}$/.test(booking._id)
- ? booking._id
- : !String(bookingId).startsWith('res_')
- ? bookingId
- : '';
- const res = targetId
- ? await bookingsAPI.updateBookingStatus(targetId, {
- status: 'CHECKED_IN',
- collectRemainingBalance: true,
- })
- : null;
- const serverBooking = res?.booking || null;
- setGuests((prev) =>
- prev.map((item) => {
- const itemId = String(item._id || '');
- const itemBookingId = String(item.bookingId || '');
- const bookingTargetId = String(booking._id || booking.bookingId || '');
- const match =
- (bookingTargetId && (itemId === bookingTargetId || itemBookingId === bookingTargetId)) ||
- (item.bookingReferenceId && item.bookingReferenceId === booking.bookingReferenceId);
- if (!match) return item;
- const totalAmt = Math.max(0, Number(serverBooking?.totalAmount ?? item.totalAmount ?? 0));
- return {
- ...item,
- ...(serverBooking || {}),
- bookingId: serverBooking?._id || item.bookingId,
- status: 'CHECKED_IN',
- paymentStatus: serverBooking?.paymentStatus || 'PAID',
- paidAmount: serverBooking?.paidAmount !== undefined ? serverBooking.paidAmount : totalAmt,
- balanceDue: serverBooking?.balanceDue !== undefined ? serverBooking.balanceDue : 0,
- };
- })
- );
- if (hostProperty?._id) broadcastStayUpdate(hostProperty._id);
- ['stayhub_slots_updated', 'stayhub_rooms_updated', 'stayhub_admin_sync'].forEach((e) =>
- window.dispatchEvent(new CustomEvent(e, { detail: { sender: 'HostDashboard' } }))
- );
- localStorage.setItem('stayhub_admin_sync_ts', String(Date.now()));
- showToast('Guest checked in', 'success');
- refreshGuests();
- } catch (err) {
- showToast(err?.message || 'Check-in failed', 'error');
- } finally {
- setActionLoadingId(null);
- }
- };
+  const {
+    actionLoadingId,
+    confirmCheckoutId,
+    setConfirmCheckoutId,
+    showResetModal,
+    setShowResetModal,
+    isResettingRevenue,
+    localRevenueReset,
+    revenueReset,
+    aadharPreviewUrl,
+    aadharErrorMsg,
+    aadharLoadingId,
+    openAadharPhoto,
+    closeAadharLightbox,
+    selectedOccupantForModal,
+    slotModalGuest,
+    setSlotModalGuest,
+    settleBalanceGuest,
+    setSettleBalanceGuest,
+    isModalEditing,
+    setIsModalEditing,
+    modalName,
+    setModalName,
+    modalPhone,
+    setModalPhone,
+    modalEmail,
+    setModalEmail,
+    modalPaidAmount,
+    setModalPaidAmount,
+    modalGender,
+    setModalGender,
+    isSavingModalOccupant,
+    confirmModalDelete,
+    setConfirmModalDelete,
+    isRemovingModalOccupant,
+    handleMarkCheckIn,
+    handleMarkCheckOut,
+    handleResetRevenue,
+    handleRestoreAllTime,
+    handleOpenOccupantModal,
+    handleCloseOccupantModal,
+    handleSaveModalEdit,
+    handleRemoveOccupant,
+  } = usePaidUsersActions({
+    hostProperty,
+    setHostProperty,
+    rawTotalRevenue,
+    rawOnlineRevenue,
+    rawOfflineRevenue,
+    setGuests,
+    showToast,
+    refreshGuests,
+    broadcastStayUpdate,
+  });
 
- // Check-Out Action - frees room slots for new bookings while safely PRESERVING the booking & host profit
- const handleMarkCheckOut = async (booking) => {
- const bookingId = booking?.bookingId || booking?._id || booking?.bookingReferenceId;
- if (!bookingId) return;
- setActionLoadingId(bookingId);
- try {
- const targetId = (booking._id && /^[0-9a-fA-F]{24}$/.test(booking._id)) ? booking._id : bookingId;
- await bookingsAPI.updateBookingStatus(targetId, { status: 'CHECKED_OUT' });
- setGuests((prev) =>
- prev.map((item) => {
- const match =
- (item.bookingId && item.bookingId === booking.bookingId) ||
- (item._id && item._id === booking._id) ||
- (item.bookingReferenceId && item.bookingReferenceId === booking.bookingReferenceId);
- return match ? { ...item, status: 'CHECKED_OUT' } : item;
- })
- );
- if (hostProperty?._id) broadcastStayUpdate(hostProperty._id);
- ['stayhub_slots_updated', 'stayhub_rooms_updated', 'stayhub_admin_sync'].forEach((e) =>
- window.dispatchEvent(new CustomEvent(e, { detail: { sender: 'HostDashboard' } }))
- );
- localStorage.setItem('stayhub_admin_sync_ts', String(Date.now()));
- showToast('Guest checked out', 'success');
- setConfirmCheckoutId(null);
- refreshGuests();
- } catch {
- showToast('Checkout failed', 'error');
- } finally {
- setActionLoadingId(null);
- }
- };
-
- // Host Manual Revenue Counter Reset to ₹0
- const handleResetRevenue = async () => {
- setIsResettingRevenue(true);
- try {
- const stayId = hostProperty?._id;
- const resetData = {
- resetAt: new Date().toISOString(),
- baselineTotal: rawTotalRevenue,
- baselineOnline: rawOnlineRevenue,
- baselineOffline: rawOfflineRevenue,
- };
- if (stayId) {
- await staysAPI.resetRevenue(stayId, resetData).catch((err) => {
- console.warn('Backend reset revenue sync error (non-fatal):', err);
- });
- }
- localStorage.setItem(storageKey, JSON.stringify(resetData));
- setLocalRevenueReset(resetData);
- setHostProperty((prev) => (prev ? { ...prev, revenueResetSettings: resetData } : prev));
- showToast('Revenue counter reset', 'success');
- setShowResetModal(false);
- } catch (err) {
- console.error('Reset revenue error:', err);
- showToast('Failed to reset revenue', 'error');
- } finally {
- setIsResettingRevenue(false);
- }
- };
-
- // Restore All-Time Revenue Counter
- const handleRestoreAllTime = async () => {
- setIsResettingRevenue(true);
- try {
- const stayId = hostProperty?._id;
- if (stayId) {
- await staysAPI.resetRevenue(stayId, { restoreAllTime: true }).catch((err) => {
- console.warn('Backend restore all-time sync error (non-fatal):', err);
- });
- }
- localStorage.removeItem(storageKey);
- setLocalRevenueReset(null);
- setHostProperty((prev) =>
- prev
- ? {
- ...prev,
- revenueResetSettings: {
- resetAt: null,
- baselineTotal: 0,
- baselineOnline: 0,
- baselineOffline: 0,
- },
- }
- : prev
- );
- showToast('Revenue restored', 'success');
- setShowResetModal(false);
- } catch (err) {
- console.error('Restore all-time revenue error:', err);
- showToast('Failed to restore revenue', 'error');
- } finally {
- setIsResettingRevenue(false);
- }
- };
-
- const handleOpenOccupantModal = (occupant) => {
- if (!occupant) return;
- const cleanName = occupant.fullName || occupant.userName || occupant.guestName || occupant.name || '';
- const rawPhone = occupant.phone || occupant.userPhone || occupant.guestPhone || '';
- const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
- const cleanEmail = occupant.email || occupant.userEmail || '';
- const rawPaid = occupant.totalAmount || occupant.paidAmount || occupant.amount || '';
- const parsedPaid = rawPaid ? String(rawPaid).replace(/[^0-9.]/g, '') : '';
- const parsedGender = occupant.gender === 'Female' ? 'Female' : 'Male';
-
- const normalizedOccupant = {
- ...occupant,
- name: cleanName,
- phone: cleanPhone,
- email: cleanEmail,
- aadharPhoto: occupant.aadharPhoto || occupant.guestAadharPhoto || '',
- guestAadharPhoto: occupant.guestAadharPhoto || occupant.aadharPhoto || '',
- };
-
- setSelectedOccupantForModal(normalizedOccupant);
- setModalName(cleanName);
- setModalPhone(cleanPhone);
- setModalEmail(cleanEmail);
- setModalPaidAmount(parsedPaid);
- setModalGender(parsedGender);
- setIsModalEditing(false);
- setConfirmModalDelete(false);
- };
-
- const handleCloseOccupantModal = () => {
- setSelectedOccupantForModal(null);
- setIsModalEditing(false);
- setConfirmModalDelete(false);
- };
-
- const handleSaveModalEdit = async () => {
- if (!selectedOccupantForModal) return;
- const cleanName = modalName.trim();
- const cleanPhone = modalPhone.replace(/\D/g, '').slice(0, 10);
- const parsedAmount = Number(modalPaidAmount) || 0;
- if (!cleanName) { showToast('Name required', 'error'); return; }
- if (cleanPhone.length !== 10) { showToast('10-digit phone required', 'error'); return; }
- setIsSavingModalOccupant(true);
- const targetId = selectedOccupantForModal.bookingId || selectedOccupantForModal._id || selectedOccupantForModal.bookingReferenceId;
- try {
- setGuests((prev) =>
- prev.map((g) => {
- const match = (g.bookingId || g._id) === targetId;
- return match
- ? {
- ...g,
- userName: cleanName,
- fullName: cleanName,
- phone: cleanPhone,
- userPhone: cleanPhone,
- email: modalEmail,
- gender: modalGender,
- totalAmount: parsedAmount,
- }
- : g;
- })
- );
- setSelectedOccupantForModal((prev) => ({
- ...prev,
- name: cleanName,
- phone: cleanPhone,
- email: modalEmail,
- gender: modalGender,
- totalAmount: parsedAmount,
- }));
- setIsModalEditing(false);
- showToast('Occupant details updated', 'success');
- refreshGuests();
- } catch {
- showToast('Failed to update details', 'error');
- } finally {
- setIsSavingModalOccupant(false);
- }
- };
-
- const handleRemoveOccupant = async (occupant) => {
- if (!occupant) return;
- setIsRemovingModalOccupant(true);
- const targetId = occupant.bookingId || occupant._id || occupant.bookingReferenceId;
- setGuests((prev) => prev.filter((g) => (g.bookingId || g._id) !== targetId));
- try {
- if (targetId && !String(targetId).startsWith('res_')) {
- await bookingsAPI.deleteBooking(targetId).catch(() => {});
- }
- showToast('Occupant removed', 'success');
- handleCloseOccupantModal();
- refreshGuests();
- } catch {
- showToast('Failed to remove occupant', 'error');
- } finally {
- setIsRemovingModalOccupant(false);
- }
- };
-
- const renderGuestCard = (g, idx) => {
- const isOnline = isOnlineGuest(g);
- const bookingId = g.bookingId || g._id || g.bookingReferenceId;
- const displayName = g.userName || g.fullName || g.guestName || 'Resident';
- const rawPhone = g.phone || g.userPhone || g.guestPhone || '';
- const cleanPhone = String(rawPhone).replace(/\D/g, '').slice(-10);
- const initials = displayName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || 'RS';
- const st = String(g.status || '').toUpperCase();
- const isCheckedOut = st === 'CHECKED_OUT' || st === 'COMPLETED';
- const isCheckedIn = !isCheckedOut && (st === 'CHECKED_IN' || !isOnline);
- const rawIn = g.checkIn || g.checkInISO;
- const rawOut = g.checkOut || g.checkOutISO;
- let nightsCount = 1;
- if (rawIn && rawOut) {
- const d1 = new Date(rawIn);
- const d2 = new Date(rawOut);
- if (!isNaN(d1) && !isNaN(d2)) {
- nightsCount = Math.max(1, Math.ceil(Math.abs(d2 - d1) / 86400000));
- }
- }
- const paidAmount = Number(g.totalAmount || g.paidAmount || 0);
- const refCode = g.bookingReferenceId || g.bookingId || (isOnline ? 'ONLINE' : 'WALK-IN');
-
- return (
- <div
- key={bookingId || idx}
- className="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-[0_4px_18px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-200"
- >
- {/* Identity + Amount */}
- <div className="flex items-start justify-between gap-3">
- <div className="flex items-center gap-3 min-w-0">
- <div className="relative shrink-0">
- <div
- className={`w-11 h-11 rounded-2xl flex items-center justify-center font-medium text-sm border shadow-xs ${
- isOnline
- ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70'
- : 'bg-teal-50 text-teal-700 border-teal-200/70'
- }`}
- >
- {initials}
- </div>
- <span
- className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full text-white flex items-center justify-center ring-2 ring-white ${
- isOnline ? 'bg-indigo-600' : 'bg-teal-600'
- }`}
- >
- {isOnline ? <Sparkles className="w-2.5 h-2.5 stroke-[2.5]" /> : <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />}
- </span>
- </div>
- <div className="min-w-0">
- <div className="flex items-center gap-2 flex-wrap">
- <h3 className="text-sm font-medium text-[#1f1b16] truncate">{displayName}</h3>
- {isCheckedIn ? (
- <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
- <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />In-House
- </span>
- ) : isCheckedOut ? (
- <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-purple-50 text-purple-700 border border-purple-200/70">
- <CheckCircle2 className="w-2.5 h-2.5" />Checked Out
- </span>
- ) : (
- <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70">
- <span className="w-1.5 h-1.5 rounded-full bg-amber-500 " />Awaiting Check-in
- </span>
- )}
- </div>
- <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
- {cleanPhone && <span className="font-medium text-slate-500">+91 {cleanPhone}</span>}
- {refCode && (
- <>
- <span>·</span>
- <span className="font-mono text-[11px]">Ref: {refCode}</span>
- </>
- )}
- {(g.upiPayment?.transactionRef || g.transactionRef) && (
- <>
- <span>·</span>
- <span className="font-mono text-[11px] text-indigo-600 font-medium">
- UTR: {formatUtrNumber(g.upiPayment?.transactionRef || g.transactionRef)}
- </span>
- </>
- )}
- </div>
- </div>
- </div>
- <div className="text-right shrink-0">
- <div className="text-base font-medium text-emerald-600 font-mono">
- ₹{paidAmount.toLocaleString('en-IN')}
- </div>
- {isOnline ? (
- <span className="inline-flex items-center gap-1 text-[10px] font-medium text-indigo-600 mt-0.5">
- <ShieldCheck className="w-3 h-3" />Paid Online
- </span>
- ) : (
- <span className="inline-flex items-center gap-1 text-[10px] font-medium text-teal-600 mt-0.5">
- <Receipt className="w-3 h-3" />Counter Paid
- </span>
- )}
- </div>
- </div>
-
- {/* Stay details strip with premium typography and icons */}
- <div className="flex items-center gap-2 flex-wrap px-3 py-2.5 rounded-xl bg-slate-50/90 border border-slate-100">
- <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
- <BedDouble className="w-3.5 h-3.5 text-slate-400" />Room {g.roomNumber || '-'}
- </span>
- <span className="text-slate-300">·</span>
- <span className="text-xs text-slate-500">{g.roomType || 'Standard'}</span>
- <span className="text-slate-300">·</span>
- <span className="text-xs font-semibold text-purple-600">{nightsCount}N</span>
- {(rawIn || rawOut) && (
- <>
- <span className="text-slate-300">·</span>
- <span className="text-xs text-slate-500 flex items-center gap-1">
- <Calendar className="w-3 h-3 text-slate-400" />
- {formatDisplayDate(rawIn)} - {formatDisplayDate(rawOut)}
- </span>
- </>
- )}
- {g.personCount > 0 && (
- <>
- <span className="text-slate-300">·</span>
- <span className="inline-flex items-center gap-1 text-xs text-slate-600 font-semibold">
- <Users className="w-3.5 h-3.5 text-slate-400" />
- <span>{g.personCount} {g.personCount === 1 ? 'Guest' : 'Guests'}</span>
- </span>
- </>
- )}
- </div>
-
- {/* Actions */}
- <div className="flex items-center justify-between gap-2">
- <div className="flex items-center gap-2">
- <button
- type="button"
- onClick={() => handleOpenOccupantModal(g)}
- className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
- >
- <Eye className="w-3.5 h-3.5 text-slate-400" />
- <span>Invoice Pass</span>
- </button>
- {cleanPhone && (
- <a
- href={`tel:+91${cleanPhone}`}
- className="min-h-[44px] min-w-[44px] px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 flex items-center justify-center transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
- >
- <Phone className="w-3 h-3 text-slate-400" />
- <span className="hidden sm:inline">Call</span>
- </a>
- )}
- </div>
- <div>
- {isCheckedIn ? (
- confirmCheckoutId === bookingId ? (
- <div className="flex items-center gap-1.5">
- <button
- type="button"
- disabled={actionLoadingId === bookingId}
- onClick={() => setConfirmCheckoutId(null)}
- className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer hover:bg-slate-200 transition-all"
- >
- Cancel
- </button>
- <button
- type="button"
- disabled={actionLoadingId === bookingId}
- onClick={() => handleMarkCheckOut(g)}
- className="px-3 py-1.5 rounded-lg bg-[#1f1b16] hover:bg-[#0f766e] text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
- >
- {actionLoadingId === bookingId ? 'Checking out...' : 'Confirm Check-Out'}
- </button>
- </div>
- ) : (
- <button
- type="button"
- onClick={() => setConfirmCheckoutId(bookingId)}
- className="px-3 py-1.5 rounded-lg bg-[#1f1b16] text-white text-xs font-medium hover:bg-[#0f766e] transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
- >
- <LogOut className="w-3.5 h-3.5" />
- <span>Check-Out</span>
- </button>
- )
- ) : isCheckedOut ? (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80">
- <CheckCircle2 className="w-3.5 h-3.5" />
- <span>Stay Completed</span>
- </span>
- ) : (
- <button
- type="button"
- disabled={actionLoadingId === bookingId}
- onClick={() => handleMarkCheckIn(g)}
- className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
- >
- {actionLoadingId === bookingId ? (
- <>
- <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
- <span>Checking In...</span>
- </>
- ) : (
- <>
- <Key className="w-3.5 h-3.5" />
- <span>Mark Check-In</span>
- </>
- )}
- </button>
- )}
- </div>
- </div>
- </div>
- );
- };
-
- return (
+  return (
  <div className="w-full flex-1 flex flex-col min-h-0 select-none antialiased font-body-md">
  {/* ────────────────── FULL-WIDTH PAID RESIDENTS CONTAINER ────────────────── */}
  <motion.div
@@ -1132,104 +683,18 @@ export function PaidUsersList({
  </div>
  </motion.div>
 
- {/* Reset Revenue Confirmation Modal */}
- {showResetModal && (
- <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 select-none">
- <motion.div
- initial={{ opacity: 0, scale: 0.95, y: 10 }}
- animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.95, y: 10 }}
- className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 shadow-2xl space-y-4"
- >
- <div className="flex items-center justify-between">
- <div className="flex items-center gap-3">
- <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
- <RotateCcw className="w-5 h-5" />
- </div>
- <div>
- <h3 className="text-base font-medium text-[#1f1b16]">
- Reset Revenue Counter
- </h3>
- <p className="text-xs text-slate-500">
- Cycle baseline & payout settlement
- </p>
- </div>
- </div>
- <button
- type="button"
- onClick={() => setShowResetModal(false)}
- className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
- >
- <X className="w-4 h-4" />
- </button>
- </div>
-
- <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2 text-xs">
- <div className="flex justify-between items-center text-slate-700">
- <span className="font-medium">All-Time Host Revenue:</span>
- <span className="font-mono font-medium text-emerald-600 text-sm">
- ₹{rawTotalRevenue.toLocaleString('en-IN')}
- </span>
- </div>
- <div className="flex justify-between items-center text-slate-500 text-[11.5px]">
- <span>• Online (Direct UPI):</span>
- <span className="font-mono font-semibold text-indigo-600">₹{rawOnlineRevenue.toLocaleString('en-IN')}</span>
- </div>
- <div className="flex justify-between items-center text-slate-500 text-[11.5px]">
- <span>• Offline (Counter / Cash):</span>
- <span className="font-mono font-semibold text-teal-600">₹{rawOfflineRevenue.toLocaleString('en-IN')}</span>
- </div>
-
- {isResetActive && (
- <div className="pt-2 border-t border-slate-200 text-[11px] text-amber-600 font-medium">
- Currently active cycle reset (Baseline: ₹{(revenueReset.baselineTotal || 0).toLocaleString('en-IN')})
- </div>
- )}
- </div>
-
- <p className="text-xs text-slate-500 leading-relaxed">
- Resetting sets your active revenue display to ₹0 from this point onward. All guest bookings, past checked-out stays, transaction references, and invoices are permanently safe. You can restore your all-time earnings anytime.
- </p>
-
- <div className="flex flex-col sm:flex-row gap-2 pt-2">
- <button
- type="button"
- onClick={() => setShowResetModal(false)}
- disabled={isResettingRevenue}
- className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
- >
- Cancel
- </button>
-
- {isResetActive && (
- <button
- type="button"
- onClick={handleRestoreAllTime}
- disabled={isResettingRevenue}
- className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-medium text-slate-800 transition-all cursor-pointer"
- >
- Restore All-Time (₹{rawTotalRevenue.toLocaleString('en-IN')})
- </button>
- )}
-
- <button
- type="button"
- onClick={handleResetRevenue}
- disabled={isResettingRevenue}
- className="flex-1 min-h-[48px] px-4 py-3 rounded-xl bg-[#1f1b16] text-white text-base font-semibold hover:bg-[#0f766e] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
- >
- {isResettingRevenue ? (
- <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
- ) : (
- <RotateCcw className="w-3.5 h-3.5" />
- )}
- <span>Reset to ₹0</span>
- </button>
- </div>
- </motion.div>
- </div>
- )}
-
+        <ResetRevenueModal
+          showResetModal={showResetModal}
+          setShowResetModal={setShowResetModal}
+          rawTotalRevenue={rawTotalRevenue}
+          rawOnlineRevenue={rawOnlineRevenue}
+          rawOfflineRevenue={rawOfflineRevenue}
+          isResetActive={isResetActive}
+          revenueReset={revenueReset}
+          isResettingRevenue={isResettingRevenue}
+          handleResetRevenue={handleResetRevenue}
+          handleRestoreAllTime={handleRestoreAllTime}
+        />
  {/* ResidentIdPassModal */}
  {selectedOccupantForModal && (
  <Suspense fallback={<DotGridWaveLoader />}>

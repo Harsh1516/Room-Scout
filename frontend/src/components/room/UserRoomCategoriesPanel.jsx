@@ -166,7 +166,7 @@ function UserCategoryRoomCarousel({
  <div
  ref={setScrollRef}
  onScroll={handleScroll}
- className={`flex items-center gap-2.5 pt-6 pb-7 px-6 -mx-2 -mt-3 -mb-3.5 scroll-pl-6 scroll-pr-6 scroll-smooth overscroll-x-contain no-scrollbar ${
+ className={`flex items-center gap-2.5 pt-4 pb-5 px-5 sm:px-6 -mx-2 -mt-2 -mb-2 scroll-pl-5 sm:scroll-pl-6 scroll-pr-5 sm:scroll-pr-6 scroll-smooth overscroll-x-contain no-scrollbar ${
  matchingRooms.length > 2 ? 'overflow-x-auto snap-x snap-mandatory' : 'overflow-visible'
  }`}
  style={{
@@ -587,9 +587,9 @@ export function UserRoomCategoriesPanel({
   })();
 
  return (
- <div className="w-full relative flex flex-col justify-center my-auto min-h-full overflow-hidden rounded-b-[40px] sm:rounded-b-[48px]">
+ <div className="w-full relative flex flex-col xl:justify-center xl:my-auto xl:min-h-full overflow-hidden rounded-b-[40px] sm:rounded-b-[48px] md:rounded-[36px] xl:rounded-[44px] md:shadow-[0_10px_24px_-4px_rgba(0,0,0,0.22),0_4px_10px_-2px_rgba(0,0,0,0.12)] md:bg-[linear-gradient(180deg,#3ca0ea_0%,#2578d6_20%,#175bb8_45%,#0e4499_65%,#082d70_82%,#020f30_94%,#000000_100%)]">
  {categories.length > 0 ? (
- <div className="space-y-3.5 w-full flex flex-col justify-center my-auto">
+ <div className="space-y-3.5 w-full flex flex-col xl:justify-center xl:my-auto">
  {categoriesToRender.map(({ rate, originalIndex: index }) => {
  const isMonthly = isMonthlyRateUnit(rate?.rateUnit);
  const rowKey = rate._id || rate.id || `rate_${index}_${rate.type || ''}`;
@@ -604,7 +604,7 @@ export function UserRoomCategoriesPanel({
               >
                 
  {/* Card Header: Category Name on top, Pricing (no dot) and % Full aligned in bottom row */}
-      <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-white/15 text-white flex flex-col gap-1.5 select-none w-full">
+      <div className="px-4 sm:px-5 py-2.5 sm:py-3 border-b border-white/15 text-white flex flex-col gap-1.5 select-none w-full">
         {/* Row 1: Category Name */}
         <h2 className="text-[26px] sm:text-[30px] text-white truncate font-bold tracking-tight leading-tight">
           {rate.type || 'Unnamed Category'}
@@ -650,7 +650,7 @@ export function UserRoomCategoriesPanel({
       {/* Room Cards Body - always visible */}
   <div className="overflow-hidden">
 
- <div className="p-3.5 sm:p-4 flex flex-col gap-2">
+ <div className="px-3.5 sm:px-4 pt-2.5 pb-2.5 sm:pb-3.5 flex flex-col gap-2">
  <UserCategoryRoomCarousel
  matchingRooms={matchingRooms}
  rate={rate}

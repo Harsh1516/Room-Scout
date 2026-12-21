@@ -1,0 +1,323 @@
+import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+/**
+ * Renders the 7-column nightly/daily calendar grid with month selector pills for HostScheduleCalendar.
+ */
+export function NightlyScheduleGrid({
+  monthGroups = [],
+  selectedMonthIdx = 0,
+  setSelectedMonthIdx,
+  weekdays = [],
+  calendarGridHeight,
+  calendarGridContentRef,
+  forceLight,
+  getDailyBooking,
+  selectedSlotIndices = [],
+  isPropertyApproved,
+  isRoomSavedToDb,
+  selectedBookedGuest,
+  isGuestMatchingSelected,
+  isWithinSelectedRange,
+  isUserRequestSelection,
+  selectedISOSet,
+  requestedUserBooking,
+  openOccupantWindow,
+  setActiveDateModalISO,
+  handleToggleSlotDay,
+}) {
+  return (
+    <div className="space-y-3.5">
+      {monthGroups.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {monthGroups.map((group, gIdx) => {
+            const isCurrent = selectedMonthIdx === gIdx;
+            return (
+              <button
+                key={group.monthYear}
+                type="button"
+                onClick={() => setSelectedMonthIdx(gIdx)}
+                className="relative px-5 sm:px-6 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[15px] cursor-pointer whitespace-nowrap outline-none select-none transition-colors"
+              >
+                {isCurrent && (
+                  <motion.span
+                    layoutId="activeMonthSchedulePill"
+                    className="absolute inset-0 rounded-full bg-[#c0c1ff] shadow-sm shadow-[#c0c1ff]/30 z-0"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  />
+                )}
+                {!isCurrent && (
+                  <span className="absolute inset-0 rounded-full bg-slate-100 border border-slate-200/80 z-0" />
+                )}
+                <span className={`relative z-10 transition-colors ${
+                  isCurrent
+                    ? 'text-[#07006c] font-medium'
+                    : 'text-slate-600 hover:text-[#1f1b16] font-medium'
+                }`}>
+                  {group.monthYear}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className={`flex flex-col w-full bg-transparent border-0 shadow-none p-0 ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}>
+        <div className={`grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none ${forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'}`}>
+          {weekdays.map((wd) => (
+            <span key={wd}>{wd}</span>
+          ))}
+        </div>
+
+        <motion.div
+          initial={false}
+          animate={{ height: calendarGridHeight }}
+          transition={{
+            height: { type: 'spring', stiffness: 280, damping: 28, mass: 0.85 },
+          }}
+          className="overflow-hidden relative w-full"
+        >
+          <div ref={calendarGridContentRef} className="w-full relative pb-2.5 sm:pb-3">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {(() => {
+                const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
+                if (!activeGroup) return null;
+
+                const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
+                const leadingBlanks = Array.from({ length: firstDayOfWeek });
+                const totalGridCells = leadingBlanks.length + activeGroup.days.length;
+                const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
+                const rowDividerClass = forceLight
+                  ? 'border-b border-slate-200/80'
+                  : 'border-b border-slate-200/80 xl:border-white/15';
+                const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
+                const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
+                const dateBarHeightClass = 'h-14 sm:h-15.5';
+                const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
+                  if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
+                  if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
+                  if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
+                  if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
+                  return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
+                };
+
+                return (
+                  <motion.div
+                    key={activeGroup.monthYear}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8, position: 'absolute', top: 0, left: 0, right: 0 }}
+                    transition={{
+                      opacity: { duration: 0.18, ease: 'easeOut' },
+                      y: { duration: 0.22, ease: [0.25, 1, 0.5, 1] },
+                    }}
+                    className="w-full"
+                  >
+                    <div className="grid grid-cols-7 gap-y-0 items-center text-center">
+                      {leadingBlanks.map((_, bIdx) => (
+                        <div
+                          key={`blank-${bIdx}`}
+                          className={`flex items-center justify-center ${rowCellHeightClass} w-full ${bIdx < lastRowStartIdx ? rowDividerClass : ''}`}
+                        />
+                      ))}
+
+                      {activeGroup.days.map((slot, dayIdx) => {
+                        const slotGuest = getDailyBooking(slot.fullISO);
+                        const isBooked = Boolean(slotGuest);
+                        const isSelected = selectedSlotIndices.includes(slot.index);
+                        const isLocked = (!isPropertyApproved || !isRoomSavedToDb) && !isBooked;
+
+                        const isThisSlotSelectedGuest = Boolean(
+                          selectedBookedGuest && isBooked && (
+                            (slotGuest && isGuestMatchingSelected(slotGuest, selectedBookedGuest)) ||
+                            isWithinSelectedRange(slot.fullISO)
+                          )
+                        );
+                        const isGuestRangeHighlight = Boolean(selectedBookedGuest && isWithinSelectedRange(slot.fullISO));
+
+                        const isOnlineBooking = Boolean(
+                          slotGuest?.isOnline === true ||
+                          slotGuest?.bookingSource === 'ONLINE_USER' ||
+                          (slotGuest?.source === 'booking' && slotGuest?.bookingSource !== 'OFFLINE_HOST')
+                        );
+                        const isSelectedGuestOnline = Boolean(
+                          isOnlineBooking ||
+                          selectedBookedGuest?.isOnline === true ||
+                          selectedBookedGuest?.bookingSource === 'ONLINE_USER' ||
+                          selectedBookedGuest?.bookingSource === 'ONLINE'
+                        );
+
+                        const guestName = slotGuest?.userName ? slotGuest.userName.split(' ')[0] : 'Booked';
+                        const dayOfWeek = slot.dayOfWeek;
+
+                        const getGuestIdentifier = (g) => {
+                          if (!g) return null;
+                          return (
+                            g.bookingId ||
+                            g._id ||
+                            g.bookingReferenceId ||
+                            g.referenceId ||
+                            (g.userName ? `${g.userName}_${g.phone || g.userPhone || g.totalAmount || ''}` : null)
+                          );
+                        };
+
+                        const currentKey = isBooked ? getGuestIdentifier(slotGuest) : null;
+                        const [sY, sM, sD] = slot.fullISO.split('-').map(Number);
+                        const prevDateISO = new Date(Date.UTC(sY, sM - 1, sD - 1)).toISOString().split('T')[0];
+                        const nextDateISO = new Date(Date.UTC(sY, sM - 1, sD + 1)).toISOString().split('T')[0];
+
+                        const prevGuest = getDailyBooking(prevDateISO);
+                        const nextGuest = getDailyBooking(nextDateISO);
+
+                        const prevKey = prevGuest ? getGuestIdentifier(prevGuest) : null;
+                        const nextKey = nextGuest ? getGuestIdentifier(nextGuest) : null;
+
+                        const isSameAsPrev = isBooked && Boolean(prevGuest && currentKey && prevKey === currentKey);
+                        const isSameAsNext = isBooked && Boolean(nextGuest && currentKey && nextKey === currentKey);
+
+                        const isUserReqSelected = isUserRequestSelection && isSelected;
+                        const isReqSameAsPrev = isUserReqSelected && (selectedISOSet.has(prevDateISO) || selectedSlotIndices.includes(slot.index - 1));
+                        const isReqSameAsNext = isUserReqSelected && (selectedISOSet.has(nextDateISO) || selectedSlotIndices.includes(slot.index + 1));
+
+                        const isBlinkingUserDay = Boolean(forceLight && (isThisSlotSelectedGuest || isGuestRangeHighlight || isUserReqSelected));
+                        const isPrevRangeDay = Boolean(forceLight && selectedBookedGuest && isWithinSelectedRange(prevDateISO));
+                        const isNextRangeDay = Boolean(forceLight && selectedBookedGuest && isWithinSelectedRange(nextDateISO));
+
+                        const connectPrev = isUserReqSelected
+                          ? isReqSameAsPrev
+                          : isBlinkingUserDay && isGuestRangeHighlight && !isBooked
+                          ? isPrevRangeDay
+                          : isBooked
+                          ? isSameAsPrev
+                          : false;
+                        const connectNext = isUserReqSelected
+                          ? isReqSameAsNext
+                          : isBlinkingUserDay && isGuestRangeHighlight && !isBooked
+                          ? isNextRangeDay
+                          : isBooked
+                          ? isSameAsNext
+                          : false;
+
+                        const hasPrevInRow = dayOfWeek !== 0 && connectPrev;
+                        const hasNextInRow = dayOfWeek !== 6 && connectNext;
+                        const wrapsToNextRow = dayOfWeek === 6 && connectNext;
+                        const wrapsFromPrevRow = dayOfWeek === 0 && connectPrev;
+
+                        const isSeparatePrevBooking = (prevGuest && !isSameAsPrev) || (prevGuest && isUserReqSelected);
+                        const isSeparateNextBooking = (nextGuest && !isSameAsNext) || (nextGuest && isUserReqSelected);
+
+                        let boundaryGap = '';
+                        if (isBooked || isUserReqSelected || isBlinkingUserDay) {
+                          if (isSeparatePrevBooking && isSeparateNextBooking) boundaryGap = 'px-1';
+                          else if (isSeparatePrevBooking && dayOfWeek !== 0) boundaryGap = 'pl-1';
+                          else if (isSeparateNextBooking && dayOfWeek !== 6) boundaryGap = 'pr-1';
+                        }
+
+                        const lightBorderTone = isBlinkingUserDay
+                          ? 'border-red-500 animate-red-white-border z-10'
+                          : 'border-orange-500';
+
+                        const capsuleTrack = (isBooked || isBlinkingUserDay)
+                          ? buildCapsuleTrackClass(lightBorderTone, {
+                              isRange: true,
+                              hasPrev: hasPrevInRow || wrapsFromPrevRow,
+                              hasNext: hasNextInRow || wrapsToNextRow,
+                            })
+                          : isUserReqSelected
+                          ? buildCapsuleTrackClass('border-sky-400', {
+                              isRange: true,
+                              hasPrev: hasPrevInRow || wrapsFromPrevRow,
+                              hasNext: hasNextInRow || wrapsToNextRow,
+                            })
+                          : buildCapsuleTrackClass('');
+
+                        const capsuleBg = isBlinkingUserDay
+                          ? 'bg-white text-slate-900 font-semibold'
+                          : isThisSlotSelectedGuest
+                          ? isSelectedGuestOnline
+                            ? 'animate-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] font-medium shadow-md'
+                            : 'animate-booked-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] font-medium shadow-md'
+                          : isBooked
+                          ? forceLight
+                            ? 'bg-white text-slate-900 font-semibold'
+                            : 'bg-orange-50 text-orange-700 font-semibold'
+                          : isUserReqSelected
+                          ? forceLight
+                            ? 'bg-white text-slate-900'
+                            : 'animate-slot-flash bg-[#E0F2FE] text-[#1f1b16] border-[#38BDF8] shadow-md'
+                          : '';
+
+                        const isCheckInDay = (isBooked && !isSameAsPrev) || (forceLight && isBlinkingUserDay && isGuestRangeHighlight && !connectPrev);
+                        const gridCellIdx = leadingBlanks.length + dayIdx;
+                        const hasRowDivider = gridCellIdx < lastRowStartIdx;
+
+                        return (
+                          <div key={slot.fullISO} className={`flex items-center justify-center ${rowCellHeightClass} relative w-full ${hasRowDivider ? rowDividerClass : ''} ${boundaryGap}`}>
+                            <button
+                              type="button"
+                              disabled={!isBooked && (!isPropertyApproved || !isRoomSavedToDb || isUserRequestSelection)}
+                              onClick={() => {
+                                if (isBooked) {
+                                  openOccupantWindow(() => setActiveDateModalISO(slot.fullISO));
+                                } else if (!isUserRequestSelection) {
+                                  handleToggleSlotDay(slot.index);
+                                }
+                              }}
+                              className={`flex flex-col items-center justify-center select-none outline-none relative ${capsuleTrack} ${
+                                isBooked || isBlinkingUserDay
+                                  ? `${capsuleBg} cursor-pointer hover:brightness-105 active:scale-[0.98]`
+                                  : isLocked
+                                  ? 'border border-dashed border-white/20 text-white/40 cursor-not-allowed rounded-full font-normal'
+                                  : isUserReqSelected
+                                  ? `${capsuleBg} font-medium cursor-default pointer-events-none`
+                                  : isUserRequestSelection
+                                  ? `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
+                                  : isSelected
+                                  ? 'bg-white text-[#1f1b16] font-normal cursor-pointer border-2 border-white rounded-full z-10'
+                                  : `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
+                              }`}
+                            >
+                              <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
+                                isSelected && !isUserRequestSelection
+                                  ? 'text-[#1f1b16]'
+                                  : isBooked && !isBlinkingUserDay && !isThisSlotSelectedGuest && !forceLight
+                                  ? 'text-orange-700'
+                                  : forceLight
+                                  ? 'text-slate-900'
+                                  : 'max-xl:text-slate-900 text-white'
+                              }`}>{slot.dayNum}</span>
+                              {isCheckInDay ? (
+                                <span
+                                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs bg-black text-white border border-black"
+                                  title={slotGuest?.userName || slotGuest?.guestName || selectedBookedGuest?.userName || ''}
+                                >
+                                  {isBooked
+                                    ? guestName
+                                    : (selectedBookedGuest?.userName ? selectedBookedGuest.userName.split(' ')[0] : (selectedBookedGuest?.name ? selectedBookedGuest.name.split(' ')[0] : 'Booked'))}
+                                </span>
+                              ) : isUserReqSelected && !isReqSameAsPrev ? (
+                                <span className={`absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full text-[12px] sm:text-[12.5px] leading-tight font-medium whitespace-nowrap shadow-xs ${
+                                  forceLight
+                                    ? 'bg-orange-50 border border-orange-200/80 text-orange-600'
+                                    : 'bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1] animate-badge-flash'
+                                }`}>
+                                  {requestedUserBooking?.userName ? requestedUserBooking.userName.split(' ')[0] : (requestedUserBooking?.fullName ? requestedUserBooking.fullName.split(' ')[0] : (requestedUserBooking?.guestName ? requestedUserBooking.guestName.split(' ')[0] : 'Requested'))}
+                                </span>
+                              ) : null}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                );
+              })()}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+export default NightlyScheduleGrid;

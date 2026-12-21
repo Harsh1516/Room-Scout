@@ -144,14 +144,14 @@ export function PropertyMediaSection({
 
         {/* Attached "Watch Video" button at the bottom of the image tab */}
         {stay?.instagramVideoUrl && (
-          <div className="flex justify-center pt-3.5 pb-4 sm:pt-3 sm:px-0 sm:pb-0 sm:block">
+          <div className="flex justify-center pt-3 pb-3 sm:pt-2.5 sm:px-0 sm:pb-0 sm:block">
             <a
               href={stay.instagramVideoUrl}
               target="_blank"
               rel="noreferrer"
-              className="w-auto inline-flex items-center justify-center gap-3 min-h-[52px] py-3.5 px-8 sm:px-10 rounded-full sm:w-full sm:py-3 sm:rounded-xl bg-[#1f1b16] sm:bg-blue-600 hover:opacity-90 sm:hover:bg-blue-700 text-white text-base sm:text-lg font-bold tracking-tight transition-all cursor-pointer shadow-xl hover:shadow-2xl active:scale-95 select-none"
+              className="w-auto inline-flex items-center justify-center gap-2 sm:gap-2.5 min-h-[42px] py-2 px-5.5 sm:w-full sm:min-h-[46px] sm:py-2.5 sm:px-8 rounded-full sm:rounded-xl bg-[#1f1b16] sm:bg-blue-600 hover:opacity-90 sm:hover:bg-blue-700 text-white text-sm sm:text-base font-bold tracking-tight transition-all cursor-pointer shadow-lg hover:shadow-xl active:scale-95 select-none"
             >
-              <svg className="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current shrink-0" viewBox="0 0 24 24">
                 <polygon points="5 3 19 12 5 21 5 3" />
               </svg>
               <span>Watch Video</span>

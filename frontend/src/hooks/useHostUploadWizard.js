@@ -1,0 +1,687 @@
+import { useEffect, useRef } from 'react';
+import { getSocket } from '../services/socket';
+import { adminAPI, staysAPI, paymentsAPI } from '../services/api';
+import { toast } from '../context/ToastContext';
+import { validateHostStep, canAccessHostStep } from '../utils/hostUploadValidation';
+import { isRoomMatchingCategory } from '../utils/dateUtils';
+import { computeStayRating } from '../utils/ratingUtils';
+import { saveImagesToIndexedDB } from '../utils/draftStorage';
+import {
+  MAX_PHOTOS,
+  WIZARD_STEPS,
+  hostPropertySchema,
+  DEFAULT_HOST_FORM_DATA,
+  loadDraftFromStorage,
+  saveDraftToStorage,
+  clearDraftFromStorage,
+  reconcileRoomsWithRates,
+} from '../utils/hostDraftStorage';
+
+export function useHostUploadWizard({
+  user,
+  updateUserSession,
+  navigate,
+  location,
+  activeStep,
+  setActiveStep,
+  formData,
+  setFormData,
+  googleMapsUrl,
+  setGoogleMapsUrl,
+  isEditing,
+  setIsEditing,
+  hasUploadedProperty,
+  setHasUploadedProperty,
+  setFieldErrors,
+  isSubmitting,
+  setIsSubmitting,
+  setShowProgressModal,
+  setIsUploadComplete,
+  setUploadError,
+  pendingNavigateHost,
+  setPendingNavigateHost,
+  newFacilityInput,
+  setNewFacilityInput,
+  newRuleInput,
+  setNewRuleInput,
+  showToast,
+}) {
+  const loadedEmailRef = useRef(null);
+  // Real-time socket sync for host approval/rejection state
+  useEffect(() => {
+    const socket = getSocket();
+    const handleHostApproved = () => {
+      setHasUploadedProperty(true);
+      setFormData((prev) => ({ ...prev, status: 'Approved', isApproved: true }));
+    };
+    const handleHostStatus = (payload) => {
+      if (payload?.status) {
+        setFormData((prev) => ({
+          ...prev,
+          status: payload.status,
+          isApproved: payload.status === 'Approved',
+        }));
+      }
+    };
+    socket.on('host:approved', handleHostApproved);
+    socket.on('host:status_updated', handleHostStatus);
+    socket.on('host:rejected', handleHostStatus);
+    return () => {
+      socket.off('host:approved', handleHostApproved);
+      socket.off('host:status_updated', handleHostStatus);
+      socket.off('host:rejected', handleHostStatus);
+    };
+  }, []);
+
+  // Smoothly scroll to top when user changes tabs
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeStep]);
+
+  // Window unload listener to flush draft and prevent accidental loss on refresh
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      saveDraftToStorage(formData, activeStep, googleMapsUrl, user);
+      if (Array.isArray(formData.images) && formData.images.length > 0) {
+        saveImagesToIndexedDB(formData.images);
+      }
+
+      // Prompt confirmation on refresh/tab close if on photos tab or any progress made
+      const hasUnsavedWork = Boolean(
+        activeStep === 4 ||
+        (Array.isArray(formData.images) && formData.images.length > 0) ||
+        formData.propertyName?.trim() ||
+        formData.roadArea?.trim() ||
+        activeStep > 1
+      );
+
+      if (hasUnsavedWork) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [formData, activeStep, googleMapsUrl, user]);  // Hydrate user profile defaults if user is loaded and ensure cross-tenant sanitization
+  const lastHydratedUserIdRef = useRef(user?.email || '');
+  useEffect(() => {
+    const currentEmail = (user?.email || '').trim().toLowerCase();
+    if (!currentEmail || lastHydratedUserIdRef.current === currentEmail) return;
+    lastHydratedUserIdRef.current = currentEmail;
+
+    queueMicrotask(() => {
+      setFormData((prev) => {
+        const prevEmail = (prev.email || '').trim().toLowerCase();
+        if (prevEmail && currentEmail && prevEmail !== currentEmail) {
+          return {
+            ...DEFAULT_HOST_FORM_DATA,
+            name: user.name || '',
+            email: user.email || '',
+            phone: user.phone || '',
+            facilities: [],
+            amenities: [],
+            rules: [],
+            rooms: [],
+            roomRates: [],
+          };
+        }
+
+        const needsName = !prev.name && user.name;
+        const needsEmail = !prev.email && user.email;
+        const needsPhone = !prev.phone && user.phone;
+        if (needsName || needsEmail || needsPhone) {
+          return {
+            ...prev,
+            name: prev.name || user.name || '',
+            email: prev.email || user.email || '',
+            phone: prev.phone || user.phone || '',
+          };
+        }
+        return prev;
+      });
+    });
+  }, [user]);
+
+  // Load existing property details if already registered (strictly scoped to this host)
+  useEffect(() => {
+    let isMounted = true;
+    async function loadExisting() {
+      const targetEmail = (user?.email || '').trim().toLowerCase();
+      if (!targetEmail || loadedEmailRef.current === targetEmail) return;
+
+      try {
+        const targetId = (user?._id || '').toString();
+
+        const [hostRes, staysRes] = await Promise.all([
+          adminAPI.getHostByEmail(targetEmail).catch(() => null),
+          staysAPI.getHostProperties().catch(() => []),
+        ]);
+
+        if (!isMounted) return;
+
+        // STRICT MULTI-TENANT FILTER: Stays must strictly match targetEmail or user._id
+        const matchingStays = (Array.isArray(staysRes) ? staysRes : []).filter((s) => {
+          const stayEmail = (s.email || s.hostEmail || '').trim().toLowerCase();
+          const stayHostId = (s.hostId?._id || s.hostId || '').toString();
+          if (stayEmail && targetEmail && stayEmail === targetEmail) return true;
+          if (stayHostId && targetId && stayHostId === targetId) return true;
+          return false;
+        });
+
+        const stayProp = matchingStays.length > 0 ? matchingStays[0] : null;
+
+        // Check if host profile has a verified stay belonging to this host
+        const hostHasStay = Boolean(
+          hostRes?.hasProperty && (hostRes?.stay || hostRes?.host)
+        );
+
+        let prop = null;
+        if (stayProp) {
+          prop = {
+            ...(hostRes?.host || {}),
+            ...(hostRes?.stay || {}),
+            ...stayProp,
+            propertyName: stayProp.propertyName || stayProp.title || hostRes?.host?.propertyName || hostRes?.stay?.title || '',
+            title: stayProp.title || stayProp.propertyName || hostRes?.stay?.title || hostRes?.host?.propertyName || '',
+            roomRates: (Array.isArray(stayProp.roomRates) && stayProp.roomRates.length > 0)
+              ? stayProp.roomRates
+              : (hostRes?.stay?.roomRates || hostRes?.host?.roomRates || []),
+            rooms: (Array.isArray(stayProp.rooms) && stayProp.rooms.length > 0)
+              ? stayProp.rooms
+              : (hostRes?.stay?.rooms || hostRes?.host?.rooms || []),
+          };
+        } else if (hostHasStay) {
+          const hStay = hostRes.stay || {};
+          const hHost = hostRes.host || {};
+          prop = {
+            ...hStay,
+            ...hHost,
+            propertyName: hHost.propertyName || hStay.title || hStay.propertyName || '',
+            title: hStay.title || hHost.propertyName || '',
+            roomRates: hStay.roomRates || hHost.roomRates || [],
+            rooms: hStay.rooms || hHost.rooms || [],
+          };
+        }
+
+        if (prop && (prop.propertyName || prop.title || (Array.isArray(prop.rooms) && prop.rooms.length > 0))) {
+          loadedEmailRef.current = targetEmail;
+          setIsEditing(true);
+          setHasUploadedProperty(true);
+
+          const { rates: loadedRates, rooms: loadedRooms } = reconcileRoomsWithRates(
+            prop.rooms,
+            prop.roomRates
+          );
+
+          const rawExistingImages = Array.isArray(prop.images) && prop.images.length > 0
+            ? prop.images
+            : (prop.image ? [prop.image] : []);
+          const cleanExistingImages = rawExistingImages
+            .map((img) => {
+              const str = String(img || '').trim();
+              if (!str.startsWith('http') && !str.startsWith('data:') && str.startsWith('image/')) {
+                return `data:${str}`;
+              }
+              return str;
+            })
+            .filter(Boolean)
+            .slice(0, MAX_PHOTOS);
+
+          setFormData((prev) => {
+            const currentDraft = loadDraftFromStorage(user);
+            const draftFormData = currentDraft?.formData || {};
+
+            const mergedRules = (Array.isArray(prop.rules) && prop.rules.length > 0)
+              ? prop.rules
+              : (Array.isArray(prev.rules) && prev.rules.length > 0
+                ? prev.rules
+                : (Array.isArray(draftFormData.rules) ? draftFormData.rules : []));
+
+            const mergedFacilities = (Array.isArray(prop.facilities) && prop.facilities.length > 0)
+              ? prop.facilities
+              : (Array.isArray(prop.amenities) && prop.amenities.length > 0
+                ? prop.amenities
+                : (Array.isArray(prev.facilities) && prev.facilities.length > 0
+                  ? prev.facilities
+                  : (Array.isArray(draftFormData.facilities) ? draftFormData.facilities : [])));
+
+            const mergedImages = cleanExistingImages.length > 0
+              ? cleanExistingImages
+              : ((Array.isArray(prev.images) && prev.images.length > 0) ? prev.images : []);
+
+            const mergedRooms = loadedRooms.length > 0
+              ? loadedRooms
+              : ((Array.isArray(prev.rooms) && prev.rooms.length > 0) ? prev.rooms : []);
+
+            const mergedRates = loadedRates.length > 0
+              ? loadedRates
+              : ((Array.isArray(prev.roomRates) && prev.roomRates.length > 0) ? prev.roomRates : []);
+
+            const updated = {
+              ...prev,
+              name: prop.name || user?.name || prev.name || '',
+              email: prop.email || user?.email || prev.email || '',
+              phone: prop.phone || user?.phone || prev.phone || '',
+              propertyName: prop.propertyName || prop.title || prev.propertyName || '',
+              propertyType: prop.propertyType || prop.type || prev.propertyType || 'PG',
+              genderType: prop.genderType || prev.genderType || 'Both',
+              price: prop.price ? String(prop.price).replace(/[^0-9]/g, '') : (mergedRates[0]?.price ? String(mergedRates[0].price).replace(/[^0-9]/g, '') : (prev.price || '')),
+              rateUnit: prop.rateUnit || mergedRates[0]?.rateUnit || prev.rateUnit || '/month',
+              roadArea: prop.roadArea || prev.roadArea || '',
+              pincode: prop.pincode || prev.pincode || '',
+              city: prop.city || prev.city || '',
+              state: prop.state || prev.state || '',
+              latitude: Number(prop.latitude) || ((prev.latitude && prev.latitude !== 29.3919) ? prev.latitude : 29.3919),
+              longitude: Number(prop.longitude) || ((prev.longitude && prev.longitude !== 79.4542) ? prev.longitude : 79.4542),
+              totalRooms: (mergedRooms && mergedRooms.length > 0) ? mergedRooms.length : (prop.totalRooms || loadedRooms.length || 0),
+              availableRooms: (mergedRooms && mergedRooms.length > 0) ? mergedRooms.filter((r) => r.status === 'Available').length : (prop.availableRooms !== undefined ? prop.availableRooms : loadedRooms.filter((r) => r.status === 'Available').length),
+              rating: computeStayRating(prop).rating || 0,
+              image: mergedImages[0] || prop.image || prev.image || '',
+              images: mergedImages,
+              instagramVideoUrl: prop.instagramVideoUrl || prev.instagramVideoUrl || '',
+              description: prop.description || prev.description || '',
+              facilities: mergedFacilities,
+              amenities: mergedFacilities,
+              rules: mergedRules,
+              roomRates: mergedRates,
+              rooms: mergedRooms,
+              status: prop.status || prev.status || 'Pending Approval',
+            };
+
+            const preservedStep = (currentDraft?.activeStep && Number(currentDraft.activeStep) >= 1)
+              ? Number(currentDraft.activeStep)
+              : activeStep;
+            saveDraftToStorage(updated, preservedStep, googleMapsUrl, user);
+            return updated;
+          });
+        } else if (hostRes && hostRes.hasProperty === false) {
+          // THIS HOST HAS CONFIRMED NO REGISTERED PROPERTY YET
+          loadedEmailRef.current = targetEmail;
+          setIsEditing(false);
+          setHasUploadedProperty(false);
+          const currentDraft = loadDraftFromStorage(user);
+          if (!currentDraft) {
+            setActiveStep(1);
+            setFormData((prev) => {
+              const prevEmail = (prev.email || '').trim().toLowerCase();
+              if ((prevEmail && prevEmail !== targetEmail) || prev._id || prev.id || prev.propertyName) {
+                return {
+                  ...DEFAULT_HOST_FORM_DATA,
+                  name: user?.name || '',
+                  email: user?.email || '',
+                  phone: user?.phone || '',
+                  facilities: [],
+                  amenities: [],
+                  rules: [],
+                  rooms: [],
+                  roomRates: [],
+                };
+              }
+              return {
+                ...prev,
+                name: user?.name || prev.name || '',
+                email: user?.email || prev.email || '',
+                phone: user?.phone || prev.phone || '',
+              };
+            });
+          }
+        } else {
+          // API request may have suffered cold-start or temporary network failure:
+          // Do not permanently lock loadedEmailRef so retry can succeed
+          setTimeout(() => {
+            if (isMounted && loadedEmailRef.current !== targetEmail) {
+              loadExisting();
+            }
+          }, 3000);
+        }
+      } catch (err) {
+        console.warn('Could not prefill host:', err);
+        // On error, allow retry
+        setTimeout(() => {
+          if (isMounted && loadedEmailRef.current !== targetEmail) {
+            loadExisting();
+          }
+        }, 3000);
+      }
+    }
+    loadExisting();
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.email, user?._id, user?.hasProperty, location.state, navigate]);
+
+
+  const validateStep = (stepNumber, shouldSetErrors = true) => {
+    return validateHostStep(stepNumber, formData, setFieldErrors, shouldSetErrors);
+  };
+
+  const canAccessStep = (targetStepId) => {
+    return canAccessHostStep(targetStepId, formData);
+  };
+
+  const handleNextStep = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setFieldErrors({});
+
+    // If on Step 3 and host typed a facility or rule without explicitly clicking + Add, auto-commit it
+    if (activeStep === 3) {
+      let updatedFacilities = [...(formData.facilities || formData.amenities || [])];
+      let updatedRules = [...(formData.rules || [])];
+      let hasChanges = false;
+
+      const cleanFac = newFacilityInput.trim();
+      if (cleanFac && !updatedFacilities.some((f) => f.toLowerCase() === cleanFac.toLowerCase())) {
+        updatedFacilities.push(cleanFac);
+        setNewFacilityInput('');
+        hasChanges = true;
+      }
+
+      const cleanRule = newRuleInput.trim();
+      if (cleanRule && !updatedRules.some((r) => r.toLowerCase() === cleanRule.toLowerCase())) {
+        updatedRules.push(cleanRule);
+        setNewRuleInput('');
+        hasChanges = true;
+      }
+
+      if (hasChanges) {
+        const nextData = {
+          ...formData,
+          facilities: updatedFacilities,
+          amenities: updatedFacilities,
+          rules: updatedRules,
+        };
+        setFormData(nextData);
+        saveDraftToStorage(nextData, activeStep, googleMapsUrl, user);
+      }
+    }
+
+    const isValid = validateStep(activeStep, true);
+    if (!isValid) return;
+
+    if (activeStep === 5 && !formData.payeeName) {
+      setFormData((prev) => ({
+        ...prev,
+        payeeName: prev.payeeName || prev.propertyName || prev.name || user?.name || '',
+      }));
+    }
+
+    if (activeStep < WIZARD_STEPS.length) {
+      setActiveStep((prev) => prev + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleSelectStep = (targetStepId) => {
+    if (targetStepId === activeStep) return;
+
+    // Moving backward is always allowed to view or edit previous steps
+    if (targetStepId < activeStep) {
+      setFieldErrors({});
+      setActiveStep(targetStepId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // Moving forward: ensure all steps up to targetStepId - 1 are valid
+    for (let s = 1; s < targetStepId; s++) {
+      const isValid = validateStep(s, s === activeStep);
+      if (!isValid) {
+        if (s !== activeStep) {
+          setActiveStep(s);
+          validateStep(s, true);
+        }
+        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
+        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
+        return;
+      }
+    }
+
+    setFieldErrors({});
+    setActiveStep(targetStepId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+
+  // Submit Host Property Upload Request
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
+    setFieldErrors({});
+
+    // 1. Explicit check for Host details first (Host Name & Valid 10-digit Phone)
+    const cleanHostPhone = (formData.phone || '').trim().replace(/\D/g, '');
+    const raw10Phone = cleanHostPhone.length === 12 && cleanHostPhone.startsWith('91') ? cleanHostPhone.slice(2) : cleanHostPhone;
+    const hasHostName = Boolean(formData.name && formData.name.trim().length >= 2);
+    const hasHostPhone = Boolean(raw10Phone && raw10Phone.length >= 10);
+
+    if (!hasHostName || !hasHostPhone) {
+      setActiveStep(1);
+      setFieldErrors((prev) => ({
+        ...prev,
+        ...(!hasHostName ? { name: 'Host name is required (min 2 characters).' } : {}),
+        ...(!hasHostPhone ? { phone: 'Host contact number must be at least 10 digits.' } : {}),
+      }));
+      showToast('Fill host details first', 'error');
+      return;
+    }
+
+    // Verify all steps are completely filled before submitting
+    for (let s = 1; s <= WIZARD_STEPS.length; s++) {
+      if (!validateStep(s, true)) {
+        setActiveStep(s);
+        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
+        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
+        return;
+      }
+    }
+
+    const formattedLocation = `${formData.city.trim()}, ${formData.state.trim()}`;
+    const fullAddress = `${formData.roadArea.trim()}, ${formData.city.trim()}, ${formData.state.trim()} - ${formData.pincode.trim()}`;
+
+    const parsedTotalRooms = Array.isArray(formData.rooms) && formData.rooms.length > 0
+      ? formData.rooms.length
+      : (Number(formData.totalRooms) || 0);
+    const parsedAvailableRooms = Array.isArray(formData.rooms) && formData.rooms.length > 0
+      ? formData.rooms.filter((r) => r.status === 'Available').length
+      : (Number(formData.availableRooms) || 0);
+
+    const formattedHostPhone = raw10Phone ? `+91 ${raw10Phone}` : formData.phone;
+
+    const result = hostPropertySchema.safeParse({
+      ...formData,
+      name: formData.name.trim(),
+      email: (formData.email || user?.email || '').trim().toLowerCase(),
+      phone: formattedHostPhone,
+      totalRooms: parsedTotalRooms,
+      availableRooms: parsedAvailableRooms,
+      latitude: Number(formData.latitude),
+      longitude: Number(formData.longitude),
+    });
+
+    if (!result.success) {
+      const errors = {};
+      let hasHostDetailError = false;
+      result.error.issues.forEach((issue) => {
+        if (issue.path[0]) {
+          errors[issue.path[0]] = issue.message;
+          if (issue.path[0] === 'phone' || issue.path[0] === 'name') {
+            hasHostDetailError = true;
+          }
+        }
+      });
+      setFieldErrors(errors);
+      if (hasHostDetailError) {
+        setActiveStep(1);
+        showToast('Please fill Host details first (Contact phone number is required).', 'error');
+      } else {
+        showToast(result.error.issues[0]?.message || 'Please correct the highlighted fields.');
+      }
+      return;
+    }
+
+    const validRates = (formData.roomRates || [])
+      .map((r, i) => ({
+        _id: r._id || `rate_${Date.now()}_${i}`,
+        type: (r.type || '').trim(),
+        price: (r.price || '').trim(),
+        rateUnit: r.rateUnit || '/month',
+        capacity: Number(r.capacity) || 1,
+        photos: Array.isArray(r.photos) ? r.photos : [],
+        images: Array.isArray(r.images) ? r.images : [],
+      }))
+      .filter((r) => r.type !== '');
+
+    const validRooms = (formData.rooms || [])
+      .map((rm) => ({
+        ...rm,
+        roomNumber: (rm.roomNumber || '').trim(),
+      }))
+      .filter((rm) => rm.roomNumber !== '');
+
+    const finalTotalRooms = validRooms.length > 0 ? validRooms.length : (Number(formData.totalRooms) || 0);
+    const finalAvailableRooms = validRooms.length > 0
+      ? validRooms.filter((r) => r.status === 'Available').length
+      : (Number(formData.availableRooms) || 0);
+
+    const primaryPrice = validRates[0]?.price ? String(validRates[0].price).replace(/[^0-9]/g, '') : formData.price;
+    const primaryUnit = validRates[0]?.rateUnit || formData.rateUnit || '/month';
+
+    const finalImages = (formData.images || [])
+      .map((img) => {
+        const str = String(img || '').trim();
+        if (!str.startsWith('http') && !str.startsWith('data:') && str.startsWith('image/')) {
+          return `data:${str}`;
+        }
+        return str;
+      })
+      .filter(Boolean)
+      .slice(0, MAX_PHOTOS);
+    const finalPrimaryImage = finalImages[0] || '';
+
+    const isAlreadyApproved = formData.status === 'Approved';
+    const targetStatus = isAlreadyApproved ? 'Approved' : 'Pending Approval';
+
+    try {
+      setIsSubmitting(true);
+      setShowProgressModal(true);
+      setIsUploadComplete(false);
+      setUploadError(null);
+
+      // Persist host UPI settings via dedicated payment settings endpoint
+      if (formData.upiId && formData.payeeName) {
+        try {
+          await paymentsAPI.updateHostPaymentSettings({
+            upiId: formData.upiId.trim(),
+            payeeName: formData.payeeName.trim(),
+          });
+        } catch (upiErr) {
+          console.warn('Could not update host payment settings via paymentsAPI:', upiErr);
+        }
+      }
+
+      const submissionFormData = { ...formData };
+      delete submissionFormData.rating;
+      const res = await adminAPI.createHost({
+        ...submissionFormData,
+        name: formData.name.trim(),
+        email: (formData.email || user?.email || '').trim().toLowerCase(),
+        phone: formattedHostPhone,
+        upiId: (formData.upiId || '').trim(),
+        payeeName: (formData.payeeName || '').trim(),
+        upiSettings: {
+          upiId: (formData.upiId || '').trim(),
+          payeeName: (formData.payeeName || '').trim(),
+          isConfigured: true,
+        },
+        facilities: (formData.facilities?.length > 0 ? formData.facilities : formData.amenities) || [],
+        amenities: (formData.facilities?.length > 0 ? formData.facilities : formData.amenities) || [],
+        rules: formData.rules || [],
+        description: formData.description?.trim() || '',
+        price: String(primaryPrice || '').trim(),
+        rateUnit: primaryUnit,
+        roomRates: validRates,
+        rooms: validRooms,
+        location: formattedLocation,
+        address: fullAddress,
+        totalRooms: finalTotalRooms,
+        availableRooms: finalAvailableRooms,
+        image: finalPrimaryImage,
+        images: finalImages,
+        status: targetStatus,
+        isApproved: isAlreadyApproved,
+      });
+
+      if (res?.success) {
+        try {
+          window.dispatchEvent(new CustomEvent('stayhub_rooms_updated'));
+          if (typeof BroadcastChannel !== 'undefined') {
+            const bc = new BroadcastChannel('stayhub_live_channel');
+            bc.postMessage({ type: 'STAY_UPDATED', stayId: res?.host?._id });
+            bc.close();
+          }
+        } catch {
+          /* ignore */
+        }
+
+        // Clear local draft from storage upon successful submission
+        try {
+          clearDraftFromStorage(user);
+        } catch {
+          /* ignore */
+        }
+
+        setIsEditing(true);
+        setHasUploadedProperty(true);
+        if (user && updateUserSession) {
+          updateUserSession({
+            ...user,
+            role: 'host',
+            hasProperty: true,
+            phone: formattedHostPhone || user.phone,
+          });
+        }
+        // Signal the showcase progress modal that backend upload succeeded
+        setPendingNavigateHost(res.host || formData);
+        setIsUploadComplete(true);
+      } else {
+        const errMsg = res?.message || 'Error submitting property request.';
+        setUploadError(errMsg);
+        showToast(errMsg, 'error');
+      }
+    } catch (err) {
+      console.error('Error submitting host upload request:', err);
+      const errMsg = err?.message || 'Submission error occurred.';
+      setUploadError(errMsg);
+      showToast(`Submission error: ${errMsg}`, 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUploadModalComplete = () => {
+    setShowProgressModal(false);
+    showToast('Property Saved');
+    navigate('/host/dashboard', { state: { updatedHost: pendingNavigateHost || formData } });
+  };
+
+  const handleCloseProgressModal = () => {
+    setShowProgressModal(false);
+    setUploadError(null);
+    setIsSubmitting(false);
+  };
+
+  // Allow a logged-in guest to become a host; backend converts the account role on submit.
+  // (No hard block here — the upload flow handles the conversion.)
+
+
+  return {
+    validateStep,
+    canAccessStep,
+    handleNextStep,
+    handleSelectStep,
+    handleSubmit,
+    handleUploadModalComplete,
+    handleCloseProgressModal,
+  };
+}
