@@ -3,6 +3,7 @@ import {
   createBooking,
   createOfflineBooking,
   uploadAadharPhoto,
+  getBookingAadharPhoto,
   getHostBookings,
   getMyBookings,
   getBookingById,
@@ -43,6 +44,7 @@ router.get('/stay/:stayId', optionalProtect, validate({ params: stayIdParamSchem
 router.get('/host-bookings', protect, requireHost, getHostBookings);
 router.get('/host/:email', protect, requireHost, requireSelfHostOrAdmin, getHostBookings);
 router.get('/my-bookings', protect, getMyBookings);
+router.get('/:id/aadhar-photo', protect, validate({ params: bookingIdParamSchema }), getBookingAadharPhoto);
 router.get('/:id', protect, validate({ params: bookingIdParamSchema }), getBookingById);
 
 router.patch('/:id/status', protect, validate({ params: bookingIdParamSchema, body: updateBookingStatusSchema }), updateBookingStatus);

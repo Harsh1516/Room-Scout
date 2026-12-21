@@ -1,4 +1,5 @@
 import http from 'http';
+import mongoose from 'mongoose';
 import { initSocketServer } from './services/socketService.js';
 import express from 'express';
 import cors from 'cors';
@@ -146,23 +147,37 @@ app.use(express.urlencoded({ limit: '10mb', extended: true }));
 // Global NoSQL Injection Sanitization
 app.use(sanitizeInput);
 
-// Health Check Endpoint (Exempt from rate limiting for monitoring / heartbeats)
+// Health Check & Readiness Endpoint (Exempt from rate limiting for monitoring / Render probes)
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'OK',
+  const readyState = mongoose.connection.readyState;
+  const isDbReady = readyState === 1;
+  const statusMap = { 0: 'Disconnected', 1: 'Active', 2: 'Connecting', 3: 'Disconnecting' };
+  res.status(isDbReady ? 200 : 503).json({
+    status: isDbReady ? 'OK' : 'DEGRADED',
     serverTime: new Date(),
+    uptimeSeconds: Math.round(process.uptime()),
     service: 'Stay In Node.js Express API',
-    mongoStatus: 'Active',
+    mongoStatus: statusMap[readyState] || 'Unknown',
   });
 });
 
 // Global API Rate Limiter
 app.use('/api', apiLimiter);
 
-// Request logging middleware
+// Lightweight request logging (dev: all requests; prod: slow >1.5s or 5xx responses only)
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
-  next();
+  if (env.NODE_ENV !== 'production') {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+    return next();
+  }
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    if (res.statusCode >= 500 || duration > 1500) {
+      console.warn(`[Slow/Error] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${duration}ms)`);
+    }
+  });
+  return next();
 });
 
 // API Routes
@@ -194,26 +209,68 @@ const PORT = env.PORT;
 
 // Connect to MongoDB Database and initialize HTTP server
 const server = http.createServer(app);
+server.requestTimeout = 30000;
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 const io = initSocketServer(server);
+
+let sweepInterval = null;
+let isAutoExpiring = false;
+let isSendingRenewals = false;
 
 connectDB().then(() => {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Backend Server running on port ${PORT} with real-time WebSockets`);
   });
 
-  // Run initial booking request expiry check & schedule recurring background sweep
+  // Run initial booking request expiry check & schedule recurring background sweep with overlap guards
   autoExpireBookings().catch((err) => console.error('Initial auto-expire error:', err));
   processExtendValidityNotifications().catch((err) => console.error('Initial renewal reminder error:', err));
   let renewalTick = 0;
-  setInterval(() => {
-    autoExpireBookings().catch((err) => console.error('Interval auto-expire error:', err));
+  sweepInterval = setInterval(() => {
+    if (!isAutoExpiring) {
+      isAutoExpiring = true;
+      autoExpireBookings()
+        .catch((err) => console.error('Interval auto-expire error:', err))
+        .finally(() => {
+          isAutoExpiring = false;
+        });
+    }
     renewalTick += 1;
     // Check extend-validity email reminders every 15 minutes
-    if (renewalTick % 15 === 0) {
-      processExtendValidityNotifications().catch((err) => console.error('Interval renewal reminder error:', err));
+    if (renewalTick % 15 === 0 && !isSendingRenewals) {
+      isSendingRenewals = true;
+      processExtendValidityNotifications()
+        .catch((err) => console.error('Interval renewal reminder error:', err))
+        .finally(() => {
+          isSendingRenewals = false;
+        });
     }
   }, 60 * 1000);
+  if (typeof sweepInterval.unref === 'function') sweepInterval.unref();
 });
+
+const gracefulShutdown = async (signal) => {
+  console.log(`[Shutdown] Received ${signal}. Closing server gracefully...`);
+  if (sweepInterval) clearInterval(sweepInterval);
+  try {
+    if (io && typeof io.close === 'function') io.close();
+  } catch {
+    /* ignore */
+  }
+  server.close(async () => {
+    try {
+      await mongoose.connection.close();
+    } catch {
+      /* ignore */
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 // Process-level unhandled promise rejection handler (logs safely without corrupting server state)
 process.on('unhandledRejection', (reason, promise) => {

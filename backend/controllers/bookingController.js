@@ -16,7 +16,7 @@ import {
   getPublicClientBaseUrl,
 } from '../services/emailService.js';
 import { emitToHost, emitToUser, emitToGlobal } from '../services/socketService.js';
-import { uploadSecureImage, validateImageString } from '../utils/imageSecurity.js';
+import { uploadSecureImage, validateImageString, resolveAuthorizedAadharUrl } from '../utils/imageSecurity.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import {
   buildExtensionUpiUri,
@@ -1219,12 +1219,16 @@ export const getHostBookings = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    const formatted = bookings.map((b) => ({
-      ...b,
-      bookingId: b._id.toString(),
-      userName: b.fullName,
-      guestAadharPhoto: b.aadharPhoto || '',
-    }));
+    const formatted = bookings.map((b) => {
+      const signedAadhar = resolveAuthorizedAadharUrl(b.aadharPhoto || '', { ttlSeconds: 300 });
+      return {
+        ...b,
+        bookingId: b._id.toString(),
+        userName: b.fullName,
+        aadharPhoto: signedAadhar,
+        guestAadharPhoto: signedAadhar,
+      };
+    });
 
     return res.json({
       success: true,
@@ -1279,7 +1283,13 @@ export const getMyBookings = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    const sanitizedBookings = bookings.map(sanitizeMyBookingRecord);
+    const sanitizedBookings = bookings.map((b) => {
+      const cleaned = sanitizeMyBookingRecord(b);
+      if (cleaned?.aadharPhoto) {
+        cleaned.aadharPhoto = resolveAuthorizedAadharUrl(cleaned.aadharPhoto, { ttlSeconds: 300 });
+      }
+      return cleaned;
+    });
 
     return res.json({
       success: true,
@@ -1383,12 +1393,76 @@ export const getBookingById = async (req, res, next) => {
       });
     }
 
+    if (booking.aadharPhoto) {
+      booking.aadharPhoto = resolveAuthorizedAadharUrl(booking.aadharPhoto, { ttlSeconds: 300 });
+    }
+
     return res.json({
       success: true,
       booking,
     });
   } catch (error) {
     console.error('Get booking by id error:', error);
+    return next(error);
+  }
+};
+
+// @desc    Get short-lived signed Aadhaar URL for an authorized booking party (guest, host, or admin)
+// @route   GET /api/bookings/:id/aadhar-photo
+// @access  Private
+export const getBookingAadharPhoto = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const query = mongoose.Types.ObjectId.isValid(id)
+      ? { $or: [{ _id: id }, { bookingReferenceId: id }, { slotBookingId: id }] }
+      : { $or: [{ bookingReferenceId: id }, { slotBookingId: id }] };
+
+    const booking = await Booking.findOne(query)
+      .select('userId email phone hostId aadharPhoto')
+      .lean();
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking reservation not found' });
+    }
+
+    const callerId = req.user?._id?.toString();
+    const callerEmail = req.user?.email ? req.user.email.toLowerCase().trim() : '';
+    const rawCallerDigits = req.user?.phone ? String(req.user.phone).replace(/\D/g, '') : '';
+    const callerPhone = rawCallerDigits.length >= 10 ? rawCallerDigits.slice(-10) : '';
+    const bookingPhoneDigits = booking.phone ? String(booking.phone).replace(/\D/g, '') : '';
+    const bookingPhone10 = bookingPhoneDigits.length >= 10 ? bookingPhoneDigits.slice(-10) : '';
+
+    const isOwner =
+      Boolean(callerId && booking.userId && idsMatch(booking.userId, callerId)) ||
+      Boolean(callerEmail && booking.email && booking.email.toLowerCase().trim() === callerEmail) ||
+      Boolean(!booking.userId && callerPhone && bookingPhone10 && bookingPhone10 === callerPhone);
+
+    const isPropertyHost =
+      Boolean(callerId && booking.hostId && idsMatch(booking.hostId, callerId)) ||
+      Boolean(req.hostAccount && idsMatch(booking.hostId, req.hostAccount._id));
+
+    const isAdmin = isAdminUser(req) || req.isAdminKey;
+
+    if (!isOwner && !isPropertyHost && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You are not authorized to view this Aadhaar document.',
+      });
+    }
+
+    if (!booking.aadharPhoto) {
+      return res.status(404).json({ success: false, message: 'No Aadhaar photo uploaded for this booking.' });
+    }
+
+    const signedUrl = resolveAuthorizedAadharUrl(booking.aadharPhoto, { ttlSeconds: 300 });
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({
+      success: true,
+      url: signedUrl,
+      expiresInSeconds: 300,
+    });
+  } catch (error) {
+    console.error('Get booking Aadhaar photo error:', error);
     return next(error);
   }
 };

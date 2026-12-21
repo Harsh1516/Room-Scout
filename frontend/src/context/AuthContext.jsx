@@ -583,6 +583,14 @@ export function AuthProvider({ children }) {
      document.cookie = 'stayhub_jwt_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
    } catch {}
    authenticateSocket(null);
+   try {
+     if (typeof sessionStorage !== 'undefined') {
+       sessionStorage.removeItem('stayin_admin_key');
+       Object.keys(sessionStorage)
+         .filter((k) => k.startsWith('stayin_') || k.startsWith('stayhub_'))
+         .forEach((k) => sessionStorage.removeItem(k));
+     }
+   } catch {}
    window.dispatchEvent(new Event('auth:logout'));
    window.dispatchEvent(new Event('stayhub_auth_changed'));
    try {

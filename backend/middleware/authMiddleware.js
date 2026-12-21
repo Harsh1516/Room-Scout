@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
@@ -56,8 +57,6 @@ export async function protect(req, res, next) {
     if (match) {
       token = decodeURIComponent(match[1]);
     }
-  } else if (req.query && req.query.token) {
-    token = req.query.token;
   }
 
   if (!token) {
@@ -74,25 +73,25 @@ export async function protect(req, res, next) {
 
     if (decoded.role === 'host') {
       if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-        req.user = await Host.findById(rawId).select('-password');
+        req.user = await Host.findById(rawId).select('-password').lean();
       }
       if (!req.user && cleanEmail) {
-        req.user = await Host.findOne({ email: cleanEmail }).select('-password');
+        req.user = await Host.findOne({ email: cleanEmail }).select('-password').lean();
       }
     } else {
       if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-        req.user = await User.findById(rawId).select('-password');
+        req.user = await User.findById(rawId).select('-password').lean();
       }
       if (!req.user && cleanEmail) {
-        req.user = await User.findOne({ email: cleanEmail }).select('-password');
+        req.user = await User.findOne({ email: cleanEmail }).select('-password').lean();
       }
     }
 
     // Secondary fallback if token role was unspecified or mismatched
     if (!req.user && rawId && mongoose.Types.ObjectId.isValid(rawId)) {
       req.user =
-        (await Host.findById(rawId).select('-password')) ||
-        (await User.findById(rawId).select('-password'));
+        (await Host.findById(rawId).select('-password').lean()) ||
+        (await User.findById(rawId).select('-password').lean());
     }
 
     if (!req.user) {
@@ -191,8 +190,10 @@ export function adminKeyIsValid(req) {
       isValid = false;
     }
   } else {
-    // Graceful fallback for legacy plaintext stored passkey
-    isValid = enteredKey === storedKey;
+    // Constant-time comparison for legacy plaintext stored passkey
+    const a = Buffer.from(enteredKey, 'utf8');
+    const b = Buffer.from(storedKey, 'utf8');
+    isValid = a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   // Cache verified result
@@ -285,8 +286,6 @@ export async function optionalProtect(req, res, next) {
     if (match) {
       token = decodeURIComponent(match[1]);
     }
-  } else if (req.query && req.query.token) {
-    token = req.query.token;
   }
 
   if (!token) {
@@ -302,17 +301,17 @@ export async function optionalProtect(req, res, next) {
 
     if (decoded.role === 'host') {
       if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-        req.user = await Host.findById(rawId).select('-password');
+        req.user = await Host.findById(rawId).select('-password').lean();
       }
       if (!req.user && cleanEmail) {
-        req.user = await Host.findOne({ email: cleanEmail }).select('-password');
+        req.user = await Host.findOne({ email: cleanEmail }).select('-password').lean();
       }
     } else {
       if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-        req.user = await User.findById(rawId).select('-password');
+        req.user = await User.findById(rawId).select('-password').lean();
       }
       if (!req.user && cleanEmail) {
-        req.user = await User.findOne({ email: cleanEmail }).select('-password');
+        req.user = await User.findOne({ email: cleanEmail }).select('-password').lean();
       }
     }
   } catch {

@@ -38,19 +38,43 @@ export function getSocket() {
         /* ignore */
       }
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('stayhub_socket_reconnected'));
+    }
   });
 
   return socketInstance;
 }
 
 /**
+ * Resets socket authentication and disconnects from private rooms on logout.
+ */
+export function resetSocketAuth() {
+  currentAuthPayload = null;
+  if (socketInstance) {
+    try {
+      socketInstance.disconnect();
+    } catch {
+      /* ignore */
+    }
+    socketInstance = null;
+  }
+}
+
+/**
  * Authenticates the socket connection with the logged-in user / host credentials.
+ * Passing null clears private rooms and resets the socket session.
  */
 export function authenticateSocket(user) {
-  const socket = getSocket();
   const token = localStorage.getItem('stayin_token') || localStorage.getItem('stayhub_jwt_token');
   const adminKey = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('stayin_admin_key') : null;
 
+  if (!user && !token && !adminKey) {
+    resetSocketAuth();
+    return;
+  }
+
+  const socket = getSocket();
   currentAuthPayload = {
     token: token || null,
     email: user?.email || '',

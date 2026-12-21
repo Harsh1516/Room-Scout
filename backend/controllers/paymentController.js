@@ -7,7 +7,7 @@ import { Host } from '../models/Host.js';
 import { Stay } from '../models/Stay.js';
 import { User } from '../models/User.js';
 import { idsMatch, isAdminUser } from '../middleware/authMiddleware.js';
-import { isBookingRequestExpired } from './bookingController.js';
+import { isBookingRequestExpired, executeWithTransaction } from './bookingController.js';
 import {
   sendBookingConfirmedEmail,
   sendPaymentSubmittedToHostEmail,
@@ -535,6 +535,12 @@ export const verifyHostPayment = async (req, res, next) => {
     const isExtensionPending = booking.activeExtension?.status === 'PENDING_VERIFICATION';
 
     if (action === 'VERIFY') {
+      if (!isExtensionPending && booking.upiPayment?.verificationStatus === 'VERIFIED') {
+        return res.status(409).json({
+          success: false,
+          message: 'This payment has already been verified.',
+        });
+      }
       if (isExtensionPending) {
         const ext = booking.activeExtension;
         const baseHistory = buildSeededPaymentHistory(booking);
@@ -760,7 +766,7 @@ export const verifyHostPayment = async (req, res, next) => {
         });
       }
 
-      booking.auditLog.push({
+      const auditEntry = {
         action: 'PAYMENT_VERIFIED',
         performedBy: hostUser,
         performerRole: 'host',
@@ -776,41 +782,79 @@ export const verifyHostPayment = async (req, res, next) => {
         note: isAdvancePayment
           ? `Host verified ₹${verifiedPaidAmount} advance and confirmed booking (₹${remainingDue} balance due at check-in)`
           : 'Host verified incoming transaction in UPI/bank account and confirmed booking',
-      });
+      };
 
-      await booking.save();
-
-      // Update Payment record
-      await Payment.findOneAndUpdate(
-        { bookingId: booking._id },
-        {
-          $set: {
-            amount: verifiedPaidAmount,
-            paymentStatus: 'COMPLETED',
-            verificationStatus: 'VERIFIED',
-            verifiedBy: hostUser,
-            verifiedAt: now,
-            auditNotes: isAdvancePayment
-              ? `Advance of ₹${verifiedPaidAmount} verified; ₹${remainingDue} balance due at check-in`
-              : 'Host verified and confirmed',
+      // Atomic DB claim + Payment sync inside a MongoDB transaction so partial failures roll back cleanly
+      const claimedBooking = await executeWithTransaction(async (session) => {
+        const claimed = await Booking.findOneAndUpdate(
+          {
+            _id: booking._id,
+            'upiPayment.verificationStatus': { $ne: 'VERIFIED' },
           },
-          $push: {
-            auditLog: {
-              action: 'PAYMENT_VERIFIED',
-              performedBy: hostUser,
-              performerRole: 'host',
-              timestamp: now,
-              details: {
-                transactionRef: booking.upiPayment.transactionRef,
-                amount: verifiedPaidAmount,
-                balanceDue: remainingDue,
+          {
+            $set: {
+              paymentPlan: booking.paymentPlan,
+              paidAmount: booking.paidAmount,
+              balanceDue: booking.balanceDue,
+              paymentStatus: booking.paymentStatus,
+              status: booking.status,
+              lastPaymentVerifiedAt: booking.lastPaymentVerifiedAt,
+              checkInCode: booking.checkInCode,
+              transactionRef: booking.transactionRef,
+              receiptUrl: booking.receiptUrl,
+              approvedAt: booking.approvedAt,
+              paymentHistory: booking.paymentHistory,
+              upiPayment: booking.upiPayment,
+            },
+            $push: { auditLog: auditEntry },
+          },
+          { new: true, ...(session ? { session } : {}) }
+        );
+
+        if (!claimed) {
+          return null;
+        }
+
+        await Payment.findOneAndUpdate(
+          { bookingId: booking._id },
+          {
+            $set: {
+              amount: verifiedPaidAmount,
+              paymentStatus: 'COMPLETED',
+              verificationStatus: 'VERIFIED',
+              verifiedBy: hostUser,
+              verifiedAt: now,
+              auditNotes: isAdvancePayment
+                ? `Advance of ₹${verifiedPaidAmount} verified; ₹${remainingDue} balance due at check-in`
+                : 'Host verified and confirmed',
+            },
+            $push: {
+              auditLog: {
+                action: 'PAYMENT_VERIFIED',
+                performedBy: hostUser,
+                performerRole: 'host',
+                timestamp: now,
+                details: {
+                  transactionRef: booking.upiPayment.transactionRef,
+                  amount: verifiedPaidAmount,
+                  balanceDue: remainingDue,
+                },
+                note: isAdvancePayment ? 'Host confirmed advance payment' : 'Host confirmed payment',
               },
-              note: isAdvancePayment ? 'Host confirmed advance payment' : 'Host confirmed payment',
             },
           },
-        },
-        { upsert: true }
-      );
+          { upsert: true, ...(session ? { session } : {}) }
+        );
+
+        return claimed;
+      });
+
+      if (!claimedBooking) {
+        return res.status(409).json({
+          success: false,
+          message: 'This payment has already been verified.',
+        });
+      }
 
       // Automated Branded Booking Confirmation Email to guest with Check-In pass
       resolvePaymentGuestRecipient(booking)

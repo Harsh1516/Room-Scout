@@ -1,23 +1,22 @@
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import Redis from 'ioredis';
-import { RedisStore } from 'rate-limit-redis';
 import { adminKeyIsValid } from './authMiddleware.js';
 
 /**
  * -----------------------------------------------------------------------------
- * 1. Redis Store Initializer (Multi-Instance / Cluster / Serverless Support)
+ * 1. Optional Redis Store Initializer (Skipped on Render Free unless REDIS_URL set)
  * -----------------------------------------------------------------------------
- * When REDIS_URL is provided in environment variables (e.g. Render, Upstash,
- * Railway, AWS ElastiCache, Heroku), rate limiting counters are synchronized
- * across all horizontally scaled containers.
- *
- * If REDIS_URL is omitted or unreachable, it gracefully falls back to Node's
- * built-in MemoryStore for single-instance / local development.
+ * Lazy-loads ioredis / rate-limit-redis ONLY when REDIS_URL is configured so
+ * Render Free instances do not waste startup time or RAM loading unused modules.
  */
 let rateLimitStore = undefined;
 
 if (process.env.REDIS_URL) {
   try {
+    const [{ default: Redis }, { RedisStore }] = await Promise.all([
+      import('ioredis'),
+      import('rate-limit-redis'),
+    ]);
+
     const redisClient = new Redis(process.env.REDIS_URL, {
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
@@ -39,8 +38,6 @@ if (process.env.REDIS_URL) {
   } catch (err) {
     console.warn('[RateLimit] Failed to initialize RedisStore, defaulting to MemoryStore:', err.message);
   }
-} else {
-  console.log('[RateLimit] Running in single-instance mode (MemoryStore). Provide REDIS_URL for distributed cluster scaling.');
 }
 
 /**

@@ -282,14 +282,18 @@ export async function uploadSecureImage(imageInput, folder = 'stayin/stays') {
     // Generate unguessable random server-side filename (never use client-supplied names)
     const randomId = `rs_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`;
 
+    const isAadharFolder = String(folder || '').toLowerCase().includes('aadhar');
+
     try {
       const uploadRes = await cloudinary.uploader.upload(trimmed, {
         folder,
         public_id: randomId,
         overwrite: false,
+        type: isAadharFolder ? 'authenticated' : 'upload',
         resource_type: 'image',
         allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
         format: 'webp', // Force delivery format to WebP to eliminate polyglot attacks and optimize performance
+        flags: isAadharFolder ? 'strip_profile' : undefined,
         transformation: [{ quality: 'auto:good' }, { fetch_format: 'auto' }],
         tags: ['stayin', folder.replace(/[^a-zA-Z0-9_-]/g, '_')],
       });
@@ -298,6 +302,50 @@ export async function uploadSecureImage(imageInput, folder = 'stayin/stays') {
     } catch (err) {
       console.error('Secure Cloudinary upload error:', err.message);
       throw new Error(`Failed to upload image to cloud storage: ${err.message}`);
+    }
+  }
+
+  return trimmed;
+}
+
+/**
+ * Extracts the Cloudinary public_id (without version or signature) from a Cloudinary URL.
+ */
+export function extractCloudinaryPublicId(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const match = rawUrl.match(/\/image\/(?:upload|authenticated|private)\/(?:s--[^/]+--\/)?(?:v\d+\/)?([^?#]+?)(?:\.[a-zA-Z0-9]+)?(?:[?#]|$)/);
+  return match ? match[1] : null;
+}
+
+/**
+ * Generates a short-lived signed Cloudinary URL for authenticated Aadhaar documents
+ * so permanent public URLs are never exposed to clients.
+ */
+export function resolveAuthorizedAadharUrl(rawUrl, { ttlSeconds = 300 } = {}) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+
+  const isCloudinaryAuth =
+    trimmed.includes('res.cloudinary.com') &&
+    (trimmed.includes('/image/authenticated/') || trimmed.includes('/stayin/aadhar/'));
+
+  if (
+    isCloudinaryAuth &&
+    env.CLOUDINARY_CLOUD_NAME &&
+    env.CLOUDINARY_API_SECRET
+  ) {
+    const publicId = extractCloudinaryPublicId(trimmed);
+    if (publicId) {
+      const assetType = trimmed.includes('/image/authenticated/') ? 'authenticated' : 'upload';
+      return cloudinary.url(publicId, {
+        type: assetType,
+        resource_type: 'image',
+        sign_url: true,
+        secure: true,
+        format: 'webp',
+        expires_at: Math.floor(Date.now() / 1000) + ttlSeconds,
+      });
     }
   }
 

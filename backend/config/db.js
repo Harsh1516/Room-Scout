@@ -30,8 +30,8 @@ export async function connectDB(retries = 3, delay = 2000) {
         serverSelectionTimeoutMS: 10000,
         connectTimeoutMS: 10000,
         socketTimeoutMS: 45000,
-        maxPoolSize: 25,       // Scaled for Render 512MB RAM container & Atlas tier limits
-        minPoolSize: 5,        // Keeps warm pool ready for instantaneous live requests
+        maxPoolSize: 10,       // Tuned for Render Free 512MB RAM & MongoDB Atlas M0 free tier
+        minPoolSize: 2,        // Keeps minimal warm pool ready without excess socket overhead
         maxIdleTimeMS: 30000,  // Reclaim idle sockets after 30s
       });
       console.log(`MongoDB Connected: ${conn.connection.host}`);

@@ -58,6 +58,10 @@ export function warmUpServer() {
 // In-flight request deduplication registry for simultaneous GET calls
 const inFlightRequests = new Map();
 
+export function clearInFlightApiRequests() {
+  inFlightRequests.clear();
+}
+
 async function request(endpoint, options = {}) {
  const method = (options.method || 'GET').toUpperCase();
  const isGet = method === 'GET';
@@ -117,7 +121,7 @@ async function request(endpoint, options = {}) {
 
  if (isGatewayWakeResponse) {
  if (attempt + 1 < maxAttempts) {
- await new Promise((resolve) => setTimeout(resolve, 2500));
+ await new Promise((resolve) => setTimeout(resolve, 2000 * Math.pow(2, attempt)));
  return executeRequest(attempt + 1);
  }
  const wakeError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
