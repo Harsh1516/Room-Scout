@@ -319,9 +319,9 @@ export function UploadPhotosTab({
           md:bg-white md:border-slate-200/90 md:p-4 md:shadow-black/5"
         >
           {/* Mobile Top Bar */}
-          <div className="flex md:hidden items-center justify-between pb-2.5 border-b border-slate-100">
-            <span className="text-[15.5px] font-bold text-slate-800 tracking-tight">
-              Walkthrough Video
+          <div className="flex md:hidden items-center justify-between min-h-[26px] pb-2.5 border-b border-slate-100">
+            <span className="text-[15px] font-semibold text-slate-500 tracking-tight">
+              Optional
             </span>
             {formData.instagramVideoUrl?.trim() ? (
               <a
@@ -338,9 +338,7 @@ export function UploadPhotosTab({
                 <span>Open Link</span>
                 <ExternalLink className="w-3 h-3 opacity-90" />
               </a>
-            ) : (
-              <span className="text-[10.5px] text-slate-400 font-medium">Optional</span>
-            )}
+            ) : null}
           </div>
 
           {/* Desktop-Only Heading Inside Card */}

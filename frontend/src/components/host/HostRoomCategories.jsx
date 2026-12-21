@@ -287,7 +287,7 @@ export default function HostRoomCategories({
 								onSelectCategoryIndex(index);
 								setActiveModalCategoryIndex(index);
 							}}
-							className="w-full flex flex-col rounded-2xl sm:rounded-3xl overflow-hidden transition-all border max-md:bg-white/95 max-md:backdrop-blur-md max-md:border-slate-200/90 max-md:shadow-xs md:bg-white/95 md:border-slate-200/90 md:shadow-xs hover:border-slate-300 hover:shadow-md cursor-pointer group select-none active:scale-[0.99]"
+							className="w-full flex flex-col rounded-2xl sm:rounded-3xl overflow-hidden transition-all border bg-sky-50/85 max-md:backdrop-blur-md border-sky-200/85 shadow-xs hover:bg-sky-100/70 hover:border-sky-300 hover:shadow-md cursor-pointer group select-none active:scale-[0.99]"
 						>
 							<div className="px-4 sm:px-5 py-3 sm:py-3.5 flex flex-col gap-2">
 								{/* Row 1: Category Name on Left, Cross Button on Right */}
@@ -296,7 +296,7 @@ export default function HostRoomCategories({
 										<h2 className="text-[15.5px] sm:text-[16px] font-bold text-slate-900 truncate tracking-tight">
 											{rate.type || 'Unnamed Category'}
 										</h2>
-										<span className="text-[11px] font-medium text-slate-400 group-hover:text-slate-600 transition-colors shrink-0">
+										<span className="text-[11px] font-medium text-slate-500 group-hover:text-slate-700 transition-colors shrink-0">
 											{allowEdit ? '(Click to edit)' : '(Click to view rooms)'}
 										</span>
 									</div>
@@ -308,7 +308,7 @@ export default function HostRoomCategories({
 											e.stopPropagation();
 											setConfirmDeleteCatIdx(index);
 										}}
-										className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0 active:scale-95"
+										className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0 active:scale-95"
 										title="Remove category"
 									>
 										<span className="material-symbols-outlined text-[18px]">close</span>
@@ -339,7 +339,7 @@ export default function HostRoomCategories({
 										)}
 
 										<span
-											className="h-6 px-2.5 text-[10.5px] rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-medium shadow-2xs select-none flex items-center justify-center whitespace-nowrap"
+											className="h-6 px-2.5 text-[10.5px] rounded-full bg-white border border-sky-200/80 text-slate-700 font-medium shadow-2xs select-none flex items-center justify-center whitespace-nowrap"
 											title={
 												isMonthlyRateUnit(rate.rateUnit)
 													? `${stats.availableCount || 0} of ${stats.totalCount || 0} rooms are available this month`
@@ -370,9 +370,9 @@ export default function HostRoomCategories({
           <button
  type="button"
  onClick={onAddCategory}
- className="h-11 max-md:h-12 md:h-9 px-6 sm:px-8 md:px-6 rounded-full bg-slate-900 hover:bg-black text-white text-sm md:text-xs font-medium transition-all cursor-pointer shadow-sm active:scale-95 inline-flex items-center gap-1.5 shrink-0"
+ className="min-h-[46px] sm:min-h-[48px] px-6 sm:px-7 py-2.5 rounded-full bg-[#1f1b16] hover:bg-black text-white text-[14px] sm:text-[15px] font-bold tracking-tight border border-black/10 transition-all cursor-pointer shadow-[0_6px_16px_rgba(31,27,22,0.22)] active:scale-95 inline-flex items-center justify-center gap-2 shrink-0 select-none"
  >
- <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
+ <Plus className="w-4.5 h-4.5 stroke-[2.6] shrink-0" />
  <span>Add Room Type</span>
  </button>
           )}

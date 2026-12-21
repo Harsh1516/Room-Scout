@@ -32,8 +32,10 @@ export function CategoryRoomCarousel({
  showAvailability = true,
 }) {
  const scrollRef = useRef(null);
+ const trackRef = useRef(null);
  const tickingRef = useRef(false);
- const [activeDotIndex, setActiveDotIndex] = useState(0);
+ const [scrollProgress, setScrollProgress] = useState(0);
+ const [thumbWidthPercent, setThumbWidthPercent] = useState(50);
  const prevCountRef = useRef(matchingRooms.length);
  const [localCapacities, setLocalCapacities] = useState({});
  const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -57,23 +59,27 @@ export function CategoryRoomCarousel({
  const updateScrollState = useCallback(() => {
  const el = scrollRef.current;
  if (!el) return;
+ const maxScroll = el.scrollWidth - el.clientWidth;
  const atStart = el.scrollLeft <= 4;
- const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 4;
+ const atEnd = el.scrollLeft >= maxScroll - 4;
  setCanScrollLeft((prev) => (prev !== !atStart ? !atStart : prev));
- const canRight = !atEnd && el.scrollWidth > el.clientWidth;
+ const canRight = !atEnd && maxScroll > 4;
  setCanScrollRight((prev) => (prev !== canRight ? canRight : prev));
 
- if (matchingRooms.length > 1) {
- const scrollLeft = el.scrollLeft;
- const firstChild = el.firstElementChild;
- const itemWidth = firstChild ? firstChild.offsetWidth + 12 : 180;
- const closestIdx = Math.max(0, Math.min(matchingRooms.length - 1, Math.round(scrollLeft / itemWidth)));
- setActiveDotIndex((prev) => (prev !== closestIdx ? closestIdx : prev));
+ if (maxScroll > 2) {
+   setScrollProgress(Math.min(1, Math.max(0, el.scrollLeft / maxScroll)));
+   const visibleRatio = Math.min(1, el.clientWidth / el.scrollWidth);
+   setThumbWidthPercent(Math.max(25, Math.min(75, visibleRatio * 100)));
+ } else {
+   setScrollProgress(0);
+   setThumbWidthPercent(100);
  }
- }, [matchingRooms.length]);
+ }, []);
 
  useEffect(() => {
  updateScrollState();
+ window.addEventListener('resize', updateScrollState);
+ return () => window.removeEventListener('resize', updateScrollState);
  }, [matchingRooms.length, updateScrollState]);
 
  useEffect(() => {
@@ -84,7 +90,6 @@ export function CategoryRoomCarousel({
  left: scrollRef.current.scrollWidth,
  behavior: 'smooth',
  });
- setActiveDotIndex(matchingRooms.length - 1);
  updateScrollState();
  }
  }, 60);
@@ -126,18 +131,14 @@ export function CategoryRoomCarousel({
  });
  };
 
- const scrollToItem = (idx, e) => {
- if (e) e.stopPropagation();
- const el = scrollRef.current;
- if (!el) return;
- const child = el.children[idx];
- if (child) {
- const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft) || 0;
- const targetScroll = Math.max(0, child.offsetLeft - el.offsetLeft - paddingLeft);
- el.scrollTo({ left: targetScroll, behavior: 'smooth' });
- setActiveDotIndex(idx);
- setTimeout(updateScrollState, 150);
- }
+ const handleTrackClick = (e) => {
+ e.stopPropagation();
+ if (!scrollRef.current || !trackRef.current) return;
+ const rect = trackRef.current.getBoundingClientRect();
+ const clickX = e.clientX - rect.left;
+ const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+ const maxScroll = scrollRef.current.scrollWidth - scrollRef.current.clientWidth;
+ scrollRef.current.scrollTo({ left: ratio * maxScroll, behavior: 'smooth' });
  };
 
  const handleScrollLeft = (e) => {
@@ -367,7 +368,6 @@ export function CategoryRoomCarousel({
          showAvailability={showAvailability}
          onSelectCategoryIndex={onSelectCategoryIndex}
          onSelectRoomCardId={onSelectRoomCardId}
-         setActiveDotIndex={setActiveDotIndex}
          onRemoveRoomCard={handleRemoveCard}
          onUpdateRoomNumber={handleUpdateNumber}
          onSaveCategory={onSaveCategory}
@@ -377,22 +377,25 @@ export function CategoryRoomCarousel({
       })}
      </div>
 
-     {/* Pager Dots for carousel when more than 2 rooms */}
-     {matchingRooms.length > 2 && (
-      <div className={`flex items-center justify-center ${compact ? 'gap-1.5 py-1' : 'gap-2 py-1.5'} select-none`}>
-       {matchingRooms.map((rm, dotIdx) => (
-        <button
-         key={rm._id || `dot_${dotIdx}`}
-         type="button"
-         onClick={(e) => scrollToItem(dotIdx, e)}
-         className={`transition-all duration-300 rounded-full cursor-pointer ${
-          activeDotIndex === dotIdx
-           ? compact ? 'w-5 h-1.5 bg-[#c0c1ff] shadow-xs' : 'w-6 h-1.5 bg-[#c0c1ff] shadow-xs'
-           : compact ? 'w-1.5 h-1.5 bg-white/35 hover:bg-white/60' : 'w-2 h-2 bg-white/35 hover:bg-white/60'
-         }`}
-         title={`Room ${rm.roomNumber || dotIdx + 1}`}
+     {/* Horizontal Scroll Indicator Bar matching HostRoomCategoryViewer */}
+     {matchingRooms.length > 1 && (
+      <div className={`flex items-center justify-center ${compact ? 'pt-1.5 pb-0.5' : 'pt-2 pb-1'} select-none w-full`}>
+       <div
+        ref={trackRef}
+        onClick={handleTrackClick}
+        className="w-24 sm:w-28 h-2 sm:h-2.5 bg-[#0f4c9a]/15 hover:bg-[#0f4c9a]/25 rounded-full overflow-hidden cursor-pointer relative transition-colors"
+        title="Room cards scroll indicator"
+        role="progressbar"
+        aria-label="Room cards scroll progress"
+       >
+        <div
+         className="absolute top-0 bottom-0 rounded-full bg-[#1d6bc7] shadow-xs transition-all duration-100 ease-out"
+         style={{
+          width: `${thumbWidthPercent}%`,
+          left: `${scrollProgress * (100 - thumbWidthPercent)}%`,
+         }}
         />
-       ))}
+       </div>
       </div>
      )}
     </div>

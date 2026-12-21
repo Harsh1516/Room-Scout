@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 /**
  * Renders the 7-column nightly/daily calendar grid with month selector pills for HostScheduleCalendar.
@@ -9,8 +9,6 @@ export function NightlyScheduleGrid({
   selectedMonthIdx = 0,
   setSelectedMonthIdx,
   weekdays = [],
-  calendarGridHeight,
-  calendarGridContentRef,
   forceLight,
   getDailyBooking,
   selectedSlotIndices = [],
@@ -69,50 +67,32 @@ export function NightlyScheduleGrid({
           ))}
         </div>
 
-        <motion.div
-          initial={false}
-          animate={{ height: calendarGridHeight }}
-          transition={{
-            height: { type: 'spring', stiffness: 280, damping: 28, mass: 0.85 },
-          }}
-          className="overflow-hidden relative w-full"
-        >
-          <div ref={calendarGridContentRef} className="w-full relative pb-2.5 sm:pb-3">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {(() => {
-                const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
-                if (!activeGroup) return null;
+        <div className="relative w-full">
+          <div className="w-full relative pb-2.5 sm:pb-3">
+            {(() => {
+              const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
+              if (!activeGroup) return null;
 
-                const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
-                const leadingBlanks = Array.from({ length: firstDayOfWeek });
-                const totalGridCells = leadingBlanks.length + activeGroup.days.length;
-                const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
-                const rowDividerClass = forceLight
-                  ? 'border-b border-slate-200/80'
-                  : 'border-b border-slate-200/80 xl:border-white/15';
-                const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
-                const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
-                const dateBarHeightClass = 'h-14 sm:h-15.5';
-                const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
-                  if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
-                  if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
-                  if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
-                  if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
-                  return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
-                };
+              const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
+              const leadingBlanks = Array.from({ length: firstDayOfWeek });
+              const totalGridCells = leadingBlanks.length + activeGroup.days.length;
+              const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
+              const rowDividerClass = forceLight
+                ? 'border-b border-slate-200/80'
+                : 'border-b border-slate-200/80 xl:border-white/15';
+              const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
+              const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
+              const dateBarHeightClass = 'h-14 sm:h-15.5';
+              const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
+                if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
+                if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
+                if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
+                if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
+                return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
+              };
 
-                return (
-                  <motion.div
-                    key={activeGroup.monthYear}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8, position: 'absolute', top: 0, left: 0, right: 0 }}
-                    transition={{
-                      opacity: { duration: 0.18, ease: 'easeOut' },
-                      y: { duration: 0.22, ease: [0.25, 1, 0.5, 1] },
-                    }}
-                    className="w-full"
-                  >
+              return (
+                <div key={activeGroup.monthYear} className="w-full">
                     <div className="grid grid-cols-7 gap-y-0 items-center text-center">
                       {leadingBlanks.map((_, bIdx) => (
                         <div
@@ -273,13 +253,13 @@ export function NightlyScheduleGrid({
                                   : isUserRequestSelection
                                   ? `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
                                   : isSelected
-                                  ? 'bg-white text-[#1f1b16] font-normal cursor-pointer border-2 border-white rounded-full z-10'
+                                  ? 'bg-emerald-600 text-white font-normal cursor-pointer border-2 border-emerald-600 rounded-full z-10 shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 hover:border-emerald-700 transition-colors'
                                   : `${forceLight ? 'text-slate-700 hover:bg-slate-100' : 'text-white hover:bg-white/10'} flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full`
                               }`}
                             >
                               <span className={`text-[23px] sm:text-[25px] font-normal leading-none tracking-normal select-none flex items-center justify-center ${
                                 isSelected && !isUserRequestSelection
-                                  ? 'text-[#1f1b16]'
+                                  ? 'text-white'
                                   : isBooked && !isBlinkingUserDay && !isThisSlotSelectedGuest && !forceLight
                                   ? 'text-orange-700'
                                   : forceLight
@@ -309,12 +289,11 @@ export function NightlyScheduleGrid({
                         );
                       })}
                     </div>
-                  </motion.div>
-                );
-              })()}
-            </AnimatePresence>
+                </div>
+              );
+            })()}
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

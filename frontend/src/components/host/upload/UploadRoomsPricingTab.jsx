@@ -24,6 +24,7 @@ export function UploadRoomsPricingTab({
  onUpdateRoomCapacity,
 }) {
  const descLength = (formData.description || '').length;
+ const addRoomTypeBtnClass = 'min-h-[46px] sm:min-h-[48px] px-6 sm:px-7 py-2.5 rounded-full bg-[#1f1b16] hover:bg-black active:scale-95 text-white font-bold text-[14px] sm:text-[15px] tracking-tight border border-black/10 shadow-[0_6px_16px_rgba(31,27,22,0.22)] transition-all cursor-pointer inline-flex items-center justify-center gap-2 shrink-0 select-none';
 
  return (
  <motion.div
@@ -53,15 +54,15 @@ export function UploadRoomsPricingTab({
  <button
  type="button"
  onClick={onAddCategory}
- className="h-11 sm:h-12 px-6 sm:px-7 rounded-full bg-white hover:bg-slate-100 active:scale-95 text-slate-900 font-bold text-[14px] sm:text-[15px] border border-slate-200/90 shadow-md transition-all cursor-pointer inline-flex items-center gap-2 shrink-0"
+ className={addRoomTypeBtnClass}
  >
- <Plus className="w-4 h-4 stroke-[3]" />
+ <Plus className="w-4.5 h-4.5 stroke-[2.6] shrink-0" />
  <span>Add Room Type</span>
  </button>
  </div>
 
  {/* Desktop-Only Header Inside Card */}
- <div className="hidden md:block pb-4 mb-4 border-b border-slate-100 text-center relative">
+ <div className="hidden md:flex items-center justify-center min-h-[52px] pb-4 mb-4 border-b border-slate-100 text-center relative">
  <h2 className="text-lg sm:text-xl font-medium text-[#1f1b16] tracking-tight">
  Room Categories & Rates
  </h2>
@@ -69,10 +70,10 @@ export function UploadRoomsPricingTab({
  <button
  type="button"
  onClick={onAddCategory}
- className="h-11 sm:h-12 px-6 sm:px-7 rounded-full bg-white hover:bg-slate-100 active:scale-95 text-slate-900 font-bold text-[14px] sm:text-[15px] border border-slate-200/90 shadow-md transition-all cursor-pointer shrink-0 absolute right-0 top-0 inline-flex items-center gap-2"
+ className={`${addRoomTypeBtnClass} absolute right-0 top-1/2 -translate-y-1/2`}
  title="Add a new room category"
  >
- <Plus className="w-4 h-4 stroke-[3]" />
+ <Plus className="w-4.5 h-4.5 stroke-[2.6] shrink-0" />
  <span>Add Room Type</span>
  </button>
  </div>

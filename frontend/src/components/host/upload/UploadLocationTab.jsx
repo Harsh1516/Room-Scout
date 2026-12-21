@@ -24,7 +24,9 @@ export function UploadLocationTab({
  className="max-w-5xl md:max-w-4xl w-full mx-auto space-y-5 sm:space-y-6 md:space-y-3"
  >
  {/* ── CARD 1: Google Maps Fast Import Unified 1-Line Capsule ── */}
- {setGoogleMapsUrl && (
+      {(() => {
+        const circleActionSizeClass = 'w-12 h-12 sm:w-[52px] sm:h-[52px] min-w-[48px] min-h-[48px] rounded-full shrink-0 cursor-pointer flex items-center justify-center active:scale-95 transition-all';
+        return setGoogleMapsUrl && (
  <section className="rounded-full border shadow-lg transition-colors
  max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-1.5 max-md:shadow-[0_8px_24px_-4px_rgba(14,116,144,0.07)]
  md:bg-white md:border-slate-200/90 md:p-1.5 md:shadow-black/5"
@@ -35,13 +37,13 @@ export function UploadLocationTab({
  href="https://www.google.com/maps"
  target="_blank"
  rel="noopener noreferrer"
- className="w-10 h-10 sm:w-11 sm:h-11 min-w-[40px] min-h-[40px] rounded-full bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer flex items-center justify-center"
+ className={`${circleActionSizeClass} bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs`}
  title="Open Google Maps to find your location"
  aria-label="Open Google Maps"
  >
  <svg
  viewBox="0 0 92.3 132.3"
- className="w-5 h-5 sm:w-5.5 sm:h-5.5 shrink-0"
+ className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0"
  fill="none"
  >
  <path fill="#1a73e8" d="M60.2 2.2C55.8.8 51 0 46.1 0 32 0 19.3 6.4 10.8 16.5l21.8 18.3L60.2 2.2z"/>
@@ -65,7 +67,7 @@ export function UploadLocationTab({
  }
  }}
  placeholder={'Paste Google Maps link or coordinates (e.g. 29°22\'29.4"N 79°31\'39.9"E)...'}
- className="w-full min-h-[48px] sm:min-h-[52px] px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
+ className="w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20 max-md:shadow-xs
  md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A]"
  />
@@ -87,19 +89,20 @@ export function UploadLocationTab({
  type="button"
  onClick={handleImportGoogleMaps}
  disabled={isImportingGMap || !googleMapsUrl?.trim()}
- className="w-10 h-10 sm:w-11 sm:h-11 min-w-[40px] min-h-[40px] rounded-full max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+ className={`${circleActionSizeClass} max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed`}
  title="Import location coordinates and address"
  aria-label="Import location"
  >
  {isImportingGMap ? (
- <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin shrink-0" />
+ <div className="w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full border-2 border-white/30 border-t-white animate-spin shrink-0" />
  ) : (
- <Download className="w-4.5 h-4.5 sm:w-5 sm:h-5 shrink-0 stroke-[2.2]" />
+ <Download className="w-5 h-5 sm:w-5.5 sm:h-5.5 shrink-0 stroke-[2.2]" />
  )}
  </button>
  </div>
  </section>
- )}
+        );
+      })()}
 
  {/* ── CARD 2 & 3: Two-Column Map & Address Layout ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">

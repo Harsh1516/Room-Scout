@@ -1,4 +1,4 @@
-import React, { useState, useMemo, lazy, Suspense, useRef, useLayoutEffect } from 'react';
+import React, { useState, useMemo, lazy, Suspense, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getOccupantsForRoomInMonth } from '../../../utils/dateUtils';
 import { MonthlyScheduleGrid } from './MonthlyScheduleGrid';
@@ -184,30 +184,6 @@ export function HostScheduleCalendar({
  );
 
  const calendarCardRef = useRef(null);
-
- const [calendarGridHeight, setCalendarGridHeight] = useState('auto');
- const calendarGridContentRef = useRef(null);
-
- useLayoutEffect(() => {
- if (!calendarGridContentRef.current) return;
- const el = calendarGridContentRef.current;
-
- const measureHeight = () => {
- const h = el.offsetHeight;
- if (h > 0) {
- setCalendarGridHeight(h);
- }
- };
-
- measureHeight();
-
- const ro = new ResizeObserver(() => {
- measureHeight();
- });
- ro.observe(el);
-
- return () => ro.disconnect();
- }, [selectedMonthIdx, monthGroups]);
 
  const activeMonthOccupantsModal = useMemo(() => {
  if (!activeMonthModalKey) return null;
@@ -850,8 +826,6 @@ export function HostScheduleCalendar({
                     selectedMonthIdx={selectedMonthIdx}
                     setSelectedMonthIdx={setSelectedMonthIdx}
                     weekdays={WEEKDAYS}
-                    calendarGridHeight={calendarGridHeight}
-                    calendarGridContentRef={calendarGridContentRef}
                     forceLight={forceLight}
                     getDailyBooking={getDailyBooking}
                     selectedSlotIndices={selectedSlotIndices}
