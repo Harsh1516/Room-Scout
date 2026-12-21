@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getStayPricing, getOtherStayPrices } from '../utils/priceUtils';
 import { haptic } from '../utils/haptics';
 import { bookingsAPI } from '../services/api';
+import { getSocket } from '../services/socket';
 import { computeStayRating } from '../utils/ratingUtils';
 import {
   getUpcoming12Months,
@@ -134,27 +135,56 @@ export function useStayShowcase({
   // Live stay bookings cache to compute 100% accurate % Full matching inner room availability
   const [stayBookingsMap, setStayBookingsMap] = useState({});
 
+  const fetchStayBookingsForShowcase = useCallback(async (stayId) => {
+    if (!stayId) return;
+    try {
+      const res = await bookingsAPI.getBookingsByStay(stayId);
+      const list = Array.isArray(res) ? res : res?.bookings || res?.data || [];
+      setStayBookingsMap((prev) => ({ ...prev, [stayId]: list }));
+    } catch (err) {
+      console.warn('Could not fetch stay bookings for showcase:', err);
+    }
+  }, []);
+
   useEffect(() => {
     const stayId = currentStay?._id;
     if (!stayId) return;
-    if (stayBookingsMap[stayId]) return;
 
-    let mounted = true;
-    bookingsAPI
-      .getBookingsByStay(stayId)
-      .then((res) => {
-        if (!mounted) return;
-        const list = Array.isArray(res) ? res : res?.bookings || res?.data || [];
-        setStayBookingsMap((prev) => ({ ...prev, [stayId]: list }));
-      })
-      .catch((err) => {
-        console.warn('Could not fetch stay bookings for showcase:', err);
-      });
+    fetchStayBookingsForShowcase(stayId);
+
+    const handleRealtimeRefresh = (payload) => {
+      if (!payload?.stayId || String(payload.stayId) === String(stayId)) {
+        fetchStayBookingsForShowcase(stayId);
+      }
+    };
+
+    const handleWindowSync = () => {
+      fetchStayBookingsForShowcase(stayId);
+    };
+
+    const handleVisibility = () => {
+      if (!document.hidden) fetchStayBookingsForShowcase(stayId);
+    };
+
+    const socket = getSocket();
+    socket.on('availability:updated', handleRealtimeRefresh);
+    socket.on('booking:updated', handleRealtimeRefresh);
+    socket.on('booking:created', handleRealtimeRefresh);
+    socket.on('booking:cancelled', handleRealtimeRefresh);
+    window.addEventListener('stayhub_slots_updated', handleWindowSync);
+    window.addEventListener('focus', handleWindowSync);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      mounted = false;
+      socket.off('availability:updated', handleRealtimeRefresh);
+      socket.off('booking:updated', handleRealtimeRefresh);
+      socket.off('booking:created', handleRealtimeRefresh);
+      socket.off('booking:cancelled', handleRealtimeRefresh);
+      window.removeEventListener('stayhub_slots_updated', handleWindowSync);
+      window.removeEventListener('focus', handleWindowSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [currentStay?._id, stayBookingsMap]);
+  }, [currentStay?._id, fetchStayBookingsForShowcase]);
 
   // Calendar dates reference windows
   const upcomingMonths = useMemo(() => getUpcoming12Months(), []);
@@ -220,6 +250,23 @@ export function useStayShowcase({
           const inD = new Date(b.checkIn);
           const outD = new Date(b.checkOut);
           if (!isNaN(inD.getTime()) && !isNaN(outD.getTime())) {
+            let currDay = new Date(Date.UTC(inD.getUTCFullYear(), inD.getUTCMonth(), inD.getUTCDate()));
+            const endDay = new Date(Date.UTC(outD.getUTCFullYear(), outD.getUTCMonth(), outD.getUTCDate()));
+            if (currDay.getTime() === endDay.getTime()) {
+              const y = currDay.getUTCFullYear();
+              const m = String(currDay.getUTCMonth() + 1).padStart(2, '0');
+              const d = String(currDay.getUTCDate()).padStart(2, '0');
+              bookedSlotSet.add(`${y}-${m}-${d}`);
+            } else {
+              while (currDay < endDay) {
+                const y = currDay.getUTCFullYear();
+                const m = String(currDay.getUTCMonth() + 1).padStart(2, '0');
+                const d = String(currDay.getUTCDate()).padStart(2, '0');
+                bookedSlotSet.add(`${y}-${m}-${d}`);
+                currDay.setUTCDate(currDay.getUTCDate() + 1);
+              }
+            }
+
             let currM = new Date(Date.UTC(inD.getUTCFullYear(), inD.getUTCMonth(), 1));
             const endM = new Date(Date.UTC(outD.getUTCFullYear(), outD.getUTCMonth(), 1));
             while (currM <= endM) {

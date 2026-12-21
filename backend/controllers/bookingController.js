@@ -2490,7 +2490,7 @@ export const getBookingsByStayId = async (req, res, next) => {
 
     const selectFields = canViewFullPII
       ? 'stayId roomNumber roomType checkIn checkOut status fullName durationDisplay rateUnit userId phone email bookedDates bookedMonths personCount paymentDeadline approvedAt paymentStatus paymentMethod bookingSource source upiPayment.verificationStatus activeExtension totalAmount bookingReferenceId slotBookingId guestType'
-      : 'stayId roomNumber roomType checkIn checkOut status durationDisplay rateUnit bookedDates bookedMonths personCount paymentMethod bookingSource source activeExtension.status activeExtension.targetMonths';
+      : 'stayId roomNumber roomType checkIn checkOut status durationDisplay rateUnit bookedDates bookedMonths personCount paymentStatus paymentDeadline paymentMethod bookingSource source activeExtension.status activeExtension.targetMonths';
 
     const bookings = await Booking.find({
       stayId,
