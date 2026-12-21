@@ -284,12 +284,14 @@ describe('Security & Free-Tier Cache Hardening', () => {
   });
 
   describe('Authenticated Aadhaar Delivery & Authorization', () => {
-    it('resolveAuthorizedAadharUrl signs Cloudinary Aadhaar URLs and rejects unauthorized callers with 403', async () => {
+    it('resolveAuthorizedAadharUrl enforces expires_at via private_download_url and rejects unauthorized callers with 403', async () => {
       const origCloud = env.CLOUDINARY_CLOUD_NAME;
+      const origKey = env.CLOUDINARY_API_KEY;
       const origSecret = env.CLOUDINARY_API_SECRET;
       env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+      env.CLOUDINARY_API_KEY = 'test-api-key';
       env.CLOUDINARY_API_SECRET = 'test-secret-key';
-      cloudinary.config({ cloud_name: 'test-cloud', api_key: 'k', api_secret: 'test-secret-key' });
+      cloudinary.config({ cloud_name: 'test-cloud', api_key: 'test-api-key', api_secret: 'test-secret-key' });
 
       const origFindOne = Booking.findOne;
       const bookingId = new mongoose.Types.ObjectId();
@@ -304,17 +306,23 @@ describe('Security & Free-Tier Cache Hardening', () => {
             userId: ownerId,
             hostId,
             email: 'owner@example.com',
-            aadharPhoto: 'https://res.cloudinary.com/test-cloud/image/authenticated/v1/stayin/aadhar/rs_abc123.webp',
+            aadharPhoto: 'https://res.cloudinary.com/test-cloud/image/authenticated/v1/stayin/aadhar/rs_synthetic_doc.webp',
           }),
         }),
       });
 
       try {
+        const beforeSec = Math.floor(Date.now() / 1000);
         const signed = resolveAuthorizedAadharUrl(
-          'https://res.cloudinary.com/test-cloud/image/authenticated/v1/stayin/aadhar/rs_abc123.webp',
+          'https://res.cloudinary.com/test-cloud/image/authenticated/v1/stayin/aadhar/rs_synthetic_doc.webp',
           { ttlSeconds: 300 }
         );
-        assert.match(signed, /\/image\/authenticated\/s--/);
+        const parsed = new URL(signed);
+        assert.match(signed, /^https:\/\/api\.cloudinary\.com\/v1_1\/test-cloud\/image\/download/);
+        assert.equal(parsed.searchParams.get('type'), 'authenticated');
+        assert.ok(parsed.searchParams.get('signature'));
+        const expiresAt = Number(parsed.searchParams.get('expires_at'));
+        assert.ok(expiresAt >= beforeSec + 295 && expiresAt <= beforeSec + 305);
 
         // Unauthorized caller -> 403
         let unauthStatus = null;
@@ -325,7 +333,7 @@ describe('Security & Free-Tier Cache Hardening', () => {
         );
         assert.equal(unauthStatus, 403);
 
-        // Authorized host -> 200 with private no-store header & signed URL
+        // Authorized host -> 200 with private no-store header & expiration-enforced URL
         let authBody = null;
         let cacheHeader = null;
         await getBookingAadharPhoto(
@@ -339,10 +347,12 @@ describe('Security & Free-Tier Cache Hardening', () => {
         );
         assert.equal(cacheHeader, 'private, no-store');
         assert.equal(authBody?.success, true);
-        assert.match(authBody?.url || '', /\/image\/authenticated\/s--/);
+        assert.match(authBody?.url || '', /expires_at=/);
+        assert.match(authBody?.url || '', /signature=/);
       } finally {
         Booking.findOne = origFindOne;
         env.CLOUDINARY_CLOUD_NAME = origCloud;
+        env.CLOUDINARY_API_KEY = origKey;
         env.CLOUDINARY_API_SECRET = origSecret;
       }
     });

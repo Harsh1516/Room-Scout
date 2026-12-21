@@ -318,8 +318,10 @@ export function extractCloudinaryPublicId(rawUrl) {
 }
 
 /**
- * Generates a short-lived signed Cloudinary URL for authenticated Aadhaar documents
- * so permanent public URLs are never exposed to clients.
+ * Generates a short-lived, expiration-enforced Cloudinary download URL for authenticated
+ * Aadhaar documents using private_download_url (supported on Cloudinary Free plan).
+ * Unlike cloudinary.url() delivery signatures (which are permanent), private_download_url
+ * binds expires_at into the HMAC signature so expired URLs are rejected by Cloudinary.
  */
 export function resolveAuthorizedAadharUrl(rawUrl, { ttlSeconds = 300 } = {}) {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -333,18 +335,18 @@ export function resolveAuthorizedAadharUrl(rawUrl, { ttlSeconds = 300 } = {}) {
   if (
     isCloudinaryAuth &&
     env.CLOUDINARY_CLOUD_NAME &&
+    env.CLOUDINARY_API_KEY &&
     env.CLOUDINARY_API_SECRET
   ) {
     const publicId = extractCloudinaryPublicId(trimmed);
     if (publicId) {
       const assetType = trimmed.includes('/image/authenticated/') ? 'authenticated' : 'upload';
-      return cloudinary.url(publicId, {
-        type: assetType,
+      const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+      return cloudinary.utils.private_download_url(publicId, 'webp', {
         resource_type: 'image',
-        sign_url: true,
-        secure: true,
-        format: 'webp',
-        expires_at: Math.floor(Date.now() / 1000) + ttlSeconds,
+        type: assetType,
+        expires_at: expiresAt,
+        attachment: false,
       });
     }
   }

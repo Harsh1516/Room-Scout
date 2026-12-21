@@ -13,20 +13,21 @@
    ```
 2. **Dry-Run Inventory**:
    - Query `Booking.find({ aadharPhoto: /\/image\/upload\/.*stayin\/aadhar\// }).select('_id aadharPhoto').lean()` to list legacy public Aadhaar assets without modifying anything.
-3. **Convert Asset Delivery Type to `authenticated` + Invalidate CDN Cache**:
-   - For each legacy `public_id` (e.g., `stayin/aadhar/rs_...`), run Cloudinary's non-destructive `explicit` / `rename` with `invalidate: true`:
+3. **Convert Asset Delivery Type to `authenticated` + Invalidate CDN Cache (Official Rename API)**:
+   - For each legacy `public_id` (e.g., `stayin/aadhar/rs_...`), run Cloudinary's official Upload Rename API (`cloudinary.uploader.rename`) with `type: 'upload'`, `to_type: 'authenticated'`, `overwrite: true`, and `invalidate: true`:
      ```js
-     await cloudinary.uploader.explicit(publicId, {
+     await cloudinary.uploader.rename(publicId, publicId, {
        type: 'upload',
        to_type: 'authenticated',
        resource_type: 'image',
-       invalidate: true, // Purges old public CDN edge caches
+       overwrite: true,
+       invalidate: true, // Purges old public CDN edge caches globally
      });
      ```
    - Update `Booking.aadharPhoto` in MongoDB from `/image/upload/` to `/image/authenticated/` (preserving the exact `public_id` and image asset without deleting it).
 4. **Verify Access**:
    - Confirm old `/image/upload/.../stayin/aadhar/...` URL returns `401/404` after CDN invalidation.
-   - Confirm authorized host/guest/admin can still view the Aadhaar photo via `GET /api/bookings/:id/aadhar-photo` (which returns a 5-minute signed URL).
+   - Confirm authorized host/guest/admin can still view the Aadhaar photo via `GET /api/bookings/:id/aadhar-photo` (which returns a 300-second expiration-enforced `private_download_url`).
 
 ## 3. Rollback
-- Restore `Booking.aadharPhoto` from `./backups/aadhar-pre-migration` and flip `to_type: 'upload'` if an emergency revert is ever required.
+- Restore `Booking.aadharPhoto` from `./backups/aadhar-pre-migration` and run `cloudinary.uploader.rename(publicId, publicId, { type: 'authenticated', to_type: 'upload', overwrite: true, invalidate: true })` if an emergency revert is ever required.
