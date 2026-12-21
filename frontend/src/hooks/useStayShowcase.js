@@ -238,15 +238,22 @@ export function useStayShowcase({
 
         if (!isSameRm) return;
 
-        if (Array.isArray(b.bookedMonths) && b.bookedMonths.length > 0) {
-          b.bookedMonths.forEach((m) => bookedMonthSet.add(m));
-        } else if (Array.isArray(b.bookedDates) && b.bookedDates.length > 0) {
+        const hasDates = Array.isArray(b.bookedDates) && b.bookedDates.length > 0;
+        const hasMonths = Array.isArray(b.bookedMonths) && b.bookedMonths.length > 0;
+
+        if (hasDates) {
           b.bookedDates.forEach((d) => {
             bookedSlotSet.add(d);
             const mKey = String(d).slice(0, 7);
             if (mKey.length === 7) bookedMonthSet.add(mKey);
           });
-        } else if (b.checkIn && b.checkOut) {
+        }
+
+        if (hasMonths) {
+          b.bookedMonths.forEach((m) => bookedMonthSet.add(m));
+        }
+
+        if (!hasDates && !hasMonths && b.checkIn && b.checkOut) {
           const inD = new Date(b.checkIn);
           const outD = new Date(b.checkOut);
           if (!isNaN(inD.getTime()) && !isNaN(outD.getTime())) {
