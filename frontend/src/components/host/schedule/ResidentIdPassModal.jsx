@@ -353,8 +353,10 @@ export function ResidentIdPassModal({
  <input
  type="text"
  value={modalPaidAmount}
- onChange={(e) => setModalPaidAmount(e.target.value.replace(/\D/g, ''))}
- className="w-full min-h-[50px] px-4 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-[15px] font-medium text-[#1f1b16] focus:outline-none focus:bg-white focus:border-slate-800 transition-colors shadow-2xs"
+ readOnly
+ disabled
+ aria-readonly="true"
+ className="w-full min-h-[50px] px-4 rounded-2xl bg-slate-100/80 border border-slate-200/90 text-[15px] font-medium text-slate-500 cursor-not-allowed select-none shadow-2xs"
  />
  </div>
 

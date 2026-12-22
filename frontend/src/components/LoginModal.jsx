@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { authAPI, adminAPI, warmUpServer } from '../services/api';
+import { authAPI, adminAPI, managersAPI, warmUpServer } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { LoginFormTab } from './auth/LoginFormTab';
 import { RegisterFormTab } from './auth/RegisterFormTab';
@@ -61,6 +61,7 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
     verifyLoginOtp,
     verifyRegisterOtp,
     resendOtp,
+    updateUserSession,
   } = useAuth();
 
   const navigate = useNavigate();
@@ -94,6 +95,88 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [isForgotMode, setIsForgotMode] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
+
+  const [managerInviteToken, setManagerInviteToken] = useState('');
+  const [managerInviteInfo, setManagerInviteInfo] = useState(null);
+  const [managerInviteLoading, setManagerInviteLoading] = useState(false);
+  const [managerInviteError, setManagerInviteError] = useState('');
+  const [managerInvitePassword, setManagerInvitePassword] = useState('');
+  const [managerInviteName, setManagerInviteName] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const tok = params.get('managerInvite');
+      if (tok) {
+        setManagerInviteToken(tok);
+        setAccountType('host');
+        setIsRegisterMode(false);
+        setIsForgotMode(false);
+        setManagerInviteLoading(true);
+        setManagerInviteError('');
+        managersAPI
+          .getInviteInfo(tok)
+          .then((res) => {
+            if (res?.success) {
+              setManagerInviteInfo(res);
+              setManagerInviteName(res.managerName || '');
+            } else {
+              setManagerInviteError(res?.message || 'Invalid or expired manager invitation.');
+            }
+          })
+          .catch((err) => {
+            setManagerInviteError(err?.message || 'Invalid or expired manager invitation.');
+          })
+          .finally(() => setManagerInviteLoading(false));
+      } else {
+        setManagerInviteToken('');
+        setManagerInviteInfo(null);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [isOpen]);
+
+  const handleAcceptManagerInvite = async (e) => {
+    e.preventDefault();
+    if (!managerInviteToken) return;
+    setErrorMessage('');
+    if (!managerInvitePassword || managerInvitePassword.length < 6) {
+      setErrorMessage('Please enter a password (minimum 6 characters).');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await managersAPI.acceptInvite({
+        token: managerInviteToken,
+        password: managerInvitePassword,
+        name: managerInviteName.trim() || undefined,
+      });
+      if (!res?.success || !res?.token) {
+        setErrorMessage(res?.message || 'Could not accept manager invitation.');
+        setIsSubmitting(false);
+        return;
+      }
+      if (typeof updateUserSession === 'function') {
+        updateUserSession(res.host || res.user, res.token);
+      }
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('managerInvite');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+      } catch {
+        /* ignore */
+      }
+      toast.success('Manager access activated!');
+      setIsSubmitting(false);
+      onClose();
+      navigate('/host/dashboard');
+    } catch (err) {
+      setErrorMessage(err?.message || 'Failed to accept invitation.');
+      setIsSubmitting(false);
+    }
+  };
 
   // If already logged in with the requested role, auto-close the modal
   useEffect(() => {
@@ -638,6 +721,93 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
 
             {/* Single Unified Card Surface (shadow sits directly on the modal backdrop with zero clipping) */}
             <div className="relative w-full rounded-[30px] sm:rounded-[32px] border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-hidden">
+              {managerInviteToken ? (
+                <div className="p-6 sm:p-7 space-y-4">
+                  <div className="text-center space-y-1">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Property Manager Invitation
+                    </span>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      {managerInviteInfo?.propertyName || 'Stay In Property'}
+                    </h3>
+                    {managerInviteInfo?.hostName && (
+                      <p className="text-xs text-slate-500">
+                        Invited by <span className="font-semibold text-slate-700">{managerInviteInfo.hostName}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {managerInviteLoading ? (
+                    <p className="text-center text-sm text-slate-500 py-4">Verifying invitation link...</p>
+                  ) : managerInviteError ? (
+                    <div className="space-y-3 text-center py-2">
+                      <p className="text-sm text-rose-600 font-medium">{managerInviteError}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManagerInviteToken('');
+                          try {
+                            const cleanUrl = new URL(window.location.href);
+                            cleanUrl.searchParams.delete('managerInvite');
+                            window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+                          } catch {
+                            /* ignore */
+                          }
+                        }}
+                        className="px-4 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                      >
+                        Back to Login
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleAcceptManagerInvite} className="space-y-3.5">
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
+                        <div>
+                          <span className="font-semibold text-slate-800">Email:</span>{' '}
+                          {managerInviteInfo?.managerEmail}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          {managerInviteInfo?.hasExistingAccount
+                            ? 'Enter your existing Host account password to link this property.'
+                            : 'Create a password (min 6 chars) to activate your Host/Manager account.'}
+                        </div>
+                      </div>
+
+                      {!managerInviteInfo?.hasExistingAccount && (
+                        <input
+                          type="text"
+                          value={managerInviteName}
+                          onChange={(e) => setManagerInviteName(e.target.value)}
+                          placeholder="Your Full Name"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-900"
+                        />
+                      )}
+
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={managerInvitePassword}
+                        onChange={(e) => setManagerInvitePassword(e.target.value)}
+                        placeholder={managerInviteInfo?.hasExistingAccount ? 'Existing Account Password *' : 'Create Password (min 6 chars) *'}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-900"
+                      />
+
+                      {errorMessage && (
+                        <p className="text-xs text-rose-600 font-medium text-center">{errorMessage}</p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="w-full py-3 rounded-full bg-slate-900 text-white text-sm font-bold hover:bg-black transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {isSubmitting ? 'Activating Access...' : 'Verify & Open Dashboard'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : (
               <div
                 ref={viewportRef}
                 className="w-full overflow-hidden transition-[height] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
@@ -733,6 +903,7 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
                   />
                 </motion.div>
               </div>
+              )}
             </div>
           </motion.div>
         </div>

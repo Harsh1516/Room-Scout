@@ -345,8 +345,9 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  });
  }
 
- // STRICT MULTI-TENANT FILTER: Stays must match targetEmail or user._id
+ // STRICT MULTI-TENANT FILTER: Stays must match targetEmail, user._id, or active PROPERTY_MANAGER assignment
  const myStays = (Array.isArray(staysData) ? staysData : []).filter((s) => {
+ if (s.propertyRole === 'PROPERTY_MANAGER' || s.isManager) return true;
  const stayEmail = (s.email || s.hostEmail || '').trim().toLowerCase();
  const stayHostId = (s.hostId?._id || s.hostId || '').toString();
  const myId = (user?._id || '').toString();
@@ -687,6 +688,17 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
       toast.info(`💰 New UPI payment reference submitted${room}! Verification pending.`);
     };
 
+    const activeStayId = hostProperty?._id || hostProperty?.stayId;
+    if (activeStayId) {
+      socket.emit('join_stay_room', { stayId: activeStayId });
+    }
+    const handleManagerRevoked = (payload) => {
+      if (!payload?.stayId || !activeStayId || String(payload.stayId) === String(activeStayId)) {
+        handleRealtimeRefresh();
+      }
+    };
+    socket.on('manager:revoked', handleManagerRevoked);
+    socket.on('manager:activated', handleRealtimeRefresh);
     socket.on('host:approved', handleHostApproved);
     socket.on('host:status_updated', handleHostStatus);
     socket.on('host:property_saved', handleRealtimeRefresh);
@@ -752,6 +764,8 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  document.addEventListener('visibilitychange', handleVisibilityChange);
 
  return () => {
+      socket.off('manager:revoked', handleManagerRevoked);
+      socket.off('manager:activated', handleRealtimeRefresh);
       socket.off('host:approved', handleHostApproved);
       socket.off('host:status_updated', handleHostStatus);
       socket.off('host:property_saved', handleRealtimeRefresh);

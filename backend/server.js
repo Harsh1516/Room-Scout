@@ -13,6 +13,7 @@ import paymentRoutes from './routes/paymentRoutes.js';
 import wishlistRoutes from './routes/wishlistRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import managerRoutes from './routes/managerRoutes.js';
 import errorMiddleware from './middleware/errorMiddleware.js';
 import { apiLimiter } from './middleware/rateLimitMiddleware.js';
 import { sanitizeInput } from './middleware/sanitizeMiddleware.js';
@@ -188,6 +189,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/enter', adminRoutes);
+app.use('/api/managers', managerRoutes);
 
 // Root Route
 app.get('/', (req, res) => {

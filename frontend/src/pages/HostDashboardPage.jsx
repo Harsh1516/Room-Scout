@@ -289,6 +289,16 @@ export function HostDashboardPage() {
  setActiveTab,
  });
 
+  const isPropertyManager =
+    hostProperty?.propertyRole === 'PROPERTY_MANAGER' || Boolean(hostProperty?.isManager);
+
+  // Redirect Property Managers to Rooms by default (hide Property tab)
+  useEffect(() => {
+    if (isPropertyManager && activeTab === 'property') {
+      handleTabSwitch('room');
+    }
+  }, [isPropertyManager, activeTab, handleTabSwitch]);
+
   // Guard: If host has not registered any property yet, redirect to upload flow
   useEffect(() => {
     let isMounted = true;
@@ -481,8 +491,8 @@ export function HostDashboardPage() {
  }`}
  >
  <div className="w-full flex-1 h-full flex flex-col min-h-0 overflow-x-clip">
- {/* 1. Property Details Tab (Keep-Alive for instant switching) */}
- {mountedTabs.property && (
+ {/* 1. Property Details Tab (Owner Only — Hidden for Property Managers) */}
+ {mountedTabs.property && !isPropertyManager && (
  <div
  key="console-tab-property"
  aria-hidden={activeTab !== 'property'}

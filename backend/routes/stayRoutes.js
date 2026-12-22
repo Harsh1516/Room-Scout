@@ -13,6 +13,10 @@ import {
   getPropertiesByHost,
   resetStayRevenue,
 } from '../controllers/stayController.js';
+import {
+  getPropertyManager,
+  upsertOrRemovePropertyManager,
+} from '../controllers/managerController.js';
 import { protect, requireHost } from '../middleware/authMiddleware.js';
 import { propertyUploadLimiter, reviewLimiter } from '../middleware/rateLimitMiddleware.js';
 import validate from '../middleware/validateMiddleware.js';
@@ -59,6 +63,10 @@ router.route('/:id/rooms')
 
 router.route('/:id/reset-revenue')
   .post(protect, requireHost, validate({ params: idParamSchema }), resetStayRevenue);
+
+router.route('/:id/manager')
+  .get(protect, requireHost, validate({ params: idParamSchema }), getPropertyManager)
+  .put(protect, requireHost, validate({ params: idParamSchema }), upsertOrRemovePropertyManager);
 
 router.route('/:id/reviews')
   .post(reviewLimiter, validate({ params: idParamSchema, body: reviewSchema }), protect, addReviewToStay);

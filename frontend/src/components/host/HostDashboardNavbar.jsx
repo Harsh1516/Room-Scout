@@ -153,8 +153,8 @@ export function HostDashboardNavbar({
             </svg>
           </button>
 
-          {/* Plan Button (shown on desktop when approved and no active plan displayed) */}
-          {isApproved && !planDisplayText && (
+          {/* Plan Button (shown on desktop when approved, owner-only, and no active plan displayed) */}
+          {isApproved && !planDisplayText && hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
             <button
               type="button"
               onClick={() => navigate('/host/subscription')}
@@ -238,7 +238,8 @@ export function HostDashboardNavbar({
           className="hidden md:flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 items-center pointer-events-auto select-none h-[54px] sm:h-[56px] gap-2.5"
         >
         <nav className="relative flex items-center p-1 sm:p-1.5 h-[54px] sm:h-[56px] rounded-full border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-md sm:shadow-sm select-none gap-1">
-          {/* Property Tab */}
+          {/* Property Tab (Hidden for Property Managers) */}
+          {hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
           <button
             type="button"
             onClick={() => handleSelectTab('property')}
@@ -259,6 +260,7 @@ export function HostDashboardNavbar({
             </svg>
             <span className="relative z-10">Property</span>
           </button>
+          )}
 
           {/* Rooms Tab */}
           <button
@@ -331,8 +333,8 @@ export function HostDashboardNavbar({
           </button>
         </nav>
 
-        {/* Desktop Center: Plan - Days Left Pill */}
-        {planDisplayText && (
+        {/* Desktop Center: Plan - Days Left Pill (Owner Only) */}
+        {planDisplayText && hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
           <button
             type="button"
             onClick={() => navigate('/host/subscription')}
@@ -414,8 +416,9 @@ export function HostDashboardNavbar({
 
       {/* ── 4. MOBILE CENTER CAPSULE (Fixed at bottom on mobile screens with IDENTICAL CAPSULE PILL WIDTHS) ── */}
       <div className="md:hidden fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center items-center select-none pb-[env(safe-area-inset-bottom,0px)]">
-        <nav className="pointer-events-auto relative grid grid-cols-4 p-1 sm:p-1.5 h-[54px] sm:h-[56px] min-h-[54px] rounded-full border border-slate-200/90 shadow-[0_8px_30px_rgba(0,0,0,0.12)] bg-white/95 backdrop-blur-md gap-1 select-none w-[340px] sm:w-[370px] max-w-[calc(100vw-32px)] items-center">
-          {/* Mobile Tab 1: Property (Exact Same Width) */}
+        <nav className={`pointer-events-auto relative grid ${hostProperty?.propertyRole === 'PROPERTY_MANAGER' || hostProperty?.isManager ? 'grid-cols-3' : 'grid-cols-4'} p-1 sm:p-1.5 h-[54px] sm:h-[56px] min-h-[54px] rounded-full border border-slate-200/90 shadow-[0_8px_30px_rgba(0,0,0,0.12)] bg-white/95 backdrop-blur-md gap-1 select-none w-[340px] sm:w-[370px] max-w-[calc(100vw-32px)] items-center`}>
+          {/* Mobile Tab 1: Property (Hidden for Property Managers) */}
+          {hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
           <button
             type="button"
             onClick={() => handleSelectTab('property')}
@@ -432,6 +435,7 @@ export function HostDashboardNavbar({
             )}
             <span className="relative z-10">Property</span>
           </button>
+          )}
 
           {/* Mobile Tab 2: Rooms (Exact Same Width) */}
           <button

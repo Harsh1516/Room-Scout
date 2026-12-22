@@ -32,7 +32,12 @@ async function resolvePaymentGuestRecipient(booking) {
   return { guestEmail, guestName: guestName || 'Guest' };
 }
 import { uploadSecureImage } from '../utils/imageSecurity.js';
-import { emitToHost, emitToUser, emitToGlobal } from '../services/socketService.js';
+import { emitToHost, emitToUser, emitToGlobal, emitToStay } from '../services/socketService.js';
+import {
+  resolveOperationalEmailRecipient,
+  resolvePropertyAccess,
+  recordAuditLog,
+} from '../utils/propertyManagerService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import {
   buildSeededPaymentHistory,
@@ -428,16 +433,16 @@ export const submitUpiPayment = async (req, res, next) => {
       throw dbErr;
     }
 
-    // Send automated branded email alert to Host
+    // Send automated branded email alert ONLY to active property manager or host fallback
     try {
-      const hostDoc = await Host.findById(booking.hostId).select('name email').lean();
-      if (hostDoc?.email) {
+      const recipient = await resolveOperationalEmailRecipient(booking.stayId);
+      if (recipient?.to) {
         const clientBaseUrl = getPublicClientBaseUrl(req);
         const hostDashboardUrl = `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`;
 
         sendPaymentSubmittedToHostEmail({
-          hostEmail: hostDoc.email,
-          hostName: hostDoc.name || 'Host Partner',
+          hostEmail: recipient.to,
+          hostName: recipient.name || 'Host Partner',
           guestName: booking.fullName,
           roomCategory: booking.roomType || 'Standard',
           roomType: booking.roomType || 'Standard',
@@ -460,7 +465,7 @@ export const submitUpiPayment = async (req, res, next) => {
       console.warn('[Email Warning] Host lookup error for payment submission:', e.message);
     }
 
-    // Real-time WebSockets dispatch to Host & Guest
+    // Real-time WebSockets dispatch to Host, Stay room (active manager) & Guest
     emitToHost([booking.hostId], 'payment:submitted', {
       bookingId: booking._id,
       bookingReferenceId: booking.bookingReferenceId,
@@ -473,7 +478,25 @@ export const submitUpiPayment = async (req, res, next) => {
       roomNumber: booking.roomNumber,
       verificationStatus: 'PENDING_VERIFICATION',
     });
+    emitToStay(booking.stayId, 'payment:submitted', {
+      bookingId: booking._id,
+      bookingReferenceId: booking.bookingReferenceId,
+      transactionRef: normalizedRef,
+      guestName: booking.fullName,
+      amount: submittedExpectedAmount,
+      totalAmount: booking.totalAmount,
+      paymentMode: breakdown.paymentMode,
+      stayTitle: booking.stayTitle,
+      roomNumber: booking.roomNumber,
+      verificationStatus: 'PENDING_VERIFICATION',
+    });
     emitToHost([booking.hostId], 'booking:updated', {
+      bookingId: booking._id,
+      bookingReferenceId: booking.bookingReferenceId,
+      paymentStatus: 'AWAITING_VERIFICATION',
+      paymentPlan: booking.paymentPlan,
+    });
+    emitToStay(booking.stayId, 'booking:updated', {
       bookingId: booking._id,
       bookingReferenceId: booking.bookingReferenceId,
       paymentStatus: 'AWAITING_VERIFICATION',
@@ -515,13 +538,15 @@ export const verifyHostPayment = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Booking reservation not found.' });
     }
 
-    // IDOR Protection: Host must own the property for this booking
+    // IDOR Protection: Host owner or ACTIVE property manager for this booking's property
     const callerId = req.user?._id?.toString();
     const isCallerAdmin = isAdminUser(req);
-    const isAuthorized =
+    const isDirectOwner =
       isCallerAdmin ||
       idsMatch(callerId, booking.hostId) ||
       idsMatch(req.hostAccount?._id, booking.hostId);
+    const verifyAccess = !isDirectOwner && booking.stayId ? await resolvePropertyAccess(req, booking.stayId) : null;
+    const isAuthorized = isDirectOwner || Boolean(verifyAccess?.canOperateRoomsAndBookings);
 
     if (!isAuthorized) {
       return res.status(403).json({
@@ -893,7 +918,29 @@ export const verifyHostPayment = async (req, res, next) => {
         checkInCode: booking.checkInCode,
         booking,
       });
+      await recordAuditLog({
+        actorId: req.user?._id,
+        actorRole: isCallerAdmin ? 'ADMIN' : verifyAccess?.role || 'HOST_OWNER',
+        stayId: booking.stayId,
+        bookingId: booking._id,
+        action: 'PAYMENT_VERIFIED',
+        details: {
+          transactionRef: booking.upiPayment?.transactionRef,
+          paidAmount: booking.paidAmount,
+          balanceDue: booking.balanceDue,
+        },
+      });
       emitToHost([booking.hostId], 'booking:updated', {
+        bookingId: booking._id,
+        bookingReferenceId: booking.bookingReferenceId,
+        status: 'CONFIRMED',
+        paymentStatus: booking.paymentStatus,
+        paidAmount: booking.paidAmount,
+        balanceDue: booking.balanceDue,
+        checkInCode: booking.checkInCode,
+        booking,
+      });
+      emitToStay(booking.stayId, 'booking:updated', {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         status: 'CONFIRMED',
@@ -1059,7 +1106,20 @@ export const verifyHostPayment = async (req, res, next) => {
         rejectionReason: cleanReason,
         canResubmit,
       });
+      await recordAuditLog({
+        actorId: req.user?._id,
+        actorRole: isCallerAdmin ? 'ADMIN' : verifyAccess?.role || 'HOST_OWNER',
+        stayId: booking.stayId,
+        bookingId: booking._id,
+        action: 'PAYMENT_REJECTED',
+        details: { rejectionReason: cleanReason, canResubmit },
+      });
       emitToHost([booking.hostId], 'booking:updated', {
+        bookingId: booking._id,
+        bookingReferenceId: booking.bookingReferenceId,
+        booking,
+      });
+      emitToStay(booking.stayId, 'booking:updated', {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         booking,
@@ -1382,10 +1442,12 @@ export const settleBookingBalance = async (req, res, next) => {
 
     const callerId = req.user?._id?.toString();
     const isCallerAdmin = isAdminUser(req);
-    const isAuthorized =
+    const isDirectOwner =
       isCallerAdmin ||
       idsMatch(callerId, booking.hostId) ||
       idsMatch(req.hostAccount?._id, booking.hostId);
+    const settleAccess = !isDirectOwner && booking.stayId ? await resolvePropertyAccess(req, booking.stayId) : null;
+    const isAuthorized = isDirectOwner || Boolean(settleAccess?.canOperateRoomsAndBookings);
 
     if (!isAuthorized) {
       return res.status(403).json({
@@ -1475,7 +1537,26 @@ export const settleBookingBalance = async (req, res, next) => {
       isBalanceSettled: true,
       booking,
     });
+    await recordAuditLog({
+      actorId: req.user?._id,
+      actorRole: isCallerAdmin ? 'ADMIN' : settleAccess?.role || 'HOST_OWNER',
+      stayId: booking.stayId,
+      bookingId: booking._id,
+      action: 'BALANCE_SETTLED',
+      details: { settledAmount, paymentMethod: cleanMethod, transactionRef: normalizedRef },
+    });
+
     emitToHost([booking.hostId], 'booking:updated', {
+      bookingId: booking._id,
+      bookingReferenceId: booking.bookingReferenceId,
+      status: booking.status,
+      paymentStatus: booking.paymentStatus,
+      paidAmount: booking.paidAmount,
+      balanceDue: booking.balanceDue,
+      isBalanceSettled: true,
+      booking,
+    });
+    emitToStay(booking.stayId, 'booking:updated', {
       bookingId: booking._id,
       bookingReferenceId: booking.bookingReferenceId,
       status: booking.status,

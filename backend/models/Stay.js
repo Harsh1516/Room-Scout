@@ -40,6 +40,15 @@ const staySchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    hasManager: {
+      type: Boolean,
+      default: false,
+    },
+    managerAssignmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PropertyManagerAssignment',
+      default: null,
+    },
 
     // Property Overview
     title: {

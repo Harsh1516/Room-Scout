@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { toast } from '../../context/ToastContext';
+import { staysAPI } from '../../services/api';
 import { getCollectedPaidAmount, isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
 import { isRoomMatchingCategory, isRoomOccupiedInMonth } from '../../utils/dateUtils';
 import { computeStayRating } from '../../utils/ratingUtils';
@@ -21,6 +22,84 @@ export function PropertyDetailsSection({
   activeSubTabIndex,
   onSubTabChange,
 }) {
+  const stayId = hostProperty?.stayId || hostProperty?._id;
+  const isOwnerView = hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager;
+  const [managerData, setManagerData] = useState(() => hostProperty?.managerAssignment || null);
+  const [showManagerEditor, setShowManagerEditor] = useState(false);
+  const [mgrForm, setMgrForm] = useState({ name: '', phone: '', email: '' });
+  const [mgrSaving, setMgrSaving] = useState(false);
+
+  useEffect(() => {
+    if (!stayId || !isOwnerView) return;
+    let mounted = true;
+    staysAPI
+      .getPropertyManager(stayId)
+      .then((res) => {
+        if (!mounted || !res?.success) return;
+        setManagerData(res.manager || null);
+        if (res.manager) {
+          setMgrForm({
+            name: res.manager.managerName || '',
+            phone: res.manager.managerPhone || '',
+            email: res.manager.managerEmail || '',
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [stayId, isOwnerView]);
+
+  const handleSaveManager = async (e) => {
+    e.preventDefault();
+    if (!stayId) return;
+    const cleanPhone = String(mgrForm.phone || '').replace(/\D/g, '').slice(-10);
+    if (mgrForm.name.trim().length < 2 || cleanPhone.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mgrForm.email.trim())) {
+      toast.error('Enter valid manager name, 10-digit phone, and email');
+      return;
+    }
+    setMgrSaving(true);
+    try {
+      const res = await staysAPI.updatePropertyManager(stayId, {
+        hasManager: true,
+        managerName: mgrForm.name.trim(),
+        managerPhone: cleanPhone,
+        managerEmail: mgrForm.email.trim().toLowerCase(),
+      });
+      if (res?.success) {
+        setManagerData(res.manager || null);
+        setShowManagerEditor(false);
+        toast.success(res.message || 'Manager updated & invite sent');
+      } else {
+        toast.error(res?.message || 'Failed to update manager');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update manager');
+    } finally {
+      setMgrSaving(false);
+    }
+  };
+
+  const handleRemoveManager = async () => {
+    if (!stayId) return;
+    setMgrSaving(true);
+    try {
+      const res = await staysAPI.updatePropertyManager(stayId, { hasManager: false });
+      if (res?.success) {
+        setManagerData(null);
+        setMgrForm({ name: '', phone: '', email: '' });
+        setShowManagerEditor(false);
+        toast.success('Manager removed. Host contact restored.');
+      } else {
+        toast.error(res?.message || 'Failed to remove manager');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Failed to remove manager');
+    } finally {
+      setMgrSaving(false);
+    }
+  };
   const formattedJoinedDate = useMemo(() => {
     const rawDate =
       hostProperty?.joinedDate ||
@@ -346,6 +425,96 @@ export function PropertyDetailsSection({
                 </button>
               )}
             </div>
+
+            {/* Property Manager Control (Owner Only) */}
+            {isOwnerView && stayId && (
+              <div className="mt-4 pt-4 border-t border-slate-200/70 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Property Manager
+                      </span>
+                      {managerData?.status === 'ACTIVE' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                          ACTIVE
+                        </span>
+                      )}
+                      {managerData?.status === 'PENDING' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
+                          PENDING INVITE
+                        </span>
+                      )}
+                    </div>
+                    {managerData ? (
+                      <p className="text-xs text-slate-700 font-medium truncate mt-0.5">
+                        {managerData.managerName} &bull; +91 {managerData.managerPhone} &bull; {managerData.managerEmail}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-400 mt-0.5">No manager assigned (host receives all requests)</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowManagerEditor((v) => !v)}
+                      className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                    >
+                      {showManagerEditor ? 'Close' : managerData ? 'Replace' : 'Add'}
+                    </button>
+                    {managerData && (
+                      <button
+                        type="button"
+                        disabled={mgrSaving}
+                        onClick={handleRemoveManager}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {showManagerEditor && (
+                  <form onSubmit={handleSaveManager} className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <input
+                      type="text"
+                      required
+                      value={mgrForm.name}
+                      onChange={(e) => setMgrForm((p) => ({ ...p, name: e.target.value }))}
+                      placeholder="Manager Name *"
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      value={(mgrForm.phone || '').replace(/\D/g, '').slice(-10)}
+                      onChange={(e) => setMgrForm((p) => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
+                      placeholder="10-digit Mobile *"
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        type="email"
+                        required
+                        value={mgrForm.email}
+                        onChange={(e) => setMgrForm((p) => ({ ...p, email: e.target.value }))}
+                        placeholder="Manager Email *"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                      />
+                      <button
+                        type="submit"
+                        disabled={mgrSaving}
+                        className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        {mgrSaving ? '...' : 'Save'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

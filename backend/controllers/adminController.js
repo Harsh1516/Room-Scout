@@ -1,4 +1,4 @@
-import { emitToHost, emitToAdmin, emitToGlobal } from '../services/socketService.js';
+import { emitToHost, emitToAdmin, emitToGlobal, revokeManagerSocketRooms } from '../services/socketService.js';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { v2 as cloudinary } from 'cloudinary';
@@ -8,6 +8,8 @@ import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
 import { Wishlist } from '../models/Wishlist.js';
 import { Payment } from '../models/Payment.js';
+import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
+import { generateInviteToken, recordAuditLog } from '../utils/propertyManagerService.js';
 import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
@@ -15,6 +17,8 @@ import { isBookingRequestExpired } from './bookingController.js';
 import {
   sendPropertyApprovedToHostEmail,
   sendPropertyRejectedToHostEmail,
+  sendManagerInviteEmail,
+  sendPropertyUpdatedToManagerEmail,
   getPublicClientBaseUrl,
 } from '../services/emailService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
@@ -334,6 +338,125 @@ export const getHostByEmail = async (req, res, next) => {
     const stay = await Stay.findOne({ hostId: host._id }).lean();
 
     const normalizedStay = stay ? withDynamicStayRating(stay) : null;
+    // Property Manager setup / update / removal from Property Upload Form
+    if (updatedStay?._id) {
+      const existingCurr = await PropertyManagerAssignment.findOne({
+        stayId: updatedStay._id,
+        status: { $in: ['PENDING', 'ACTIVE'] },
+      });
+
+      if (req.body.hasManager) {
+        const mgrName = String(req.body.managerName || '').trim();
+        const mgrPhone = String(req.body.managerPhone || '').replace(/\D/g, '').slice(-10);
+        const mgrEmail = String(req.body.managerEmail || '').trim().toLowerCase();
+        if (mgrName && mgrPhone.length === 10 && mgrEmail) {
+          const isSameEmail = existingCurr && existingCurr.managerEmail === mgrEmail;
+          const clientBaseUrl = getPublicClientBaseUrl(req);
+          const resolvedStayTitle = updatedStay.title || resolvedTitle;
+
+          if (!isSameEmail) {
+            if (existingCurr) {
+              existingCurr.status = 'REMOVED';
+              existingCurr.removedAt = new Date();
+              existingCurr.removedBy = req.user?._id || host._id;
+              existingCurr.inviteTokenHash = null;
+              await existingCurr.save();
+              await revokeManagerSocketRooms({
+                stayId: updatedStay._id,
+                managerAccountId: existingCurr.managerAccountId,
+                managerEmail: existingCurr.managerEmail,
+              });
+            }
+            const { rawToken, tokenHash } = generateInviteToken();
+            const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+            const assignment = await PropertyManagerAssignment.create({
+              stayId: updatedStay._id,
+              ownerHostId: host._id,
+              managerName: mgrName,
+              managerPhone: mgrPhone,
+              managerEmail: mgrEmail,
+              status: 'PENDING',
+              inviteTokenHash: tokenHash,
+              inviteExpiresAt: expiresAt,
+              invitedAt: new Date(),
+            });
+            await Stay.updateOne(
+              { _id: updatedStay._id },
+              { $set: { hasManager: true, managerAssignmentId: assignment._id } }
+            );
+            await recordAuditLog({
+              actorId: req.user?._id || host._id,
+              actorRole: 'HOST_OWNER',
+              stayId: updatedStay._id,
+              action: 'MANAGER_ASSIGNED',
+              details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'HOST_UPLOAD' },
+            });
+            const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+            sendManagerInviteEmail({
+              managerName: mgrName,
+              managerEmail: mgrEmail,
+              ownerName: host.name || 'Property Owner',
+              stayTitle: resolvedStayTitle,
+              inviteUrl,
+              expiresHours: 72,
+            }).catch((err) => console.warn('[Manager Invite Email Error]:', err.message));
+          } else {
+            // Same manager email while updating the upload form
+            existingCurr.managerName = mgrName;
+            existingCurr.managerPhone = mgrPhone;
+
+            if (existingCurr.status === 'PENDING') {
+              const { rawToken, tokenHash } = generateInviteToken();
+              existingCurr.inviteTokenHash = tokenHash;
+              existingCurr.inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+              await existingCurr.save();
+
+              const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+              sendManagerInviteEmail({
+                managerName: mgrName,
+                managerEmail: mgrEmail,
+                ownerName: host.name || 'Property Owner',
+                stayTitle: resolvedStayTitle,
+                inviteUrl,
+                expiresHours: 72,
+              }).catch((err) => console.warn('[Manager Invite Refresh Email Error]:', err.message));
+            } else if (existingCurr.status === 'ACTIVE') {
+              await existingCurr.save();
+              sendPropertyUpdatedToManagerEmail({
+                managerEmail: mgrEmail,
+                managerName: mgrName,
+                ownerName: host.name || 'Property Owner',
+                stayTitle: resolvedStayTitle,
+                dashboardUrl: `${clientBaseUrl}/host/dashboard?hostLogin=1`,
+              }).catch((err) => console.warn('[Manager Property Update Email Error]:', err.message));
+            }
+          }
+        }
+      } else if (req.body.hasManager === false && existingCurr) {
+        existingCurr.status = 'REMOVED';
+        existingCurr.removedAt = new Date();
+        existingCurr.removedBy = req.user?._id || host._id;
+        existingCurr.inviteTokenHash = null;
+        await existingCurr.save();
+        await Stay.updateOne(
+          { _id: updatedStay._id },
+          { $set: { hasManager: false, managerAssignmentId: null } }
+        );
+        await revokeManagerSocketRooms({
+          stayId: updatedStay._id,
+          managerAccountId: existingCurr.managerAccountId,
+          managerEmail: existingCurr.managerEmail,
+        });
+        await recordAuditLog({
+          actorId: req.user?._id || host._id,
+          actorRole: 'HOST_OWNER',
+          stayId: updatedStay._id,
+          action: 'MANAGER_REMOVED',
+          details: { managerEmail: existingCurr.managerEmail, via: 'HOST_UPLOAD' },
+        });
+      }
+    }
+
     const mergedHost = {
       ...host,
       _id: host._id.toString(),
@@ -718,6 +841,125 @@ export const createHost = async (req, res, next) => {
       ? withDynamicStayRating(typeof updatedStay.toObject === 'function' ? updatedStay.toObject() : updatedStay)
       : null;
 
+    // Property Manager setup / update / removal from Property Upload Form
+    if (updatedStay?._id) {
+      const existingCurr = await PropertyManagerAssignment.findOne({
+        stayId: updatedStay._id,
+        status: { $in: ['PENDING', 'ACTIVE'] },
+      });
+
+      if (req.body.hasManager) {
+        const mgrName = String(req.body.managerName || '').trim();
+        const mgrPhone = String(req.body.managerPhone || '').replace(/\D/g, '').slice(-10);
+        const mgrEmail = String(req.body.managerEmail || '').trim().toLowerCase();
+        if (mgrName && mgrPhone.length === 10 && mgrEmail) {
+          const isSameEmail = existingCurr && existingCurr.managerEmail === mgrEmail;
+          const clientBaseUrl = getPublicClientBaseUrl(req);
+          const resolvedStayTitle = updatedStay.title || resolvedTitle;
+
+          if (!isSameEmail) {
+            if (existingCurr) {
+              existingCurr.status = 'REMOVED';
+              existingCurr.removedAt = new Date();
+              existingCurr.removedBy = req.user?._id || host._id;
+              existingCurr.inviteTokenHash = null;
+              await existingCurr.save();
+              await revokeManagerSocketRooms({
+                stayId: updatedStay._id,
+                managerAccountId: existingCurr.managerAccountId,
+                managerEmail: existingCurr.managerEmail,
+              });
+            }
+            const { rawToken, tokenHash } = generateInviteToken();
+            const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+            const assignment = await PropertyManagerAssignment.create({
+              stayId: updatedStay._id,
+              ownerHostId: host._id,
+              managerName: mgrName,
+              managerPhone: mgrPhone,
+              managerEmail: mgrEmail,
+              status: 'PENDING',
+              inviteTokenHash: tokenHash,
+              inviteExpiresAt: expiresAt,
+              invitedAt: new Date(),
+            });
+            await Stay.updateOne(
+              { _id: updatedStay._id },
+              { $set: { hasManager: true, managerAssignmentId: assignment._id } }
+            );
+            await recordAuditLog({
+              actorId: req.user?._id || host._id,
+              actorRole: 'HOST_OWNER',
+              stayId: updatedStay._id,
+              action: 'MANAGER_ASSIGNED',
+              details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'HOST_UPLOAD' },
+            });
+            const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+            sendManagerInviteEmail({
+              managerName: mgrName,
+              managerEmail: mgrEmail,
+              ownerName: host.name || 'Property Owner',
+              stayTitle: resolvedStayTitle,
+              inviteUrl,
+              expiresHours: 72,
+            }).catch((err) => console.warn('[Manager Invite Email Error]:', err.message));
+          } else {
+            // Same manager email while updating the upload form
+            existingCurr.managerName = mgrName;
+            existingCurr.managerPhone = mgrPhone;
+
+            if (existingCurr.status === 'PENDING') {
+              const { rawToken, tokenHash } = generateInviteToken();
+              existingCurr.inviteTokenHash = tokenHash;
+              existingCurr.inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+              await existingCurr.save();
+
+              const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+              sendManagerInviteEmail({
+                managerName: mgrName,
+                managerEmail: mgrEmail,
+                ownerName: host.name || 'Property Owner',
+                stayTitle: resolvedStayTitle,
+                inviteUrl,
+                expiresHours: 72,
+              }).catch((err) => console.warn('[Manager Invite Refresh Email Error]:', err.message));
+            } else if (existingCurr.status === 'ACTIVE') {
+              await existingCurr.save();
+              sendPropertyUpdatedToManagerEmail({
+                managerEmail: mgrEmail,
+                managerName: mgrName,
+                ownerName: host.name || 'Property Owner',
+                stayTitle: resolvedStayTitle,
+                dashboardUrl: `${clientBaseUrl}/host/dashboard?hostLogin=1`,
+              }).catch((err) => console.warn('[Manager Property Update Email Error]:', err.message));
+            }
+          }
+        }
+      } else if (req.body.hasManager === false && existingCurr) {
+        existingCurr.status = 'REMOVED';
+        existingCurr.removedAt = new Date();
+        existingCurr.removedBy = req.user?._id || host._id;
+        existingCurr.inviteTokenHash = null;
+        await existingCurr.save();
+        await Stay.updateOne(
+          { _id: updatedStay._id },
+          { $set: { hasManager: false, managerAssignmentId: null } }
+        );
+        await revokeManagerSocketRooms({
+          stayId: updatedStay._id,
+          managerAccountId: existingCurr.managerAccountId,
+          managerEmail: existingCurr.managerEmail,
+        });
+        await recordAuditLog({
+          actorId: req.user?._id || host._id,
+          actorRole: 'HOST_OWNER',
+          stayId: updatedStay._id,
+          action: 'MANAGER_REMOVED',
+          details: { managerEmail: existingCurr.managerEmail, via: 'HOST_UPLOAD' },
+        });
+      }
+    }
+
     const mergedHost = {
       id: host._id.toString(),
       _id: host._id.toString(),
@@ -1065,19 +1307,30 @@ export const getHostGuests = async (req, res, next) => {
     }
 
     const host = await Host.findOne({ email: cleanEmail }).lean();
+    const activeManagedAssignments = await PropertyManagerAssignment.find({
+      status: 'ACTIVE',
+      $or: [
+        { managerEmail: cleanEmail },
+        ...(host?._id ? [{ managerAccountId: host._id }] : []),
+      ],
+    })
+      .select('stayId')
+      .lean();
+    const managedStayIds = activeManagedAssignments.map((a) => a.stayId);
 
-    if (!host) {
+    if (!host && managedStayIds.length === 0) {
       return res.json({ success: true, count: 0, guests: [] });
     }
 
-    const hostStays = await Stay.find({ hostId: host._id }).select('_id').lean();
-    const stayIds = hostStays.map((s) => s._id);
+    const hostStays = host ? await Stay.find({ hostId: host._id }).select('_id').lean() : [];
+    const stayIds = [...hostStays.map((s) => s._id), ...managedStayIds];
+
+    const scopeOr = [];
+    if (host?._id) scopeOr.push({ hostId: host._id });
+    if (stayIds.length > 0) scopeOr.push({ stayId: { $in: stayIds } });
 
     const rawBookings = await Booking.find({
-      $or: [
-        { hostId: host._id },
-        ...(stayIds.length > 0 ? [{ stayId: { $in: stayIds } }] : []),
-      ],
+      $or: scopeOr,
       status: { $nin: ['CANCELLED', 'REJECTED'] },
     })
       .sort({ createdAt: -1 })

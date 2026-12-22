@@ -344,11 +344,31 @@ export const staysAPI = {
 
  getPublicStats: () => request('/stays/public-stats'),
 
- resetRevenue: (stayId, data = {}) =>
- request(`/stays/${stayId}/reset-revenue`, {
- method: 'POST',
- body: JSON.stringify(data),
- }),
+  resetRevenue: (stayId, data = {}) =>
+    request(`/stays/${stayId}/reset-revenue`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getPropertyManager: (stayId) =>
+    request(`/stays/${stayId}/manager`),
+
+  updatePropertyManager: (stayId, data = {}) =>
+    request(`/stays/${stayId}/manager`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const managersAPI = {
+  getInviteInfo: (token) =>
+    request(`/managers/invite-info?token=${encodeURIComponent(token || '')}`),
+
+  acceptInvite: (payload = {}) =>
+    request('/managers/accept-invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };
 
 

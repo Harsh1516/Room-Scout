@@ -1466,5 +1466,127 @@ export async function sendExtendValidityReminderEmail({
   });
 }
 
+export async function sendManagerInviteEmail({
+  managerEmail,
+  managerName,
+  ownerName,
+  hostName,
+  stayTitle,
+  propertyName,
+  inviteUrl,
+  expiresHours = 72,
+}) {
+  if (!managerEmail) return null;
+  const resolvedOwner = ownerName || hostName || 'Property Owner';
+  const resolvedTitle = stayTitle || propertyName || 'Stay In Property';
+  const targetUrl = inviteUrl || `${getClientBaseUrl()}/?managerInvite=`;
+  const subject = `Property Manager Invitation — ${resolvedTitle}`;
+
+  const htmlContent = buildBrandedEmailHtml({
+    badgeText: 'Manager Invitation',
+    title: `Manage ${resolvedTitle}`,
+    subtitle: `Hi <strong>${managerName || 'Partner'}</strong>, <strong>${resolvedOwner}</strong> invited you to act as the Property Manager for <strong>${resolvedTitle}</strong> on Stay In. Accept this single-use invitation within ${expiresHours} hours to activate your access.`,
+    detailsRows: [
+      { label: 'Property', value: resolvedTitle },
+      { label: 'Invited By', value: resolvedOwner },
+      { label: 'Assigned Role', value: 'Property Manager (Rooms, Users & Paid)' },
+      { label: 'Link Validity', value: `${expiresHours} Hours (Single-use)` },
+    ],
+    ctaText: 'Accept Invitation & Open Dashboard',
+    ctaUrl: targetUrl,
+    footerNote: 'Do not share this invitation link. You will set or verify your own login credentials on the Stay In Host Login window.',
+  });
+
+  return dispatchBrandedEmail({
+    to: managerEmail,
+    subject,
+    text: `${subject}\n\nHello ${managerName || 'Partner'},\n${resolvedOwner} invited you to manage ${resolvedTitle} on Stay In.\n\nAccept invitation within ${expiresHours} hours:\n${targetUrl}\n\nStay In Team`,
+    html: htmlContent,
+    senderLabel: 'Stay In Team',
+    simulatorLog: `[LOCAL EMAIL SIMULATOR] Manager Invite email to: ${managerEmail} | URL: ${targetUrl}`,
+    successLog: `✅ Manager Invitation email sent to [${managerEmail}]`,
+    errorLog: `❌ Failed to send Manager Invitation email to [${managerEmail}]`,
+  });
+}
+
+export async function sendPropertyUpdatedToManagerEmail({
+  managerEmail,
+  managerName,
+  ownerName,
+  stayTitle,
+  dashboardUrl,
+}) {
+  if (!managerEmail) return null;
+  const resolvedOwner = ownerName || 'Property Owner';
+  const resolvedTitle = stayTitle || 'Stay In Property';
+  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/host/dashboard?hostLogin=1`;
+  const subject = `Property Details Updated — ${resolvedTitle}`;
+
+  const htmlContent = buildBrandedEmailHtml({
+    badgeText: 'Property Updated',
+    title: `${resolvedTitle} Updated`,
+    subtitle: `Hi <strong>${managerName || 'Partner'}</strong>, <strong>${resolvedOwner}</strong> has updated the property details for <strong>${resolvedTitle}</strong> on Stay In. Open your Property Manager dashboard to review the latest rooms, pricing, and bookings.`,
+    detailsRows: [
+      { label: 'Property', value: resolvedTitle },
+      { label: 'Updated By', value: `${resolvedOwner} (Owner)` },
+      { label: 'Your Role', value: 'Property Manager (Rooms, Users & Paid)' },
+    ],
+    ctaText: 'Open Manager Dashboard',
+    ctaUrl: targetUrl,
+    footerNote: 'If you are not signed in yet, you will be prompted to verify via the Stay In Host Login window before entering the dashboard.',
+  });
+
+  return dispatchBrandedEmail({
+    to: managerEmail,
+    subject,
+    text: `${subject}\n\nHello ${managerName || 'Partner'},\n${resolvedOwner} updated ${resolvedTitle} on Stay In.\n\nOpen your dashboard:\n${targetUrl}\n\nStay In Team`,
+    html: htmlContent,
+    senderLabel: 'Stay In Team',
+    simulatorLog: `[LOCAL EMAIL SIMULATOR] Property Updated email to manager: ${managerEmail} | URL: ${targetUrl}`,
+    successLog: `✅ Property Updated email sent to manager [${managerEmail}]`,
+    errorLog: `❌ Failed to send Property Updated email to manager [${managerEmail}]`,
+  });
+}
+
+export async function sendManagerAssignmentAlertToOwnerEmail({
+  ownerEmail,
+  ownerName,
+  stayTitle,
+  actionLabel,
+  managerName,
+  managerEmail,
+  dashboardUrl,
+}) {
+  if (!ownerEmail) return null;
+  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/host/dashboard`;
+  const subject = `Security Alert: Property Manager ${actionLabel} — ${stayTitle || 'Stay In'}`;
+
+  const htmlContent = buildBrandedEmailHtml({
+    badgeText: 'Owner Security Alert',
+    title: `Manager ${actionLabel}`,
+    subtitle: `Hi <strong>${ownerName || 'Host Partner'}</strong>, this is an owner-only security confirmation that the Property Manager assignment for <strong>${stayTitle || 'your property'}</strong> was updated.`,
+    detailsRows: [
+      { label: 'Property', value: stayTitle || 'Stay In Property' },
+      { label: 'Action', value: actionLabel },
+      ...(managerName ? [{ label: 'Manager Name', value: managerName }] : []),
+      ...(managerEmail ? [{ label: 'Manager Email', value: managerEmail }] : []),
+    ],
+    ctaText: 'Open Host Dashboard',
+    ctaUrl: targetUrl,
+    footerNote: 'If you did not authorize this change, remove the manager immediately from your Property tab and reset your password.',
+  });
+
+  return dispatchBrandedEmail({
+    to: ownerEmail,
+    subject,
+    text: `${subject}\n\nProperty: ${stayTitle}\nAction: ${actionLabel}\nManager: ${managerName || 'N/A'} (${managerEmail || 'N/A'})\n\nManage at: ${targetUrl}`,
+    html: htmlContent,
+    senderLabel: 'Stay In Security',
+    simulatorLog: `[LOCAL EMAIL SIMULATOR] Owner Manager Alert (${actionLabel}) to: ${ownerEmail}`,
+    successLog: `✅ Owner Manager Alert (${actionLabel}) sent to [${ownerEmail}]`,
+    errorLog: `❌ Failed to send Owner Manager Alert to [${ownerEmail}]`,
+  });
+}
+
 
 

@@ -300,11 +300,30 @@ function AppContent() {
  setSelectedStayForBooking(stay);
  };
 
- const handleOpenLoginModal = (roleType = 'user', promptMsg = '') => {
- setLoginRole(roleType);
- setLoginPromptMessage(promptMsg);
- setIsLoginOpen(true);
- };
+  const handleOpenLoginModal = (roleType = 'user', promptMsg = '') => {
+    setLoginRole(roleType);
+    setLoginPromptMessage(promptMsg);
+    setIsLoginOpen(true);
+  };
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(location.search || '');
+      const inviteToken = params.get('managerInvite');
+      const wantsHostLogin = params.get('hostLogin') === '1';
+      if (inviteToken) {
+        setLoginRole('host');
+        setLoginPromptMessage('Verify your Property Manager invitation to activate your dashboard access.');
+        setIsLoginOpen(true);
+      } else if (wantsHostLogin && (!isAuthenticated || user?.role !== 'host')) {
+        setLoginRole('host');
+        setLoginPromptMessage('Sign in via Host Login to open your Property Manager dashboard.');
+        setIsLoginOpen(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [location.search, isAuthenticated, user?.role]);
 
  const handleBookingSuccess = (newBooking) => {
  if (newBooking) addBooking(newBooking);

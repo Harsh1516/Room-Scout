@@ -15,7 +15,13 @@ import {
   sendPaymentSubmittedToHostEmail,
   getPublicClientBaseUrl,
 } from '../services/emailService.js';
-import { emitToHost, emitToUser, emitToGlobal } from '../services/socketService.js';
+import { emitToHost, emitToUser, emitToGlobal, emitToStay } from '../services/socketService.js';
+import {
+  resolveOperationalEmailRecipient,
+  resolvePropertyAccess,
+  getManagedStayIdsForCaller,
+  recordAuditLog,
+} from '../utils/propertyManagerService.js';
 import { uploadSecureImage, validateImageString, resolveAuthorizedAadharUrl } from '../utils/imageSecurity.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import {
@@ -777,28 +783,31 @@ export const createBooking = async (req, res, next) => {
       });
       const clientBaseUrl = getPublicClientBaseUrl(req);
 
-      // Send automated branded email alert to host (new booking request)
-      if (hostDoc?.email) {
-        sendBookingRequestToHostEmail({
-          hostEmail: hostDoc.email,
-          hostName: hostDoc.name || 'Host Partner',
-          guestName: newBooking.fullName,
-          guestPhone: newBooking.phone,
-          guestEmail: newBooking.email,
-          stayTitle: stay.title,
-          roomNumber: newBooking.roomNumber,
-          roomType: newBooking.roomType,
-          totalAmount: newBooking.totalAmount,
-          durationDisplay: newBooking.durationDisplay || timings.durationDisplay,
-          checkIn: newBooking.checkIn,
-          checkOut: newBooking.checkOut,
-          bookingId: newBooking._id,
-          bookingReferenceId: newBooking.bookingReferenceId,
-          dashboardUrl: `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`,
-        }).catch((err) => {
+      // Send automated branded email alert ONLY to active property manager or host fallback
+      resolveOperationalEmailRecipient(stay._id, hostDoc)
+        .then((recipient) => {
+          if (!recipient?.to) return null;
+          return sendBookingRequestToHostEmail({
+            hostEmail: recipient.to,
+            hostName: recipient.name || 'Host Partner',
+            guestName: newBooking.fullName,
+            guestPhone: newBooking.phone,
+            guestEmail: newBooking.email,
+            stayTitle: stay.title,
+            roomNumber: newBooking.roomNumber,
+            roomType: newBooking.roomType,
+            totalAmount: newBooking.totalAmount,
+            durationDisplay: newBooking.durationDisplay || timings.durationDisplay,
+            checkIn: newBooking.checkIn,
+            checkOut: newBooking.checkOut,
+            bookingId: newBooking._id,
+            bookingReferenceId: newBooking.bookingReferenceId,
+            dashboardUrl: `${clientBaseUrl}/host/dashboard?tab=users&subtab=requests`,
+          });
+        })
+        .catch((err) => {
           console.warn('[Email Warning] Could not send host booking request alert:', err.message);
         });
-      }
 
       // Send confirmation email to guest acknowledging pending review
       const guestSubmitEmail = (newBooking.email || req.user?.email || '').trim();
@@ -817,12 +826,19 @@ export const createBooking = async (req, res, next) => {
         });
       }
 
-      // Real-time WebSockets dispatch to Host & Global availability
+      // Real-time WebSockets dispatch to Host, Stay room (active manager) & Global availability
       emitToHost([newBooking.hostId], 'booking:new', {
         booking: newBooking,
         message: `New booking request for Room ${newBooking.roomNumber} from ${newBooking.fullName}`,
       });
       emitToHost([newBooking.hostId], 'booking:created', {
+        booking: newBooking,
+      });
+      emitToStay(newBooking.stayId, 'booking:new', {
+        booking: newBooking,
+        message: `New booking request for Room ${newBooking.roomNumber} from ${newBooking.fullName}`,
+      });
+      emitToStay(newBooking.stayId, 'booking:created', {
         booking: newBooking,
       });
       emitToGlobal('stay:availability_changed', {
@@ -922,10 +938,6 @@ export const createOfflineBooking = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Host record not found.' });
     }
 
-    if (!assertSelfHostOrAdmin(req, { hostId: host._id, hostEmail: host.email })) {
-      return ownershipForbidden(res);
-    }
-
     // Resolve Stay
     let stay = null;
     if (stayId && mongoose.Types.ObjectId.isValid(stayId)) {
@@ -942,7 +954,8 @@ export const createOfflineBooking = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Stay property not found for this host.' });
     }
 
-    if (!idsMatch(stay.hostId, host._id) && !isAdminUser(req)) {
+    const offlineAccess = await resolvePropertyAccess(req, stay);
+    if (!offlineAccess || !offlineAccess.canOperateRoomsAndBookings) {
       return ownershipForbidden(res);
     }
 
@@ -1052,8 +1065,21 @@ export const createOfflineBooking = async (req, res, next) => {
       transactionId: `OFF-TXN-${Date.now().toString().slice(-6)}`,
     });
 
-    // Real-time WebSockets dispatch to Host & Global availability
-    emitToHost([host._id], 'booking:updated', {
+    await recordAuditLog({
+      actorId: req.user?._id,
+      actorRole: offlineAccess.role,
+      stayId: stay._id,
+      bookingId: newBooking._id,
+      action: 'OFFLINE_BOOKING_CREATED',
+      details: { roomNumber: newBooking.roomNumber, amount: finalTotalAmount },
+    });
+
+    // Real-time WebSockets dispatch to Host, Stay room & Global availability
+    emitToHost([stay.hostId || host._id], 'booking:updated', {
+      booking: newBooking,
+      action: 'OFFLINE_BOOKING_CREATED',
+    });
+    emitToStay(stay._id, 'booking:updated', {
       booking: newBooking,
       action: 'OFFLINE_BOOKING_CREATED',
     });
@@ -1191,16 +1217,30 @@ export const getHostBookings = async (req, res, next) => {
       if (host) hostId = host._id;
     }
 
-    if (!hostId) {
+    const managedStayIds = isCallerAdmin ? [] : await getManagedStayIdsForCaller(req);
+
+    if (!hostId && managedStayIds.length === 0) {
       return res.json({ success: true, count: 0, bookings: [], guests: [] });
     }
 
-    await autoExpireAwaitingBookings({ hostId });
+    const scopeFilter =
+      hostId && managedStayIds.length > 0
+        ? { $or: [{ hostId }, { stayId: { $in: managedStayIds } }] }
+        : hostId
+        ? { hostId }
+        : { stayId: { $in: managedStayIds } };
+
+    if (hostId) {
+      await autoExpireAwaitingBookings({ hostId });
+    }
+    for (const mStayId of managedStayIds) {
+      await autoExpireAwaitingBookings({ stayId: mStayId });
+    }
 
     // Automatically ensure all active offline walk-in bookings registered by host have status 'CHECKED_IN'
     await Booking.updateMany(
       {
-        hostId,
+        ...scopeFilter,
         $or: [
           { bookingSource: { $in: ['OFFLINE_HOST', 'offline'] } },
           { paymentMethod: { $in: ['OFFLINE', 'CASH'] } },
@@ -1213,7 +1253,7 @@ export const getHostBookings = async (req, res, next) => {
     ).catch(() => {});
 
     const bookings = await Booking.find({
-      hostId,
+      ...scopeFilter,
       status: { $nin: ['CANCELLED', 'REJECTED'] },
     })
       .sort({ createdAt: -1 })
@@ -1418,7 +1458,7 @@ export const getBookingAadharPhoto = async (req, res, next) => {
       : { $or: [{ bookingReferenceId: id }, { slotBookingId: id }] };
 
     const booking = await Booking.findOne(query)
-      .select('userId email phone hostId aadharPhoto')
+      .select('userId email phone hostId stayId aadharPhoto')
       .lean();
 
     if (!booking) {
@@ -1437,9 +1477,16 @@ export const getBookingAadharPhoto = async (req, res, next) => {
       Boolean(callerEmail && booking.email && booking.email.toLowerCase().trim() === callerEmail) ||
       Boolean(!booking.userId && callerPhone && bookingPhone10 && bookingPhone10 === callerPhone);
 
-    const isPropertyHost =
+    let isPropertyHost =
       Boolean(callerId && booking.hostId && idsMatch(booking.hostId, callerId)) ||
       Boolean(req.hostAccount && idsMatch(booking.hostId, req.hostAccount._id));
+
+    if (!isPropertyHost && booking.stayId) {
+      const propAccess = await resolvePropertyAccess(req, booking.stayId);
+      if (propAccess?.canOperateRoomsAndBookings) {
+        isPropertyHost = true;
+      }
+    }
 
     const isAdmin = isAdminUser(req) || req.isAdminKey;
 
@@ -1491,7 +1538,8 @@ export const updateBookingStatus = async (req, res, next) => {
       Boolean(userEmail && booking.email && booking.email.toLowerCase().trim() === userEmail);
 
     let isPropertyHost = false;
-    if (req.user?.role === 'host' || Boolean(req.user?.isHost) || req.hostAccount) {
+    let propertyAccess = null;
+    if (!isAdmin && (req.user?.role === 'host' || Boolean(req.user?.isHost) || req.hostAccount)) {
       const callerHost = await Host.findOne({
         $or: [
           ...(userId && mongoose.Types.ObjectId.isValid(userId) ? [{ _id: userId }] : []),
@@ -1499,23 +1547,18 @@ export const updateBookingStatus = async (req, res, next) => {
         ],
       }).select('_id email').lean();
       const callerHostId = callerHost?._id?.toString() || userId;
-      const callerHostEmail = (callerHost?.email || userEmail || '').toLowerCase().trim();
-
       if (callerHostId && booking.hostId && (idsMatch(booking.hostId, callerHostId) || idsMatch(booking.hostId, userId))) {
         isPropertyHost = true;
       } else if (booking.stayId) {
-        const stay = await Stay.findById(booking.stayId).select('hostId email hostEmail').lean();
-        if (stay) {
-          const stayHostId = stay.hostId?.toString();
-          const stayEmail = (stay.email || stay.hostEmail || '').toLowerCase().trim();
-          if (
-            (callerHostId && idsMatch(stayHostId, callerHostId)) ||
-            (userId && idsMatch(stayHostId, userId)) ||
-            (callerHostEmail && stayEmail && stayEmail === callerHostEmail)
-          ) {
-            isPropertyHost = true;
-          }
+        propertyAccess = await resolvePropertyAccess(req, booking.stayId);
+        if (propertyAccess?.canOperateRoomsAndBookings) {
+          isPropertyHost = true;
         }
+      }
+    } else if (!isAdmin && booking.stayId && req.user) {
+      propertyAccess = await resolvePropertyAccess(req, booking.stayId);
+      if (propertyAccess?.canOperateRoomsAndBookings) {
+        isPropertyHost = true;
       }
     }
 
@@ -1873,6 +1916,23 @@ export const updateBookingStatus = async (req, res, next) => {
 
     // Send automated Email alerts based on host status action
     if (updatedBooking) {
+      const finalStatus = String(updatedBooking.status || '').toUpperCase();
+      if (isPropertyHost || isAdmin) {
+        const actionMap = {
+          AWAITING_PAYMENT: 'BOOKING_APPROVED',
+          REJECTED: 'BOOKING_REJECTED',
+          CHECKED_IN: 'GUEST_CHECKED_IN',
+          CHECKED_OUT: 'GUEST_CHECKED_OUT',
+        };
+        await recordAuditLog({
+          actorId: req.user?._id,
+          actorRole: isAdmin ? 'ADMIN' : propertyAccess?.role || 'HOST_OWNER',
+          stayId: updatedBooking.stayId,
+          bookingId: updatedBooking._id,
+          action: actionMap[finalStatus] || 'BOOKING_STATUS_UPDATED',
+          details: { previousStatus: booking.status, newStatus: finalStatus },
+        });
+      }
       const targetEmailStatus = req.body.status || updateFields.status;
       if (
         targetEmailStatus === 'AWAITING_PAYMENT' ||
@@ -1984,6 +2044,18 @@ export const updateBookingStatus = async (req, res, next) => {
           isBalanceSettled: settledBalanceAmount > 0,
         });
       }
+      if (updatedBooking.stayId) {
+        emitToStay(updatedBooking.stayId, 'booking:updated', {
+          booking: updatedBooking,
+          bookingId: updatedBooking._id,
+          bookingReferenceId: updatedBooking.bookingReferenceId,
+          status: updatedBooking.status,
+          paymentStatus: updatedBooking.paymentStatus,
+          paidAmount: updatedBooking.paidAmount,
+          balanceDue: updatedBooking.balanceDue,
+          isBalanceSettled: settledBalanceAmount > 0,
+        });
+      }
 
       if (['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'REJECTED', 'EXPIRED'].includes(updatedBooking.status)) {
         emitToGlobal('stay:availability_changed', {
@@ -2063,27 +2135,16 @@ export const removeOccupantBooking = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
     }
 
-    // IDOR Guard: Verify host owns the property of the target bookings
+    // IDOR Guard: Verify host or active manager has operational access to every target booking's property
     if (!isAdminUser(req) && !req.isAdminKey) {
-      const callerId = req.user?._id?.toString();
-      const callerEmail = (req.user?.email || '').toLowerCase().trim();
-      const callerHost = await Host.findOne({
-        $or: [
-          ...(callerId && mongoose.Types.ObjectId.isValid(callerId) ? [{ _id: callerId }] : []),
-          ...(callerEmail ? [{ email: callerEmail }] : []),
-        ],
-      }).select('_id').lean();
-
-      const callerHostId = callerHost?._id?.toString() || callerId;
-      const unauthorized = matchingBookings.some((b) => {
-        return !idsMatch(b.hostId, callerHostId);
-      });
-
-      if (unauthorized) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied: You are not authorized to remove occupants from listings you do not own.',
-        });
+      for (const b of matchingBookings) {
+        const access = b.stayId ? await resolvePropertyAccess(req, b.stayId) : null;
+        if (!access || !access.canOperateRoomsAndBookings) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied: You are not authorized to remove occupants from listings you do not manage.',
+          });
+        }
       }
     }
 
@@ -2091,12 +2152,16 @@ export const removeOccupantBooking = async (req, res, next) => {
     await Booking.deleteMany({ _id: { $in: bookingIds } });
     await Payment.deleteMany({ bookingId: { $in: bookingIds } });
 
+    const stayTargets = [...new Set(matchingBookings.map((b) => b.stayId?.toString()).filter(Boolean))];
+    for (const stId of stayTargets) {
+      emitToStay(stId, 'booking:updated', { deletedCount: bookingIds.length });
+    }
+
     // Real-time WebSockets dispatch to Host & Global availability
     const hostTargets = [...new Set(matchingBookings.map((b) => b.hostId?.toString()).filter(Boolean))];
     if (hostTargets.length > 0) {
       emitToHost(hostTargets, 'booking:updated', { deletedCount: bookingIds.length });
     }
-    const stayTargets = [...new Set(matchingBookings.map((b) => b.stayId?.toString()).filter(Boolean))];
     stayTargets.forEach((sId) => emitToGlobal('stay:availability_changed', { stayId: sId }));
 
     return res.json({
@@ -2165,27 +2230,18 @@ export const checkoutOccupant = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
     }
 
-    // IDOR Guard: Verify host owns the property of the target bookings
+    // IDOR Guard: Verify host or active manager has operational access to every target booking's property
+    let occCheckoutRole = 'ADMIN';
     if (!isAdminUser(req) && !req.isAdminKey) {
-      const callerId = req.user?._id?.toString();
-      const callerEmail = (req.user?.email || '').toLowerCase().trim();
-      const callerHost = await Host.findOne({
-        $or: [
-          ...(callerId && mongoose.Types.ObjectId.isValid(callerId) ? [{ _id: callerId }] : []),
-          ...(callerEmail ? [{ email: callerEmail }] : []),
-        ],
-      }).select('_id').lean();
-
-      const callerHostId = callerHost?._id?.toString() || callerId;
-      const unauthorized = matchingBookings.some((b) => {
-        return !idsMatch(b.hostId, callerHostId);
-      });
-
-      if (unauthorized) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied: You are not authorized to check out occupants from listings you do not own.',
-        });
+      for (const b of matchingBookings) {
+        const access = b.stayId ? await resolvePropertyAccess(req, b.stayId) : null;
+        if (!access || !access.canOperateRoomsAndBookings) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied: You are not authorized to check out occupants from listings you do not manage.',
+          });
+        }
+        occCheckoutRole = access.role;
       }
     }
 
@@ -2203,6 +2259,19 @@ export const checkoutOccupant = async (req, res, next) => {
         },
       }
     );
+    for (const b of matchingBookings) {
+      await recordAuditLog({
+        actorId: req.user?._id,
+        actorRole: occCheckoutRole,
+        stayId: b.stayId,
+        bookingId: b._id,
+        action: 'GUEST_CHECKED_OUT',
+        details: { roomNumber: b.roomNumber },
+      });
+      if (b.stayId) {
+        emitToStay(b.stayId, 'booking:updated', { checkedOutCount: bookingIds.length });
+      }
+    }
 
     // Real-time WebSockets dispatch to Host & Global availability
     const hostTargets = [...new Set(matchingBookings.map((b) => b.hostId?.toString()).filter(Boolean))];
@@ -2261,7 +2330,8 @@ export const checkoutBooking = async (req, res, next) => {
     const isAdmin = isAdminUser(req) || req.isAdminKey;
 
     let isPropertyHost = false;
-    if (req.user?.role === 'host' || Boolean(req.user?.isHost) || req.hostAccount) {
+    let propertyAccess = null;
+    if (!isAdmin && (req.user?.role === 'host' || Boolean(req.user?.isHost) || req.hostAccount)) {
       const callerHost = await Host.findOne({
         $or: [
           ...(userId && mongoose.Types.ObjectId.isValid(userId) ? [{ _id: userId }] : []),
@@ -2269,23 +2339,18 @@ export const checkoutBooking = async (req, res, next) => {
         ],
       }).select('_id email').lean();
       const callerHostId = callerHost?._id?.toString() || userId;
-      const callerHostEmail = (callerHost?.email || userEmail || '').toLowerCase().trim();
-
       if (callerHostId && booking.hostId && (idsMatch(booking.hostId, callerHostId) || idsMatch(booking.hostId, userId))) {
         isPropertyHost = true;
       } else if (booking.stayId) {
-        const stay = await Stay.findById(booking.stayId).select('hostId email hostEmail').lean();
-        if (stay) {
-          const stayHostId = stay.hostId?.toString();
-          const stayEmail = (stay.email || stay.hostEmail || '').toLowerCase().trim();
-          if (
-            (callerHostId && idsMatch(stayHostId, callerHostId)) ||
-            (userId && idsMatch(stayHostId, userId)) ||
-            (callerHostEmail && stayEmail && stayEmail === callerHostEmail)
-          ) {
-            isPropertyHost = true;
-          }
+        propertyAccess = await resolvePropertyAccess(req, booking.stayId);
+        if (propertyAccess?.canOperateRoomsAndBookings) {
+          isPropertyHost = true;
         }
+      }
+    } else if (!isAdmin && booking.stayId && req.user) {
+      propertyAccess = await resolvePropertyAccess(req, booking.stayId);
+      if (propertyAccess?.canOperateRoomsAndBookings) {
+        isPropertyHost = true;
       }
     }
 
@@ -2323,9 +2388,26 @@ export const checkoutBooking = async (req, res, next) => {
       { new: true }
     );
 
+    await recordAuditLog({
+      actorId: req.user?._id,
+      actorRole: isAdmin ? 'ADMIN' : propertyAccess?.role || 'HOST_OWNER',
+      stayId: booking.stayId,
+      bookingId: booking._id,
+      action: 'GUEST_CHECKED_OUT',
+      details: { roomNumber: booking.roomNumber },
+    });
+
     // Real-time WebSockets dispatch
     if (booking.hostId) {
       emitToHost([booking.hostId], 'booking:updated', {
+        bookingId: booking._id,
+        action: 'CHECKED_OUT',
+        status: 'CHECKED_OUT',
+        booking: updatedBooking,
+      });
+    }
+    if (booking.stayId) {
+      emitToStay(booking.stayId, 'booking:updated', {
         bookingId: booking._id,
         action: 'CHECKED_OUT',
         status: 'CHECKED_OUT',
@@ -2392,8 +2474,9 @@ export const cascadeDeleteRoomBookings = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Target property not found for cascade deletion.' });
     }
 
-    if (!isAdmin && !assertSelfHostOrAdmin(req, { hostId: targetStay.hostId, hostEmail: targetStay.email || targetStay.hostEmail })) {
-      return res.status(403).json({ success: false, message: 'Access denied: You do not own this property.' });
+    const cascadeAccess = !isAdmin ? await resolvePropertyAccess(req, targetStay) : null;
+    if (!isAdmin && (!cascadeAccess || !cascadeAccess.canOperateRoomsAndBookings)) {
+      return res.status(403).json({ success: false, message: 'Access denied: You do not manage this property.' });
     }
 
     const queryOr = [];
@@ -2554,8 +2637,8 @@ export const getBookingsByStayId = async (req, res, next) => {
 
     let canViewFullPII = isAdmin;
     if (!canViewFullPII && req.user) {
-      const stay = await Stay.findById(stayId).select('hostId email hostEmail').lean();
-      if (stay && assertSelfHostOrAdmin(req, { hostId: stay.hostId, hostEmail: stay.email || stay.hostEmail })) {
+      const propAccess = await resolvePropertyAccess(req, stayId);
+      if (propAccess?.canOperateRoomsAndBookings) {
         canViewFullPII = true;
       }
     }
@@ -2684,7 +2767,8 @@ export const markBookingTimedOut = async (req, res, next) => {
     const isOwner =
       Boolean(callerId && booking.userId && idsMatch(booking.userId, callerId)) ||
       Boolean(callerEmail && booking.email && booking.email.toLowerCase().trim() === callerEmail);
-    const isPropertyHost = assertSelfHostOrAdmin(req, { hostId: booking.hostId });
+    const timeoutAccess = booking.stayId ? await resolvePropertyAccess(req, booking.stayId) : null;
+    const isPropertyHost = Boolean(timeoutAccess?.canOperateRoomsAndBookings) || assertSelfHostOrAdmin(req, { hostId: booking.hostId });
 
     if (!isAdmin && !isOwner && !isPropertyHost) {
       return res.status(403).json({ success: false, message: 'Unauthorized to timeout this booking.' });
@@ -3037,14 +3121,14 @@ export const submitBookingExtension = async (req, res, next) => {
 
       await booking.save();
 
-      // Alert Host via Email & WebSockets
+      // Alert active property manager (or Host fallback) via Email & WebSockets
       try {
-        const hostDoc = await Host.findById(booking.hostId).select('name email').lean();
-        if (hostDoc?.email) {
+        const recipient = await resolveOperationalEmailRecipient(booking.stayId);
+        if (recipient?.to) {
           const clientBaseUrl = getPublicClientBaseUrl(req);
           sendPaymentSubmittedToHostEmail({
-            hostEmail: hostDoc.email,
-            hostName: hostDoc.name || 'Host Partner',
+            hostEmail: recipient.to,
+            hostName: recipient.name || 'Host Partner',
             guestName: booking.fullName,
             roomCategory: roomType || booking.roomType || 'Standard',
             roomType: roomType || booking.roomType || 'Standard',
@@ -3077,7 +3161,24 @@ export const submitBookingExtension = async (req, res, next) => {
         verificationStatus: 'PENDING_VERIFICATION',
         isExtension: true,
       });
+      emitToStay(booking.stayId, 'payment:submitted', {
+        bookingId: booking._id,
+        bookingReferenceId: booking.bookingReferenceId,
+        transactionRef: normalizedRef,
+        guestName: booking.fullName,
+        amount: exactAmount,
+        stayTitle: booking.stayTitle,
+        roomNumber: targetRoomNumber,
+        verificationStatus: 'PENDING_VERIFICATION',
+        isExtension: true,
+      });
       emitToHost([booking.hostId], 'booking:updated', {
+        bookingId: booking._id,
+        bookingReferenceId: booking.bookingReferenceId,
+        isExtension: true,
+        booking,
+      });
+      emitToStay(booking.stayId, 'booking:updated', {
         bookingId: booking._id,
         bookingReferenceId: booking.bookingReferenceId,
         isExtension: true,

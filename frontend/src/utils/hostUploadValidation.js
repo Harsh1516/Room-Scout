@@ -22,6 +22,36 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
       return false;
     }
 
+    if (formData?.hasManager) {
+      const mgrName = (formData?.managerName || '').trim();
+      const rawMgrPhone = (formData?.managerPhone || '').trim().replace(/\D/g, '');
+      const mgrPhone10 = rawMgrPhone.length === 12 && rawMgrPhone.startsWith('91') ? rawMgrPhone.slice(2) : rawMgrPhone;
+      const mgrEmail = (formData?.managerEmail || '').trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (mgrName.length < 2) {
+        if (shouldSetErrors) {
+          setFieldErrors((prev) => ({ ...prev, managerName: 'Manager name is required (min 2 characters).' }));
+          toast.error('Manager name min 2 chars');
+        }
+        return false;
+      }
+      if (mgrPhone10.length !== 10) {
+        if (shouldSetErrors) {
+          setFieldErrors((prev) => ({ ...prev, managerPhone: 'Manager mobile number must be 10 digits.' }));
+          toast.error('Manager phone must be 10 digits');
+        }
+        return false;
+      }
+      if (!emailRegex.test(mgrEmail)) {
+        if (shouldSetErrors) {
+          setFieldErrors((prev) => ({ ...prev, managerEmail: 'Valid manager email address is required.' }));
+          toast.error('Valid manager email required');
+        }
+        return false;
+      }
+    }
+
     if (!formData?.propertyName || formData.propertyName.trim().length < 3) {
       if (shouldSetErrors) {
         setFieldErrors((prev) => ({ ...prev, propertyName: 'Property name must be at least 3 characters long.' }));

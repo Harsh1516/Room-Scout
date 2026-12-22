@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Host } from '../models/Host.js';
+import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { env } from '../config/env.js';
 
 // Retrieve secure JWT Secret
@@ -137,12 +138,32 @@ export async function requireHost(req, res, next) {
     return next();
   }
 
-  if (req.user?.email) {
+  if (req.user?.email || req.user?._id) {
     try {
-      const host = await Host.findOne({ email: req.user.email.toLowerCase().trim() }).lean();
-      if (host) {
-        req.hostAccount = host;
-        return next();
+      const cleanEmail = req.user?.email ? req.user.email.toLowerCase().trim() : '';
+      if (cleanEmail) {
+        const host = await Host.findOne({ email: cleanEmail }).lean();
+        if (host) {
+          req.hostAccount = host;
+          return next();
+        }
+      }
+
+      const mgrQuery = [];
+      if (req.user?._id && mongoose.Types.ObjectId.isValid(req.user._id)) {
+        mgrQuery.push({ managerAccountId: req.user._id }, { managerUserId: req.user._id });
+      }
+      if (cleanEmail) mgrQuery.push({ managerEmail: cleanEmail });
+
+      if (mgrQuery.length > 0) {
+        const hasActiveManagedStay = await PropertyManagerAssignment.exists({
+          status: 'ACTIVE',
+          $or: mgrQuery,
+        });
+        if (hasActiveManagedStay) {
+          req.isPropertyManager = true;
+          return next();
+        }
       }
     } catch (err) {
       console.warn('requireHost lookup error:', err);

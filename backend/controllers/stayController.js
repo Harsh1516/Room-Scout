@@ -5,15 +5,24 @@ import { v2 as cloudinary } from 'cloudinary';
 import { Stay, computeLowestStartingPrice } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
+import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
-import { sendPropertySubmissionToAdminEmail, getPublicClientBaseUrl } from '../services/emailService.js';
-import { emitToAdmin, emitToGlobal } from '../services/socketService.js';
+import { sendPropertySubmissionToAdminEmail, sendManagerInviteEmail, getPublicClientBaseUrl } from '../services/emailService.js';
+import { emitToAdmin, emitToGlobal, emitToStay } from '../services/socketService.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 import {
   getOrFetchCachedStay,
   invalidateStayCache,
 } from '../utils/stayCache.js';
+import {
+  applyPublicManagerContact,
+  getActiveManagerForStay,
+  resolvePropertyAccess,
+  getManagedStayIdsForCaller,
+  recordAuditLog,
+  generateInviteToken,
+} from '../utils/propertyManagerService.js';
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -164,6 +173,29 @@ export function formatPublicStayForList(stay, { summary = false } = {}) {
     };
   }
   return normalized;
+}
+
+async function attachPublicManagerContactsToStays(stays = []) {
+  if (!Array.isArray(stays) || stays.length === 0) return stays;
+  const stayIds = stays.map((s) => s?._id).filter(Boolean);
+  if (stayIds.length === 0) return stays;
+
+  const activeManagers = await PropertyManagerAssignment.find({
+    stayId: { $in: stayIds },
+    status: 'ACTIVE',
+  })
+    .select('stayId status managerName managerPhone managerEmail')
+    .lean();
+
+  const managerByStayId = new Map(
+    activeManagers.map((m) => [String(m.stayId), m])
+  );
+
+  for (let i = 0; i < stays.length; i += 1) {
+    const activeMgr = managerByStayId.get(String(stays[i]._id)) || null;
+    stays[i] = applyPublicManagerContact(stays[i], activeMgr);
+  }
+  return stays;
 }
 
 // @desc    Get all published property stays with filters, sorting, and pagination
@@ -317,6 +349,7 @@ export const getAllStays = async (req, res, next) => {
       if (!isSummary) {
         await attachHostAvgResponseTimes(paginatedStays);
       }
+      await attachPublicManagerContactsToStays(paginatedStays);
 
       return {
         stays: paginatedStays,
@@ -341,6 +374,7 @@ export const getAllStays = async (req, res, next) => {
     if (!isSummary) {
       await attachHostAvgResponseTimes(stays);
     }
+    await attachPublicManagerContactsToStays(stays);
     return stays;
     }
   } catch (error) {
@@ -367,7 +401,10 @@ export const getStayById = async (req, res, next) => {
       return res.status(404).json({ message: 'Stay property not found in database.' });
     }
 
-    await attachHostAvgResponseTimes([stay]);
+    const [activeManager] = await Promise.all([
+      getActiveManagerForStay(stay._id),
+      attachHostAvgResponseTimes([stay]),
+    ]);
 
     const isCallerAdmin = isAdminUser(req) || req.isAdminKey;
     const callerEmail = (req.user?.email || req.hostAccount?.email || '').toLowerCase().trim();
@@ -390,12 +427,16 @@ export const getStayById = async (req, res, next) => {
     }
 
     const normalizedStay = withDynamicStayRating(stay);
-    return res.json({
-      ...normalizedStay,
-      id: stay._id.toString(),
-      _id: stay._id.toString(),
-      isLive,
-    });
+    const maskedStay = applyPublicManagerContact(
+      {
+        ...normalizedStay,
+        id: stay._id.toString(),
+        _id: stay._id.toString(),
+        isLive,
+      },
+      activeManager
+    );
+    return res.json(maskedStay);
   } catch (error) {
     return next(error);
   }
@@ -598,6 +639,52 @@ export const createStay = async (req, res, next) => {
     }
 
     const newStay = await Stay.create(stayPayload);
+
+    // Optional Property Manager invitation during Step 1 registration
+    const wantsManager = Boolean(req.body.hasManager);
+    const mgrName = String(req.body.managerName || '').trim();
+    const mgrPhone = String(req.body.managerPhone || '').replace(/\D/g, '').slice(-10);
+    const mgrEmail = String(req.body.managerEmail || '').trim().toLowerCase();
+
+    if (wantsManager && mgrName && mgrPhone.length === 10 && mgrEmail) {
+      const { rawToken, tokenHash } = generateInviteToken();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const assignment = await PropertyManagerAssignment.create({
+        stayId: newStay._id,
+        ownerHostId: hostId,
+        managerName: mgrName,
+        managerPhone: mgrPhone,
+        managerEmail: mgrEmail,
+        status: 'PENDING',
+        inviteTokenHash: tokenHash,
+        inviteExpiresAt: expiresAt,
+        invitedAt: new Date(),
+      });
+      newStay.hasManager = true;
+      newStay.managerAssignmentId = assignment._id;
+      await newStay.save();
+
+      await recordAuditLog({
+        actorId: req.user?._id || hostId,
+        actorRole: isCallerAdmin ? 'ADMIN' : 'HOST_OWNER',
+        stayId: newStay._id,
+        action: 'MANAGER_ASSIGNED',
+        details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'PROPERTY_REGISTRATION' },
+      });
+
+      const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerInvite=${rawToken}`;
+      sendManagerInviteEmail({
+        managerName: mgrName,
+        managerEmail: mgrEmail,
+        propertyName: newStay.title,
+        hostName: hostDoc?.name || req.user?.name || 'Property Owner',
+        inviteUrl,
+        expiresAt,
+      }).catch((err) => {
+        console.warn('[Manager Invite Email Error]:', err.message);
+      });
+    }
+
     invalidateStayCache();
 
     // Real-time WebSocket update to Admin & Global so admin sees new property immediately
@@ -784,28 +871,12 @@ export const updateStayRooms = async (req, res, next) => {
     const stay = await Stay.findById(stayId);
     if (!stay) return res.status(404).json({ success: false, message: 'Stay not found.' });
 
-    // IDOR Guard: Verify caller is admin or the host of this stay
-    const isCallerAdmin = isAdminUser(req) || req.isAdminKey;
-    const callerId = req.user?._id?.toString();
-    const callerEmail = (req.user?.email || '').toLowerCase().trim();
-
-    let isOwner = isCallerAdmin;
-    if (!isOwner && stay.hostId) {
-      const stayHostId = (stay.hostId?._id || stay.hostId)?.toString();
-      if (idsMatch(stayHostId, callerId)) {
-        isOwner = true;
-      } else if (callerEmail) {
-        const host = await Host.findOne({ email: callerEmail }).select('_id').lean();
-        if (host && idsMatch(stayHostId, host._id)) {
-          isOwner = true;
-        }
-      }
-    }
-
-    if (!isOwner) {
+    // Per-property RBAC: allow Admin, HOST_OWNER, or ACTIVE PROPERTY_MANAGER
+    const access = await resolvePropertyAccess(req, stay);
+    if (!access || !access.canOperateRoomsAndBookings) {
       return res.status(403).json({
         success: false,
-        message: 'Access denied: You are not authorized to update room inventory for a listing you do not own.',
+        message: 'Access denied: You are not authorized to update room inventory for this property.',
       });
     }
 
@@ -816,7 +887,15 @@ export const updateStayRooms = async (req, res, next) => {
     }
 
     await stay.save();
+    await recordAuditLog({
+      actorId: req.user?._id,
+      actorRole: access.role,
+      stayId: stay._id,
+      action: 'ROOM_AVAILABILITY_UPDATED',
+      details: { availableRooms: stay.availableRooms, decrement: Boolean(decrement) },
+    });
     invalidateStayCache();
+    emitToStay(stay._id, 'stay:availability_changed', { stayId: stay._id });
     emitToGlobal('stay:availability_changed', { stayId: stay._id });
     emitToGlobal('stay:updated', { stayId: stay._id });
     return res.json({
@@ -1367,10 +1446,39 @@ export const getPropertiesByHost = async (req, res, next) => {
 
     const hostId = host?._id || (userId && mongoose.Types.ObjectId.isValid(userId) ? userId : null);
 
-    const stays = hostId ? await Stay.find({ hostId }).sort({ createdAt: -1 }).lean() : [];
+    const [ownedStays, managedStayIds] = await Promise.all([
+      hostId ? Stay.find({ hostId }).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
+      getManagedStayIdsForCaller(req),
+    ]);
 
-    const mappedStays = stays.map((s) => {
+    const ownedIdSet = new Set(ownedStays.map((s) => String(s._id)));
+    const extraManagedIds = (managedStayIds || []).filter((id) => !ownedIdSet.has(String(id)));
+
+    const managedStays =
+      extraManagedIds.length > 0
+        ? await Stay.find({ _id: { $in: extraManagedIds } })
+            .populate('hostId', 'name email phone status')
+            .sort({ createdAt: -1 })
+            .lean()
+        : [];
+
+    const allOwnedIds = ownedStays.map((s) => s._id);
+    const currentAssignments =
+      allOwnedIds.length > 0
+        ? await PropertyManagerAssignment.find({
+            stayId: { $in: allOwnedIds },
+            status: { $in: ['PENDING', 'ACTIVE'] },
+          })
+            .select('stayId status managerName managerPhone managerEmail invitedAt activatedAt')
+            .lean()
+        : [];
+    const assignmentByStayId = new Map(
+      currentAssignments.map((a) => [String(a.stayId), a])
+    );
+
+    const mappedOwned = ownedStays.map((s) => {
       const normalized = withDynamicStayRating(s);
+      const mgr = assignmentByStayId.get(String(s._id)) || null;
       return {
         ...normalized,
         id: s._id.toString(),
@@ -1383,10 +1491,43 @@ export const getPropertiesByHost = async (req, res, next) => {
         phone: host?.phone || req.user?.phone || '',
         status: host?.status || (s.isApproved ? 'Approved' : 'Pending Approval'),
         isPublished: Boolean(s.isPublished),
+        propertyRole: 'HOST_OWNER',
+        isManager: false,
+        managerAssignment: mgr
+          ? {
+              status: mgr.status,
+              managerName: mgr.managerName,
+              managerPhone: mgr.managerPhone,
+              managerEmail: mgr.managerEmail,
+              invitedAt: mgr.invitedAt,
+              activatedAt: mgr.activatedAt,
+            }
+          : null,
       };
     });
 
-    return res.json(mappedStays);
+    const mappedManaged = managedStays.map((s) => {
+      const normalized = withDynamicStayRating(s);
+      // Strip owner-only financial / UPI / revenue configuration for property managers
+      const { upiSettings: _omitUpi, revenueResetSettings: _omitRev, ...safeStay } = normalized;
+      return {
+        ...safeStay,
+        id: s._id.toString(),
+        _id: s._id.toString(),
+        propertyName: s.title,
+        propertyType: s.type,
+        hostName: s.hostId?.name || '',
+        hostEmail: s.hostId?.email || '',
+        email: s.hostId?.email || '',
+        phone: s.hostId?.phone || '',
+        status: s.isApproved ? 'Approved' : (s.hostId?.status || 'Pending Approval'),
+        isPublished: Boolean(s.isPublished),
+        propertyRole: 'PROPERTY_MANAGER',
+        isManager: true,
+      };
+    });
+
+    return res.json([...mappedOwned, ...mappedManaged]);
   } catch (error) {
     return next(error);
   }
@@ -1469,8 +1610,9 @@ export const resetStayRevenue = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Stay not found.' });
     }
 
-    if (!assertSelfHostOrAdmin(req, { hostId: stay.hostId, hostEmail: stay.email || stay.hostEmail })) {
-      return res.status(403).json({ success: false, message: 'Access denied: You do not own this property.' });
+    const access = await resolvePropertyAccess(req, stay);
+    if (!access || !access.canViewOwnerAnalytics) {
+      return res.status(403).json({ success: false, message: 'Access denied: Only the property owner can reset revenue analytics.' });
     }
 
     if (restoreAllTime) {

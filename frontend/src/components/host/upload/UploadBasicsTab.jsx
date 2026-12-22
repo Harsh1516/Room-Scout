@@ -263,6 +263,137 @@ export function UploadBasicsTab({
               )}
             </div>
           </div>
+
+          {/* Optional Property Manager Details */}
+          <div className="pt-4 mt-3 border-t border-slate-100 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">Property Manager Details</h3>
+                <p className="text-[11px] text-slate-500">
+                  Optional: Assign an operational manager for this property.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.hasManager)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setFormData((prev) => ({ ...prev, hasManager: checked }));
+                    if (!checked && setFieldErrors) {
+                      setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.managerName;
+                        delete next.managerPhone;
+                        delete next.managerEmail;
+                        return next;
+                      });
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#006C4A] focus:ring-[#006C4A]"
+                />
+                <span className="text-xs font-semibold text-slate-700">
+                  This property is managed by a manager.
+                </span>
+              </label>
+            </div>
+
+            {formData.hasManager && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div className="space-y-1">
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none">
+                      <User className="w-4 h-4 stroke-[2]" />
+                    </span>
+                    <input
+                      type="text"
+                      value={formData.managerName || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData((prev) => ({ ...prev, managerName: val }));
+                        if (fieldErrors.managerName && setFieldErrors && val.trim().length >= 2) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.managerName;
+                            return next;
+                          });
+                        }
+                      }}
+                      placeholder="Manager Name *"
+                      className={`w-full min-h-[46px] pl-10 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
+                        fieldErrors.managerName ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      }`}
+                    />
+                  </div>
+                  {fieldErrors.managerName && (
+                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerName}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <div className="relative flex items-center">
+                    <div className="absolute left-3 z-10 flex items-center gap-1 pointer-events-none text-slate-600">
+                      <Phone className="w-3.5 h-3.5 text-slate-500 stroke-[2]" />
+                      <span className="text-xs font-medium pr-1.5 border-r border-slate-300">+91</span>
+                    </div>
+                    <input
+                      type="tel"
+                      maxLength={10}
+                      value={(formData.managerPhone || '').replace(/\D/g, '').slice(-10)}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setFormData((prev) => ({ ...prev, managerPhone: digits }));
+                        if (fieldErrors.managerPhone && setFieldErrors && digits.length === 10) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.managerPhone;
+                            return next;
+                          });
+                        }
+                      }}
+                      placeholder="Manager Mobile *"
+                      className={`w-full min-h-[46px] pl-16 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
+                        fieldErrors.managerPhone ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      }`}
+                    />
+                  </div>
+                  {fieldErrors.managerPhone && (
+                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerPhone}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none">
+                      <Mail className="w-4 h-4 stroke-[2]" />
+                    </span>
+                    <input
+                      type="email"
+                      value={formData.managerEmail || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData((prev) => ({ ...prev, managerEmail: val }));
+                        if (fieldErrors.managerEmail && setFieldErrors && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim())) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.managerEmail;
+                            return next;
+                          });
+                        }
+                      }}
+                      placeholder="Manager Email *"
+                      className={`w-full min-h-[46px] pl-10 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
+                        fieldErrors.managerEmail ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      }`}
+                    />
+                  </div>
+                  {fieldErrors.managerEmail && (
+                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerEmail}</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       </div>
 

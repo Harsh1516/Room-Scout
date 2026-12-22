@@ -5,6 +5,8 @@ import { createCorsOriginChecker } from '../utils/corsConfig.js';
 import { adminKeyIsValid } from '../middleware/authMiddleware.js';
 import { User } from '../models/User.js';
 import { Host } from '../models/Host.js';
+import { Stay } from '../models/Stay.js';
+import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
 
 let ioInstance = null;
@@ -85,6 +87,30 @@ export function initSocketServer(httpServer) {
                 socket.data.isAdmin = true;
                 isVerifiedAdmin = true;
               }
+
+              // Join authorized property rooms for owned & actively managed stays
+              if (verifiedRole === 'host' || account.hostId) {
+                const ownerIds = [verifiedId];
+                if (account.hostId) ownerIds.push(String(account.hostId));
+                const [ownedStays, managedAssignments] = await Promise.all([
+                  Stay.find({ hostId: { $in: ownerIds } }).select('_id').lean(),
+                  PropertyManagerAssignment.find({
+                    status: 'ACTIVE',
+                    $or: [
+                      { managerAccountId: verifiedId },
+                      ...(verifiedEmail ? [{ managerEmail: verifiedEmail }] : []),
+                    ],
+                  })
+                    .select('stayId')
+                    .lean(),
+                ]);
+                for (const st of ownedStays) {
+                  socket.join(`stay:${String(st._id)}`);
+                }
+                for (const ma of managedAssignments) {
+                  socket.join(`stay:${String(ma.stayId)}`);
+                }
+              }
             }
           } catch (jwtErr) {
             console.warn('[Socket JWT Auth Error]:', jwtErr.message);
@@ -125,6 +151,53 @@ export function initSocketServer(httpServer) {
       }
       if (reqHostId && (reqHostId === socket.data.userId || reqHostId === socket.data.hostId)) {
         socket.join(`host:${reqHostId}`);
+      }
+    });
+
+    socket.on('join_stay_room', async ({ stayId } = {}) => {
+      try {
+        if (!stayId) return;
+        const cleanStayId = String(stayId).trim();
+        if (!cleanStayId) return;
+
+        if (socket.data.isAdmin) {
+          socket.join(`stay:${cleanStayId}`);
+          return;
+        }
+        if (!socket.data.isAuthenticated) return;
+
+        const stayDoc = await Stay.findById(cleanStayId).select('hostId').lean();
+        if (!stayDoc) return;
+
+        const callerId = String(socket.data.userId || '');
+        const callerHostId = String(socket.data.hostId || '');
+        const callerEmail = String(socket.data.email || '').trim().toLowerCase();
+
+        const isOwner =
+          String(stayDoc.hostId) === callerId ||
+          (callerHostId && String(stayDoc.hostId) === callerHostId);
+
+        if (isOwner) {
+          socket.join(`stay:${cleanStayId}`);
+          return;
+        }
+
+        const activeMgr = await PropertyManagerAssignment.findOne({
+          stayId: cleanStayId,
+          status: 'ACTIVE',
+          $or: [
+            ...(callerId ? [{ managerAccountId: callerId }] : []),
+            ...(callerEmail ? [{ managerEmail: callerEmail }] : []),
+          ],
+        })
+          .select('_id')
+          .lean();
+
+        if (activeMgr) {
+          socket.join(`stay:${cleanStayId}`);
+        }
+      } catch (err) {
+        console.warn('[Socket join_stay_room Error]:', err.message);
       }
     });
 
@@ -207,5 +280,57 @@ export function emitToGlobal(eventName, payload) {
     ioInstance.to('room:global').emit(eventName, payload);
   } catch (err) {
     console.warn(`[Socket Emit Warning] Failed to emit ${eventName} to global:`, err.message);
+  }
+}
+
+/**
+ * Emits an event to all authorized sockets subscribed to a specific stay room (and admin).
+ */
+export function emitToStay(stayId, eventName, payload) {
+  if (!ioInstance || !stayId) return;
+  try {
+    const cleanId = String(stayId).trim();
+    ioInstance.to(`stay:${cleanId}`).emit(eventName, payload);
+    ioInstance.to('room:admin').emit(eventName, payload);
+  } catch (err) {
+    console.warn(`[Socket Emit Warning] Failed to emit ${eventName} to stay:`, err.message);
+  }
+}
+
+/**
+ * Immediately revokes a removed/replaced manager's Socket.IO subscription to a stay room
+ * and notifies their active dashboard sessions.
+ */
+export async function revokeManagerSocketRooms({ stayId, managerAccountId, managerEmail } = {}) {
+  if (!ioInstance || !stayId) return;
+  try {
+    const cleanStayId = String(stayId).trim();
+    const cleanEmail = managerEmail ? String(managerEmail).trim().toLowerCase() : '';
+    const cleanAccId = managerAccountId ? String(managerAccountId).trim() : '';
+
+    const payload = {
+      stayId: cleanStayId,
+      managerEmail: cleanEmail || undefined,
+      revokedAt: new Date().toISOString(),
+    };
+
+    if (cleanAccId) {
+      ioInstance.to(`host:${cleanAccId}`).emit('manager:revoked', payload);
+    }
+    if (cleanEmail) {
+      ioInstance.to(`host:${cleanEmail}`).emit('manager:revoked', payload);
+    }
+
+    // Force matching sockets to leave stay:<stayId> immediately
+    const socketsInStay = await ioInstance.in(`stay:${cleanStayId}`).fetchSockets();
+    for (const s of socketsInStay) {
+      const sUid = String(s.data?.userId || '');
+      const sEmail = String(s.data?.email || '').trim().toLowerCase();
+      if ((cleanAccId && sUid === cleanAccId) || (cleanEmail && sEmail === cleanEmail)) {
+        s.leave(`stay:${cleanStayId}`);
+      }
+    }
+  } catch (err) {
+    console.warn('[Socket Revoke Manager Warning]:', err.message);
   }
 }
