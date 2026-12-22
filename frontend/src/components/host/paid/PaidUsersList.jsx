@@ -147,6 +147,63 @@ export function PaidUsersList({
  const rawTotalRevenue = useMemo(() => rawOnlineRevenue + rawOfflineRevenue, [rawOnlineRevenue, rawOfflineRevenue]);
 
  // Adjusted Revenue accounting for host manual reset baseline
+ // Instant Check-In Action (auto-settles remaining due balance as completed payment)
+  const {
+    actionLoadingId,
+    confirmCheckoutId,
+    setConfirmCheckoutId,
+    showResetModal,
+    setShowResetModal,
+    isResettingRevenue,
+    localRevenueReset,
+    revenueReset,
+    aadharPreviewUrl,
+    aadharErrorMsg,
+    aadharLoadingId,
+    openAadharPhoto,
+    closeAadharLightbox,
+    selectedOccupantForModal,
+    slotModalGuest,
+    setSlotModalGuest,
+    settleBalanceGuest,
+    setSettleBalanceGuest,
+    isModalEditing,
+    setIsModalEditing,
+    modalName,
+    setModalName,
+    modalPhone,
+    setModalPhone,
+    modalEmail,
+    setModalEmail,
+    modalPaidAmount,
+    setModalPaidAmount,
+    modalGender,
+    setModalGender,
+    isSavingModalOccupant,
+    confirmModalDelete,
+    setConfirmModalDelete,
+    isRemovingModalOccupant,
+    handleMarkCheckIn,
+    handleMarkCheckOut,
+    handleResetRevenue,
+    handleRestoreAllTime,
+    handleOpenOccupantModal,
+    handleCloseOccupantModal,
+    handleSaveModalEdit,
+    handleRemoveOccupant,
+  } = usePaidUsersActions({
+    hostProperty,
+    setHostProperty,
+    rawTotalRevenue,
+    rawOnlineRevenue,
+    rawOfflineRevenue,
+    setGuests,
+    showToast,
+    refreshGuests,
+    broadcastStayUpdate,
+  });
+
+
  const isResetActive = Boolean(revenueReset && revenueReset.resetAt);
  const onlineRevenue = useMemo(() => {
  if (!isResetActive) return rawOnlineRevenue;
@@ -260,62 +317,6 @@ export function PaidUsersList({
  const start = validPage * CARDS_PER_PAGE;
  return currentGuests.slice(start, start + CARDS_PER_PAGE);
  }, [currentGuests, validPage]);
-
- // Instant Check-In Action (auto-settles remaining due balance as completed payment)
-  const {
-    actionLoadingId,
-    confirmCheckoutId,
-    setConfirmCheckoutId,
-    showResetModal,
-    setShowResetModal,
-    isResettingRevenue,
-    localRevenueReset,
-    revenueReset,
-    aadharPreviewUrl,
-    aadharErrorMsg,
-    aadharLoadingId,
-    openAadharPhoto,
-    closeAadharLightbox,
-    selectedOccupantForModal,
-    slotModalGuest,
-    setSlotModalGuest,
-    settleBalanceGuest,
-    setSettleBalanceGuest,
-    isModalEditing,
-    setIsModalEditing,
-    modalName,
-    setModalName,
-    modalPhone,
-    setModalPhone,
-    modalEmail,
-    setModalEmail,
-    modalPaidAmount,
-    setModalPaidAmount,
-    modalGender,
-    setModalGender,
-    isSavingModalOccupant,
-    confirmModalDelete,
-    setConfirmModalDelete,
-    isRemovingModalOccupant,
-    handleMarkCheckIn,
-    handleMarkCheckOut,
-    handleResetRevenue,
-    handleRestoreAllTime,
-    handleOpenOccupantModal,
-    handleCloseOccupantModal,
-    handleSaveModalEdit,
-    handleRemoveOccupant,
-  } = usePaidUsersActions({
-    hostProperty,
-    setHostProperty,
-    rawTotalRevenue,
-    rawOnlineRevenue,
-    rawOfflineRevenue,
-    setGuests,
-    showToast,
-    refreshGuests,
-    broadcastStayUpdate,
-  });
 
   return (
  <div className="w-full flex-1 flex flex-col min-h-0 select-none antialiased font-body-md">
