@@ -1,8 +1,102 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { motion, useAnimationFrame } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '../../context/ToastContext';
 import { Login } from '../navbar/Login';
+
+function buildWavyCapsulePath(width, height, amp = 2.4, lobes = 8, phase = 0, steps = 56) {
+  const pad = amp + 2;
+  const w = width - pad * 2;
+  const h = height - pad * 2;
+  const r = h / 2;
+  const straight = Math.max(0, w - 2 * r);
+
+  let d = `M ${(pad + r).toFixed(2)} ${pad.toFixed(2)} `;
+  // Top wavy edge (zero value & zero slope at both ends via sin^2 envelope)
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    const env = Math.sin(Math.PI * t) ** 2;
+    const wave = amp * env * Math.sin(lobes * Math.PI * t - phase);
+    const x = (pad + r + t * straight).toFixed(2);
+    const y = (pad - wave).toFixed(2);
+    d += `L ${x} ${y} `;
+  }
+  // Right completely rounded semicircle
+  d += `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(pad + r + straight).toFixed(2)} ${(pad + h).toFixed(2)} `;
+  // Bottom wavy edge
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    const env = Math.sin(Math.PI * t) ** 2;
+    const wave = amp * env * Math.sin(lobes * Math.PI * t - phase);
+    const x = (pad + r + straight - t * straight).toFixed(2);
+    const y = (pad + h + wave).toFixed(2);
+    d += `L ${x} ${y} `;
+  }
+  // Left completely rounded semicircle
+  d += `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(pad + r).toFixed(2)} ${pad.toFixed(2)} Z`;
+  return d;
+}
+
+function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null }) {
+  const pathRef = useRef(null);
+  const initialPath = useMemo(() => buildWavyCapsulePath(width, height, 2.4, lobes, 0), [width, height, lobes]);
+
+  const theme = useMemo(() => {
+    if (typeof daysLeft === 'number' && Number.isFinite(daysLeft)) {
+      if (daysLeft < 3) {
+        return {
+          stops: ['#EF4444', '#DC2626', '#B91C1C'],
+          stroke: 'rgba(254, 202, 202, 0.92)',
+          shadowClass: 'drop-shadow-[0_6px_16px_rgba(220,38,38,0.36)]',
+        };
+      }
+      if (daysLeft < 10) {
+        return {
+          stops: ['#F97316', '#EA580C', '#C2410C'],
+          stroke: 'rgba(254, 215, 170, 0.92)',
+          shadowClass: 'drop-shadow-[0_6px_16px_rgba(234,88,12,0.36)]',
+        };
+      }
+    }
+    return {
+      stops: ['#7C3AED', '#6D28D9', '#5B21B6'],
+      stroke: 'rgba(221, 214, 254, 0.92)',
+      shadowClass: 'drop-shadow-[0_6px_16px_rgba(109,40,217,0.34)]',
+    };
+  }, [daysLeft]);
+
+  useAnimationFrame((timeMs) => {
+    if (!pathRef.current) return;
+    const phase = (timeMs / 1000) * ((2 * Math.PI) / 1.8);
+    pathRef.current.setAttribute('d', buildWavyCapsulePath(width, height, 2.4, lobes, phase));
+  });
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      className={`pointer-events-none absolute inset-0 w-full h-full z-0 ${theme.shadowClass}`}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={theme.stops[0]} />
+          <stop offset="50%" stopColor={theme.stops[1]} />
+          <stop offset="100%" stopColor={theme.stops[2]} />
+        </linearGradient>
+      </defs>
+      <path
+        ref={pathRef}
+        d={initialPath}
+        fill={`url(#${gradId})`}
+        stroke={theme.stroke}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function TabLockIcon({ className = 'relative z-10 w-3.5 h-3.5 text-amber-500 shrink-0' }) {
   return (
@@ -159,11 +253,13 @@ export function HostDashboardNavbar({
               type="button"
               onClick={() => navigate('/host/subscription')}
               data-no-hover="true"
-              className="hidden sm:inline-flex items-center justify-center h-[54px] sm:h-[56px] px-4.5 sm:px-5.5 gap-2 rounded-full bg-purple-100/90 backdrop-blur-md text-purple-800 text-sm sm:text-base font-semibold shadow-sm border border-purple-200/90 hover:bg-purple-200/70 transition-all cursor-pointer select-none active:scale-95 shrink-0"
+              style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+              className="hidden sm:inline-flex relative items-center justify-center h-[58px] sm:h-[60px] px-6 sm:px-7 gap-2 !bg-transparent text-white text-sm sm:text-base font-semibold hover:brightness-110 transition-all cursor-pointer select-none active:scale-95 shrink-0"
               title="View Subscription & Purchase Plans"
             >
+              <WavyPurplePillBg width={124} height={58} lobes={8} gradId="planFallbackPurpleGrad" />
               <svg
-                className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 fill-none stroke-current stroke-[2] shrink-0"
+                className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-current stroke-[2] shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -172,7 +268,7 @@ export function HostDashboardNavbar({
               >
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
-              <span>Plan</span>
+              <span className="relative z-10">Plan</span>
             </button>
           )}
         </div>
@@ -197,26 +293,21 @@ export function HostDashboardNavbar({
         </div>
       )}
 
-      {/* Mobile Center Floating Island: Plan - Days Left (ONLY shown on mobile resolution after approval) */}
-      {isApproved && !isRoomOrUsers && (
+      {/* Mobile Center Floating Island: Plan - Days Left (ONLY shown on mobile resolution after approval, Owner Only) */}
+      {isApproved && !isRoomOrUsers && hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
         <div className="md:hidden fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] flex items-center justify-center">
           <button
             type="button"
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
-            className="relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-purple-100/90 backdrop-blur-md border border-purple-200/90 text-purple-800 text-xs sm:text-sm font-semibold shadow-sm tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:bg-purple-200/70"
+            style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+            className="relative inline-flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2.5 h-[52px] sm:h-[56px] !bg-transparent text-white text-xs sm:text-sm font-semibold tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:brightness-110"
             title="View Active Subscription Plan"
             aria-label={planDisplayText}
           >
-            <motion.span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-black/20 to-transparent -skew-x-12"
-              initial={{ x: '-120%' }}
-              animate={{ x: '320%' }}
-              transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.2, ease: 'easeInOut' }}
-            />
+            <WavyPurplePillBg width={196} height={54} lobes={10} gradId="planMobilePurpleGrad" daysLeft={daysLeft} />
             <svg
-              className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600 stroke-[2] shrink-0"
+              className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-100 fill-purple-200/30 stroke-[2] shrink-0"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -339,19 +430,14 @@ export function HostDashboardNavbar({
             type="button"
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
-            className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-4.5 sm:px-5.5 h-[54px] sm:h-[56px] rounded-full bg-purple-100/90 backdrop-blur-md border border-purple-200/90 text-purple-800 text-sm sm:text-base font-semibold shadow-md sm:shadow-sm hover:bg-purple-200/70 transition-all cursor-pointer select-none active:scale-95 shrink-0"
+            style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+            className="relative inline-flex items-center justify-center gap-2 px-6 sm:px-7 h-[60px] sm:h-[62px] !bg-transparent text-white text-sm sm:text-base font-semibold hover:brightness-110 transition-all cursor-pointer select-none active:scale-95 shrink-0"
             title="View Subscription & Plan Details"
             aria-label={planDisplayText}
           >
-            <motion.span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-black/20 to-transparent -skew-x-12"
-              initial={{ x: '-120%' }}
-              animate={{ x: '320%' }}
-              transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.2, ease: 'easeInOut' }}
-            />
+            <WavyPurplePillBg width={214} height={60} lobes={10} gradId="planDesktopPurpleGrad" daysLeft={daysLeft} />
             <svg
-              className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 text-purple-600 fill-none stroke-current stroke-[2] shrink-0"
+              className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-current stroke-[2] shrink-0"
               viewBox="0 0 24 24"
             >
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -412,6 +498,31 @@ export function HostDashboardNavbar({
             <Login />
           </div>
         </div>
+      )}
+
+      {/* ── 3b. MANAGER SWITCH TO USER DASHBOARD BUTTON (Attached to Left Wall, just above Bottom Console) ── */}
+      {(hostProperty?.propertyRole === 'PROPERTY_MANAGER' || hostProperty?.isManager) && (
+        <button
+          type="button"
+          onClick={() => navigate('/explore')}
+          data-no-hover="true"
+          title="Switch to User Dashboard"
+          aria-label="Switch to User Dashboard"
+          className="pointer-events-auto fixed left-0 bottom-[86px] sm:bottom-[92px] z-50 inline-flex items-center gap-1.5 pl-3 pr-3.5 h-10 rounded-r-full rounded-l-none bg-white/95 hover:bg-white backdrop-blur-md border border-l-0 border-slate-200/90 shadow-[0_6px_20px_rgba(0,0,0,0.12)] text-slate-800 text-xs sm:text-[13px] font-semibold tracking-tight transition-all cursor-pointer select-none active:scale-95 pb-[env(safe-area-inset-bottom,0px)]"
+        >
+          <svg
+            className="w-4 h-4 text-slate-700 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>User</span>
+        </button>
       )}
 
       {/* ── 4. MOBILE CENTER CAPSULE (Fixed at bottom on mobile screens with IDENTICAL CAPSULE PILL WIDTHS) ── */}

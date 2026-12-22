@@ -159,22 +159,6 @@ export function AccountDetailsTab({
                   </button>
                 </div>
               </form>
-
-              {/* If Host: Property Management CTA Banner */}
-              {isHost && (
-                <div className="pt-3.5 sm:pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 bg-white border border-slate-200 p-3.5 sm:p-4 rounded-xl sm:rounded-2xl shadow-2xs">
-                  <h4 className="text-xs sm:text-sm font-semibold text-[#1f1b16] tracking-tight">
-                    Need to update your property details?
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/host/upload')}
-                    className="px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-black text-white text-xs font-semibold tracking-tight transition-all shadow-xs shrink-0 cursor-pointer active:scale-95 w-full sm:w-auto text-center"
-                  >
-                    Property Form →
-                  </button>
-                </div>
-              )}
             </section>
           </motion.div>
   );

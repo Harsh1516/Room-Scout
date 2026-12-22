@@ -672,7 +672,7 @@ export const createStay = async (req, res, next) => {
         details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'PROPERTY_REGISTRATION' },
       });
 
-      const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerInvite=${rawToken}`;
+      const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerRequests=1`;
       sendManagerInviteEmail({
         managerName: mgrName,
         managerEmail: mgrEmail,

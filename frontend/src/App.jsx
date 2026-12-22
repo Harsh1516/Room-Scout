@@ -309,21 +309,16 @@ function AppContent() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(location.search || '');
-      const inviteToken = params.get('managerInvite');
-      const wantsHostLogin = params.get('hostLogin') === '1';
-      if (inviteToken) {
-        setLoginRole('host');
-        setLoginPromptMessage('Verify your Property Manager invitation to activate your dashboard access.');
-        setIsLoginOpen(true);
-      } else if (wantsHostLogin && (!isAuthenticated || user?.role !== 'host')) {
-        setLoginRole('host');
-        setLoginPromptMessage('Sign in via Host Login to open your Property Manager dashboard.');
+      const wantsRequests = params.get('managerRequests') === '1';
+      if (wantsRequests && !isAuthenticated) {
+        setLoginRole('user');
+        setLoginPromptMessage('Sign in with your email to view and accept your Property Manager offer.');
         setIsLoginOpen(true);
       }
     } catch {
       /* ignore */
     }
-  }, [location.search, isAuthenticated, user?.role]);
+  }, [location.search, isAuthenticated]);
 
  const handleBookingSuccess = (newBooking) => {
  if (newBooking) addBooking(newBooking);

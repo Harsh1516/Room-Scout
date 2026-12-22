@@ -298,21 +298,10 @@ export function BookedPlacesDrawer({ onLoginClick }) {
                 className="pointer-events-auto w-80 sm:w-88 max-w-[calc(100vw-24px)] flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
               >
                 {/* Header: Centered Booked Places title */}
-                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
-                  <div className="w-7" />
+                <div className="flex items-center justify-center px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
                   <h2 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
                     Booked Places
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => setIsBookingsOpen(false)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                    aria-label="Close drawer"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
                 </div>
 
                 {/* List of Reservations */}

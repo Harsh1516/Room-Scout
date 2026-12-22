@@ -24,6 +24,103 @@ import { RoomCategoryCarousel } from './RoomCategoryCarousel';
 import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
 import { useAadharPhotoViewer } from '../../../utils/aadharPhotoUtils';
 
+function getRequestRoomKey(g) {
+  const isExt = g?.activeExtension?.status === 'PENDING_VERIFICATION';
+  const rawRoom = isExt ? (g?.activeExtension?.targetRoomNumber || g?.roomNumber) : g?.roomNumber;
+  const cleanRoom = String(rawRoom || '').replace(/[^0-9]/g, '');
+  const rawType = isExt ? (g?.activeExtension?.targetRoomType || g?.roomType) : g?.roomType;
+  const cleanType = String(rawType || '').trim().toLowerCase();
+  return { cleanRoom, key: cleanType ? `${cleanRoom}__${cleanType}` : cleanRoom };
+}
+
+function getRequestPriceValue(g) {
+  const isExt = g?.activeExtension?.status === 'PENDING_VERIFICATION';
+  const raw = isExt ? (g?.activeExtension?.amount ?? g?.totalAmount) : (g?.totalAmount ?? g?.amount ?? g?.price ?? 0);
+  const num = Number(String(raw || 0).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(num) ? num : 0;
+}
+
+function doRequestsCollideByDates(a, b) {
+  const ra = getRequestRoomKey(a);
+  const rb = getRequestRoomKey(b);
+  if (!ra.cleanRoom || !rb.cleanRoom || ra.cleanRoom !== rb.cleanRoom) return false;
+
+  const aMonths = Array.isArray(a?.bookedMonths) ? a.bookedMonths.filter(Boolean) : [];
+  const bMonths = Array.isArray(b?.bookedMonths) ? b.bookedMonths.filter(Boolean) : [];
+  if (aMonths.length > 0 && bMonths.length > 0) {
+    const bSet = new Set(bMonths.map((m) => String(m).trim()));
+    return aMonths.some((m) => bSet.has(String(m).trim()));
+  }
+
+  const aDates = Array.isArray(a?.bookedDates) ? a.bookedDates.filter(Boolean) : [];
+  const bDates = Array.isArray(b?.bookedDates) ? b.bookedDates.filter(Boolean) : [];
+  if (aDates.length > 0 && bDates.length > 0) {
+    const bSet = new Set(bDates.map((d) => String(d).slice(0, 10)));
+    return aDates.some((d) => bSet.has(String(d).slice(0, 10)));
+  }
+
+  const aIn = a?.checkIn ? new Date(a.checkIn).getTime() : NaN;
+  const aOut = a?.checkOut ? new Date(a.checkOut).getTime() : aIn;
+  const bIn = b?.checkIn ? new Date(b.checkIn).getTime() : NaN;
+  const bOut = b?.checkOut ? new Date(b.checkOut).getTime() : bIn;
+  if (Number.isFinite(aIn) && Number.isFinite(bIn)) {
+    const aEnd = Number.isFinite(aOut) && aOut > aIn ? aOut : aIn + 86400000;
+    const bEnd = Number.isFinite(bOut) && bOut > bIn ? bOut : bIn + 86400000;
+    return aIn < bEnd && bIn < aEnd;
+  }
+  return false;
+}
+
+function groupCollidingRequests(guests = []) {
+  const n = guests.length;
+  if (n === 0) return [];
+  const visited = new Array(n).fill(false);
+  const groups = [];
+
+  for (let i = 0; i < n; i += 1) {
+    if (visited[i]) continue;
+    const clusterIndices = [];
+    const stack = [i];
+    visited[i] = true;
+
+    while (stack.length > 0) {
+      const curr = stack.pop();
+      clusterIndices.push(curr);
+      for (let j = 0; j < n; j += 1) {
+        if (!visited[j] && doRequestsCollideByDates(guests[curr], guests[j])) {
+          visited[j] = true;
+          stack.push(j);
+        }
+      }
+    }
+
+    const items = clusterIndices.map((idx) => guests[idx]);
+    if (items.length > 1) {
+      items.sort((x, y) => {
+        const diff = getRequestPriceValue(y) - getRequestPriceValue(x);
+        if (diff !== 0) return diff;
+        return new Date(x.createdAt || 0).getTime() - new Date(y.createdAt || 0).getTime();
+      });
+    }
+    const { cleanRoom } = getRequestRoomKey(items[0]);
+    groups.push({
+      isCollision: items.length > 1,
+      roomNumber: cleanRoom,
+      maxPrice: items.length > 1 ? getRequestPriceValue(items[0]) : 0,
+      items,
+    });
+  }
+
+  // Place collision groups first so overlapping high-pay decisions are immediately visible
+  groups.sort((a, b) => {
+    if (a.isCollision !== b.isCollision) return a.isCollision ? -1 : 1;
+    if (a.isCollision && b.isCollision) return b.maxPrice - a.maxPrice;
+    return 0;
+  });
+
+  return groups;
+}
+
 export function VisitedRequestsView({
  subTab = 'requests',
  displayedGuests = [],
@@ -580,6 +677,13 @@ export function VisitedRequestsView({
    return listForSection;
  }, [listForSection, filterStatus]);
 
+ const requestGroups = useMemo(() => {
+   if (subTab !== 'requests') {
+     return filteredGuests.map((item) => ({ isCollision: false, roomNumber: '', maxPrice: 0, items: [item] }));
+   }
+   return groupCollidingRequests(filteredGuests);
+ }, [filteredGuests, subTab]);
+
  // Pagination Calculations
  const totalPages = Math.max(1, Math.ceil(filteredGuests.length / CARDS_PER_PAGE));
  const validPage = Math.min(currentPage, totalPages - 1);
@@ -853,39 +957,73 @@ export function VisitedRequestsView({
             </div>
           ) : (
             <div className="flex flex-col gap-3 w-full pb-2">
-              {filteredGuests.map((g, idx) => {
-                const cardKey =
-                  g.bookingId || g._id || g.bookingReferenceId || `req-${idx}`;
+              {requestGroups.map((group, gIdx) => {
+                const renderCard = (g, idx, isTopInCollision = false) => {
+                  const cardKey =
+                    g.bookingId || g._id || g.bookingReferenceId || `req-${gIdx}-${idx}`;
+                  return (
+                    <div key={cardKey} className="relative">
+                      {isTopInCollision && (
+                        <div className="mb-1.5 flex items-center justify-between px-1">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white shadow-2xs">
+                            Highest Payment • ₹{getRequestPriceValue(g).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      )}
+                      <VisitedGuestCard
+                        guest={g}
+                        subTab={subTab}
+                        isLoading={actionLoadingId === (g.bookingId || g._id)}
+                        onOpenModal={onOpenModal}
+                        onSelectUserRequest={onSelectUserRequest}
+                        onSelectSlot={handleSlotClick}
+                        onOpenSlotModal={(gItem) => setSlotModalGuest(gItem)}
+                        onApproveRequest={handleApproveWithClear}
+                        onAcceptUtr={handleAcceptUtrWithClear}
+                        onRejectRequest={handleRejectWithClear}
+                        onMarkCheckIn={onMarkCheckIn}
+                        onMarkCheckOut={handleCheckOutWithClear}
+                        onVerifyPayment={handleVerifyPaymentWithClear}
+                        onSettleBalance={onSettleBalance}
+                        onOpenAadharPhoto={openAadharPhoto}
+                        aadharLoadingId={aadharLoadingId}
+                        isSlotSelected={
+                          isGuestSlotActive(g) ||
+                          Boolean(
+                            slotModalGuest &&
+                            (slotModalGuest === g ||
+                              (slotModalGuest._id && g._id && String(slotModalGuest._id) === String(g._id)) ||
+                              (slotModalGuest.bookingReferenceId && g.bookingReferenceId && String(slotModalGuest.bookingReferenceId) === String(g.bookingReferenceId)))
+                          )
+                        }
+                        hostProperty={hostProperty}
+                      />
+                    </div>
+                  );
+                };
+
+                if (!group.isCollision) {
+                  return renderCard(group.items[0], 0, false);
+                }
+
                 return (
-                  <VisitedGuestCard
-                    key={cardKey}
-                    guest={g}
-                    subTab={subTab}
-                    isLoading={actionLoadingId === (g.bookingId || g._id)}
-                    onOpenModal={onOpenModal}
-                    onSelectUserRequest={onSelectUserRequest}
-                    onSelectSlot={handleSlotClick}
-                    onOpenSlotModal={(gItem) => setSlotModalGuest(gItem)}
-                    onApproveRequest={handleApproveWithClear}
-                    onAcceptUtr={handleAcceptUtrWithClear}
-                    onRejectRequest={handleRejectWithClear}
-                    onMarkCheckIn={onMarkCheckIn}
-                    onMarkCheckOut={handleCheckOutWithClear}
-                    onVerifyPayment={handleVerifyPaymentWithClear}
-                    onSettleBalance={onSettleBalance}
-                    onOpenAadharPhoto={openAadharPhoto}
-                    aadharLoadingId={aadharLoadingId}
-                    isSlotSelected={
-                      isGuestSlotActive(g) ||
-                      Boolean(
-                        slotModalGuest &&
-                        (slotModalGuest === g ||
-                          (slotModalGuest._id && g._id && String(slotModalGuest._id) === String(g._id)) ||
-                          (slotModalGuest.bookingReferenceId && g.bookingReferenceId && String(slotModalGuest.bookingReferenceId) === String(g.bookingReferenceId)))
-                      )
-                    }
-                    hostProperty={hostProperty}
-                  />
+                  <div
+                    key={`collision-${group.roomNumber || gIdx}-${gIdx}`}
+                    className="rounded-2xl border-2 border-amber-400 bg-amber-50/45 p-2.5 sm:p-3 space-y-2.5 shadow-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                        Date Collision &bull; Room {group.roomNumber || '—'} ({group.items.length} Overlapping Requests)
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 text-amber-950 border border-amber-300">
+                        Sorted by Highest Pay
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                      {group.items.map((g, idx) => renderCard(g, idx, idx === 0))}
+                    </div>
+                  </div>
                 );
               })}
             </div>

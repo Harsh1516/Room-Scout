@@ -1479,7 +1479,7 @@ export async function sendManagerInviteEmail({
   if (!managerEmail) return null;
   const resolvedOwner = ownerName || hostName || 'Property Owner';
   const resolvedTitle = stayTitle || propertyName || 'Stay In Property';
-  const targetUrl = inviteUrl || `${getClientBaseUrl()}/?managerInvite=`;
+  const targetUrl = inviteUrl || `${getClientBaseUrl()}/?managerRequests=1`;
   const subject = `Property Manager Invitation — ${resolvedTitle}`;
 
   const htmlContent = buildBrandedEmailHtml({
@@ -1519,7 +1519,7 @@ export async function sendPropertyUpdatedToManagerEmail({
   if (!managerEmail) return null;
   const resolvedOwner = ownerName || 'Property Owner';
   const resolvedTitle = stayTitle || 'Stay In Property';
-  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/host/dashboard?hostLogin=1`;
+  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/?managerRequests=1`;
   const subject = `Property Details Updated — ${resolvedTitle}`;
 
   const htmlContent = buildBrandedEmailHtml({

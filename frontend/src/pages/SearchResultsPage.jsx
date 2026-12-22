@@ -21,7 +21,7 @@ const GENDER_OPTIONS = [
   { label: 'All', value: 'All' },
   { label: 'Boys', value: 'Boys' },
   { label: 'Girls', value: 'Girls' },
-  { label: 'Both', value: 'Both' },
+  { label: 'Male & Female', value: 'Both' },
   { label: 'Family', value: 'Family' },
 ];
 const SORT_OPTIONS = [

@@ -459,7 +459,9 @@ export function DataPage({ onStayClick, onBookClick }) {
                             </span>
                             {(stay.genderType || stay.gender) && (
                               <span className="text-[11.5px] text-stone-500">
-                                {stay.genderType || stay.gender}
+                                {['both', 'unisex'].includes(String(stay.genderType || stay.gender).toLowerCase().trim())
+                                  ? 'Male & Female'
+                                  : (stay.genderType || stay.gender)}
                               </span>
                             )}
                           </div>

@@ -55,7 +55,7 @@ const GENDER_OPTIONS = [
     ),
   },
   {
-    label: 'Both',
+    label: 'Male & Female',
     value: 'Both',
     sub: 'Co-ed / Families welcome',
     icon: (

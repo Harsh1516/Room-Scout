@@ -1,18 +1,118 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBookings } from '../../context/BookingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { managersAPI } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { Login } from './Login';
+import { ManagerRequestsModal } from '../modals/ManagerRequestsModal';
+
+const CURLY_RING_PATH = (() => {
+  const lobes = 6;
+  const steps = 120;
+  const cx = 32;
+  const cy = 32;
+  const rBase = 27.6;
+  const amp = 2.4;
+  let d = '';
+  for (let i = 0; i < steps; i += 1) {
+    const theta = (i * 2 * Math.PI) / steps;
+    const r = rBase + amp * Math.cos(lobes * theta);
+    const x = (cx + r * Math.cos(theta)).toFixed(2);
+    const y = (cy + r * Math.sin(theta)).toFixed(2);
+    d += i === 0 ? `M ${x} ${y} ` : `L ${x} ${y} `;
+  }
+  return `${d}Z`;
+})();
+
+function RotatingCurlyBorder() {
+  return (
+    <motion.svg
+      aria-hidden="true"
+      viewBox="0 0 64 64"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
+      className="pointer-events-none absolute -inset-[4px] w-[calc(100%+8px)] h-[calc(100%+8px)] z-0 drop-shadow-[0_2px_6px_rgba(234,179,8,0.28)]"
+    >
+      <path
+        d={CURLY_RING_PATH}
+        fill="rgba(254, 249, 195, 0.78)"
+        stroke="rgba(234, 179, 8, 0.92)"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </motion.svg>
+  );
+}
 
 export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = false }) {
  const { wishlist, setIsWishlistOpen } = useWishlist();
  const { bookings, setIsBookingsOpen } = useBookings();
  const { isAuthenticated, user } = useAuth();
+ const location = useLocation();
  const isLoggedIn = Boolean(isAuthenticated && user);
  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+ const [requestsModalOpen, setRequestsModalOpen] = useState(false);
+ const [managerRequests, setManagerRequests] = useState([]);
+ const [loadingRequests, setLoadingRequests] = useState(false);
   const menuRef = useRef(null);
+
+  const fetchManagerRequests = useCallback(async () => {
+    if (!isLoggedIn) {
+      setManagerRequests([]);
+      return;
+    }
+    setLoadingRequests(true);
+    try {
+      const res = await managersAPI.getMyRequests();
+      if (res?.success && Array.isArray(res.requests)) {
+        setManagerRequests(res.requests);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoadingRequests(false);
+    }
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    fetchManagerRequests();
+  }, [fetchManagerRequests]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return undefined;
+    const socket = getSocket();
+    const handleSync = () => fetchManagerRequests();
+    socket.on('manager:activated', handleSync);
+    socket.on('manager:revoked', handleSync);
+    return () => {
+      socket.off('manager:activated', handleSync);
+      socket.off('manager:revoked', handleSync);
+    };
+  }, [isLoggedIn, fetchManagerRequests]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    try {
+      const params = new URLSearchParams(location.search || '');
+      if (params.get('managerRequests') === '1') {
+        fetchManagerRequests();
+        setRequestsModalOpen(true);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('managerRequests');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [isLoggedIn, location.search, fetchManagerRequests]);
+
+  const pendingReqCount = managerRequests.filter((r) => r.status === 'PENDING').length;
+  const totalReqBadge = pendingReqCount;
 
   useEffect(() => {
     const handleAuthLogout = () => setMobileMenuOpen(false);
@@ -103,6 +203,42 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  )}
  </button>
 
+ {/* 3. Host Manager Requests Button (Desktop - Visible only when PENDING requests exist) */}
+ {pendingReqCount > 0 && (
+ <motion.button
+ type="button"
+ onClick={() => {
+ fetchManagerRequests();
+ setRequestsModalOpen(true);
+ }}
+ style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full !bg-transparent text-amber-400 flex items-center justify-center transition-transform cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
+ title="Requests"
+ aria-label="Open Host Requests"
+ >
+ <RotatingCurlyBorder />
+ <motion.svg
+ animate={{ rotate: [0, -14, 14, -10, 10, 0] }}
+ transition={{ duration: 0.65, repeat: Infinity, repeatDelay: 1.5, ease: 'easeInOut' }}
+ className="relative z-10 w-5.5 h-5.5 sm:w-6 sm:h-6 text-amber-800"
+ viewBox="0 0 24 24"
+ fill="currentColor"
+ stroke="currentColor"
+ strokeWidth="1.8"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ >
+ <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+ <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+ </motion.svg>
+ {totalReqBadge > 0 && (
+ <span className="absolute -top-1 -right-1 z-20 px-1.5 min-w-4.5 h-4.5 rounded-full bg-amber-600 text-white font-bold text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
+ {totalReqBadge}
+ </span>
+ )}
+ </motion.button>
+ )}
+
  {/* 5. Profile / Login Button */}
  <Login onLoginClick={onLoginClick} />
  </>
@@ -144,6 +280,42 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
         )}
  </button>
 
+ {/* Requests Button directly below the 2-line menu button (when menu is closed & PENDING requests exist) */}
+ {!mobileMenuOpen && pendingReqCount > 0 && (
+ <motion.button
+ type="button"
+ onClick={() => {
+ fetchManagerRequests();
+ setRequestsModalOpen(true);
+ }}
+ style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+ className="md:hidden absolute top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-40 w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full !bg-transparent text-amber-400 flex items-center justify-center transition-transform cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0"
+ title="Requests"
+ aria-label="Open Host Requests"
+ >
+ <RotatingCurlyBorder />
+ <motion.svg
+ animate={{ rotate: [0, -14, 14, -10, 10, 0] }}
+ transition={{ duration: 0.65, repeat: Infinity, repeatDelay: 1.5, ease: 'easeInOut' }}
+ className="relative z-10 w-6 h-6 sm:w-6.5 sm:h-6.5 text-amber-800"
+ viewBox="0 0 24 24"
+ fill="currentColor"
+ stroke="currentColor"
+ strokeWidth="1.8"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ >
+ <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+ <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+ </motion.svg>
+ {totalReqBadge > 0 && (
+ <span className="absolute -top-1 -right-1 z-20 px-1 min-w-5 h-5 rounded-full bg-amber-600 text-white font-bold text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
+ {totalReqBadge}
+ </span>
+ )}
+ </motion.button>
+ )}
+
  {/* Mobile Slide-out Actions Menu (Centered underneath hamburger button) */}
  <AnimatePresence>
  {mobileMenuOpen && (
@@ -162,8 +334,9 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  animate={{ opacity: 1, y: 0, scale: 1 }}
  exit={{ opacity: 0, y: -8, scale: 0.96 }}
  transition={{ duration: 0.15, ease: "easeOut" }}
- className="md:hidden absolute top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-3 sm:gap-3.5 px-1.5 py-2.5 sm:px-2 sm:py-3 rounded-full bg-white/50 border border-white/65 shadow-2xl"
+ className="md:hidden absolute top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2.5"
  >
+ <div className="flex flex-col items-center gap-3 sm:gap-3.5 px-1.5 py-2.5 sm:px-2 sm:py-3 rounded-full bg-white/50 border border-white/65 shadow-2xl">
  {/* 1. Profile / Login Button (TOP POSITION - Blue & Visible) */}
  <Login
  iconOnly
@@ -239,6 +412,7 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </span>
  )}
  </button>
+ </div>
 
  </motion.div>
  </>
@@ -246,6 +420,13 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </AnimatePresence>
  </div>
  )}
+ <ManagerRequestsModal
+ isOpen={requestsModalOpen}
+ onClose={() => setRequestsModalOpen(false)}
+ requests={managerRequests}
+ loading={loadingRequests}
+ onRequestsChanged={fetchManagerRequests}
+ />
  </div>
  );
 }

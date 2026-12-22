@@ -436,11 +436,11 @@ export function useStayShowcase({
   // Gender label computation
   const genderLabel = useMemo(() => {
     const raw = currentStay?.genderType || currentStay?.gender || currentStay?.targetGender || '';
-    if (!raw) return 'Both';
+    if (!raw) return 'Male & Female';
     const l = raw.toLowerCase().trim();
     if (l === 'girls' || l === 'female') return 'Female only';
     if (l === 'boys' || l === 'male') return 'Male only';
-    if (l === 'both' || l === 'unisex') return 'Both';
+    if (l === 'both' || l === 'unisex') return 'Male & Female';
     if (l === 'family') return 'Family';
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   }, [currentStay]);

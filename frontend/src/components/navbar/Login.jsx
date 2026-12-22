@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
+import { staysAPI, managersAPI } from '../../services/api';
 
 function getInitials(name) {
  if (!name) return 'U';
@@ -17,7 +18,7 @@ function getInitials(name) {
 export function Login({ onLoginClick, iconOnly = false }) {
  const navigate = useNavigate();
  const location = useLocation();
- const { user, isAuthenticated, isHost, logout } = useAuth();
+ const { user, isAuthenticated, isHost, logout, updateUserSession } = useAuth();
 
  // Dropdown menu state
  const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -25,6 +26,53 @@ export function Login({ onLoginClick, iconOnly = false }) {
 
  // Active Modals: null | 'logout'
  const [activeModal, setActiveModal] = useState(null);
+ // Live role resolution: 'owner' | 'manager' | 'none' | null
+ const [liveDashboardRole, setLiveDashboardRole] = useState(null);
+ const [activeManagerRequestId, setActiveManagerRequestId] = useState(null);
+
+ useEffect(() => {
+   if (!isAuthenticated || !user?.email) {
+     setLiveDashboardRole(null);
+     return;
+   }
+   let active = true;
+   const resolveRole = async () => {
+     const isHostRole = ['host', 'admin'].includes(String(user?.role || '').toLowerCase());
+     try {
+       const [propsRes, mgrRes] = await Promise.all([
+         isHostRole ? staysAPI.getHostProperties().catch(() => []) : Promise.resolve([]),
+         managersAPI.getMyRequests().catch(() => ({ requests: [] })),
+       ]);
+       if (!active) return;
+       const propsList = Array.isArray(propsRes) ? propsRes : [];
+       const ownsProperty = propsList.some(
+         (p) => p?.propertyRole === 'HOST_OWNER' || (!p?.isManager && p?.propertyRole !== 'PROPERTY_MANAGER')
+       );
+       const activeReq = Array.isArray(mgrRes?.requests)
+         ? mgrRes.requests.find((r) => r?.status === 'ACTIVE')
+         : null;
+       const managesProperty =
+         propsList.some((p) => p?.propertyRole === 'PROPERTY_MANAGER' || Boolean(p?.isManager)) ||
+         Boolean(activeReq);
+
+       setActiveManagerRequestId(activeReq?._id || null);
+
+       if (ownsProperty) {
+         setLiveDashboardRole('owner');
+       } else if (managesProperty) {
+         setLiveDashboardRole('manager');
+       } else {
+         setLiveDashboardRole('none');
+       }
+     } catch {
+       /* keep fallback */
+     }
+   };
+   resolveRole();
+   return () => {
+     active = false;
+   };
+ }, [isAuthenticated, user?.email, user?.role, dropdownOpen]);
 
  // Close dropdown on click outside
  useEffect(() => {
@@ -105,6 +153,14 @@ export function Login({ onLoginClick, iconOnly = false }) {
  const initials = getInitials(user.name);
  const isHostSession = ['host', 'admin'].includes(String(user?.role || '').toLowerCase());
  const isHostProfile = String(user?.role || '').toLowerCase() === 'host';
+ const isManagerSession =
+   liveDashboardRole === 'manager' ||
+   (liveDashboardRole === null && Boolean(user?.isManager || user?.propertyRole === 'PROPERTY_MANAGER'));
+ const showDashboardButton =
+   liveDashboardRole === 'owner' ||
+   liveDashboardRole === 'manager' ||
+   (liveDashboardRole === null && isHostSession && Boolean(user?.hasProperty || isHost || isManagerSession));
+ const dashboardLabel = isManagerSession ? 'Manager Dashboard' : 'Host Dashboard';
 
  return (
  <>
@@ -202,15 +258,25 @@ export function Login({ onLoginClick, iconOnly = false }) {
  </div>
  <span className="truncate">User Dashboard</span>
  </button>
- ) : isHostSession ? (
+ ) : showDashboardButton ? (
  <button
  type="button"
- onClick={() => {
+ onClick={async () => {
  setDropdownOpen(false);
- navigate(user?.hasProperty || isHost ? '/host/dashboard' : '/host/upload');
+ if (isManagerSession && !isHostSession && activeManagerRequestId) {
+   try {
+     const res = await managersAPI.openDashboard(activeManagerRequestId);
+     if (res?.success && res?.token && typeof updateUserSession === 'function') {
+       updateUserSession({ ...res.host, isManager: true }, res.token);
+     }
+   } catch {
+     /* fall back to navigation */
+   }
+ }
+ navigate('/host/dashboard');
  }}
  className="group w-full text-left px-3.5 py-2.5 min-h-[46px] rounded-2xl text-[15px] sm:text-[16px] font-semibold transition-all duration-150 flex items-center gap-3 cursor-pointer active:scale-98 focus:outline-none focus:ring-0 bg-transparent hover:bg-purple-50 border border-transparent hover:border-purple-200/80 text-purple-700 hover:text-purple-800"
- title="Switch to Host Dashboard"
+ title={`Switch to ${dashboardLabel}`}
  >
  <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center border border-purple-500/20 group-hover:scale-105 group-hover:bg-purple-500/20 transition-all duration-150 shrink-0">
  <svg className="w-4.5 h-4.5 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -218,7 +284,7 @@ export function Login({ onLoginClick, iconOnly = false }) {
  <polyline points="9 22 9 12 15 12 15 22" />
  </svg>
  </div>
- <span className="truncate">Host Dashboard</span>
+ <span className="truncate">{dashboardLabel}</span>
  </button>
  ) : null}
 

@@ -369,6 +369,23 @@ export const managersAPI = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getMyRequests: () => request('/managers/my-requests'),
+
+  acceptRequest: (assignmentId) =>
+    request(`/managers/requests/${assignmentId}/accept`, {
+      method: 'POST',
+    }),
+
+  declineRequest: (assignmentId) =>
+    request(`/managers/requests/${assignmentId}/decline`, {
+      method: 'POST',
+    }),
+
+  openDashboard: (assignmentId) =>
+    request(`/managers/requests/${assignmentId}/open-dashboard`, {
+      method: 'POST',
+    }),
 };
 
 

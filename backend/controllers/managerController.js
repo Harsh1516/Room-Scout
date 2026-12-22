@@ -1,7 +1,9 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { Stay } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
+import { User } from '../models/User.js';
 import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { generateToken, isAdminUser } from '../middleware/authMiddleware.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
@@ -201,7 +203,7 @@ export const upsertOrRemovePropertyManager = async (req, res, next) => {
       });
 
       if (resentInvite && rawInviteToken) {
-        const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerInvite=${rawInviteToken}&stayId=${stay._id}`;
+        const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerRequests=1`;
         sendManagerInviteEmail({
           managerEmail: cleanEmail,
           managerName: cleanName,
@@ -282,7 +284,7 @@ export const upsertOrRemovePropertyManager = async (req, res, next) => {
       },
     });
 
-    const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerInvite=${rawToken}&stayId=${stay._id}`;
+    const inviteUrl = `${getPublicClientBaseUrl(req)}/?managerRequests=1`;
     sendManagerInviteEmail({
       managerEmail: cleanEmail,
       managerName: cleanName,
@@ -501,6 +503,311 @@ export const acceptManagerInvite = async (req, res, next) => {
         phone: hostAccount.phone,
         role: 'host',
         status: hostAccount.status,
+      },
+      stayId: assignment.stayId,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * Helper to ensure a Host login record exists for a verified User/Manager email
+ * without duplicating accounts or overwriting existing host roles.
+ */
+async function ensureHostAccountForManager(reqUser, fallbackAssignment) {
+  const email = (reqUser?.email || fallbackAssignment?.managerEmail || '').toLowerCase().trim();
+  let hostAccount = await Host.findOne({ email });
+  if (!hostAccount) {
+    const authProvider = reqUser?.authProvider === 'google' ? 'google' : 'local';
+    let resolvedPassword = undefined;
+
+    if (authProvider === 'local') {
+      if (reqUser?._id && mongoose.Types.ObjectId.isValid(reqUser._id)) {
+        const userWithPwd = await User.findById(reqUser._id).select('+password').lean();
+        if (userWithPwd?.password) {
+          resolvedPassword = userWithPwd.password;
+        }
+      }
+      if (!resolvedPassword) {
+        resolvedPassword = crypto.randomBytes(32).toString('hex');
+      }
+    }
+
+    hostAccount = await Host.create({
+      name: reqUser?.name || fallbackAssignment?.managerName || 'Property Manager',
+      email,
+      phone: reqUser?.phone || fallbackAssignment?.managerPhone || '',
+      authProvider,
+      ...(resolvedPassword ? { password: resolvedPassword } : {}),
+      isEmailVerified: true,
+      role: 'host',
+      status: 'Approved',
+    });
+  }
+  return hostAccount;
+}
+
+/**
+ * GET /api/managers/my-requests
+ * Lists PENDING and ACTIVE property manager offers for the currently signed-in user.
+ */
+export const getMyManagerRequests = async (req, res, next) => {
+  try {
+    const callerEmail = (req.user?.email || '').toLowerCase().trim();
+    const callerId = req.user?._id;
+    const orConds = [];
+    if (callerEmail) orConds.push({ managerEmail: callerEmail });
+    if (callerId && mongoose.Types.ObjectId.isValid(callerId)) {
+      orConds.push({ managerAccountId: callerId });
+      orConds.push({ managerUserId: callerId });
+    }
+    if (orConds.length === 0) {
+      return res.json({ success: true, requests: [] });
+    }
+
+    const assignments = await PropertyManagerAssignment.find({
+      status: { $in: ['PENDING', 'ACTIVE'] },
+      $or: orConds,
+    })
+      .populate('stayId', 'title location city state image')
+      .populate('ownerHostId', 'name email phone')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const requests = assignments.map((a) => ({
+      _id: a._id,
+      status: a.status,
+      stayId: a.stayId?._id || a.stayId,
+      propertyName: a.stayId?.title || 'Stay In Property',
+      propertyLocation: [a.stayId?.city, a.stayId?.state].filter(Boolean).join(', ') || a.stayId?.location || '',
+      propertyImage: a.stayId?.image || '',
+      hostName: a.ownerHostId?.name || 'Property Host',
+      hostEmail: a.ownerHostId?.email || '',
+      managerName: a.managerName,
+      managerEmail: a.managerEmail,
+      invitedAt: a.invitedAt,
+      activatedAt: a.activatedAt,
+    }));
+
+    return res.json({ success: true, requests });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/managers/requests/:assignmentId/accept
+ * Logged-in user accepts a PENDING property manager offer and receives a Host/Manager JWT.
+ */
+export const acceptManagerRequestById = async (req, res, next) => {
+  try {
+    const { assignmentId } = req.params;
+    const callerEmail = (req.user?.email || '').toLowerCase().trim();
+    if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid request ID.' });
+    }
+
+    const assignment = await PropertyManagerAssignment.findById(assignmentId);
+    if (!assignment || assignment.status !== 'PENDING') {
+      return res.status(404).json({ success: false, message: 'Pending manager request not found.' });
+    }
+
+    if (!callerEmail || assignment.managerEmail.toLowerCase().trim() !== callerEmail) {
+      return res.status(403).json({
+        success: false,
+        message: 'This manager offer was sent to a different email address.',
+      });
+    }
+
+    const hostAccount = await ensureHostAccountForManager(req.user, assignment);
+
+    const activated = await PropertyManagerAssignment.findOneAndUpdate(
+      { _id: assignment._id, status: 'PENDING' },
+      {
+        $set: {
+          status: 'ACTIVE',
+          activatedAt: new Date(),
+          managerAccountId: hostAccount._id,
+          managerUserId: req.user._id,
+          inviteTokenHash: null,
+        },
+      },
+      { new: true }
+    );
+
+    if (!activated) {
+      return res.status(409).json({ success: false, message: 'This offer has already been processed.' });
+    }
+
+    await Stay.updateOne(
+      { _id: assignment.stayId },
+      { $set: { hasManager: true, managerAssignmentId: activated._id } }
+    );
+    invalidateStayCache();
+
+    await recordAuditLog({
+      actorId: hostAccount._id,
+      actorRole: 'PROPERTY_MANAGER',
+      stayId: assignment.stayId,
+      action: 'MANAGER_ACTIVATED',
+      details: { managerEmail: callerEmail, assignmentId: activated._id, via: 'USER_REQUESTS_MODAL' },
+    });
+
+    emitToHost([assignment.ownerHostId, hostAccount._id, callerEmail], 'manager:activated', {
+      stayId: assignment.stayId.toString(),
+      managerName: activated.managerName,
+      managerEmail: activated.managerEmail,
+      status: 'ACTIVE',
+    });
+    emitToGlobal('stay:updated', { stayId: assignment.stayId.toString() });
+
+    const jwtToken = generateToken({
+      _id: hostAccount._id,
+      name: hostAccount.name,
+      email: hostAccount.email,
+      role: 'host',
+      isAdmin: false,
+    });
+
+    res.cookie('stayin_token', jwtToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    const ownedCount = await Stay.countDocuments({ hostId: hostAccount._id });
+
+    return res.json({
+      success: true,
+      message: 'Offer accepted! Opening Manager Dashboard...',
+      token: jwtToken,
+      host: {
+        _id: hostAccount._id,
+        name: hostAccount.name,
+        email: hostAccount.email,
+        phone: hostAccount.phone,
+        role: 'host',
+        status: hostAccount.status,
+        hasProperty: true,
+        isManager: ownedCount === 0,
+      },
+      stayId: assignment.stayId,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/managers/requests/:assignmentId/decline
+ * Logged-in user declines a PENDING property manager offer.
+ */
+export const declineManagerRequestById = async (req, res, next) => {
+  try {
+    const { assignmentId } = req.params;
+    const callerEmail = (req.user?.email || '').toLowerCase().trim();
+    if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid request ID.' });
+    }
+
+    const assignment = await PropertyManagerAssignment.findById(assignmentId);
+    if (!assignment || assignment.status !== 'PENDING') {
+      return res.status(404).json({ success: false, message: 'Pending manager request not found.' });
+    }
+
+    if (!callerEmail || assignment.managerEmail.toLowerCase().trim() !== callerEmail) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+
+    assignment.status = 'REMOVED';
+    assignment.removedAt = new Date();
+    assignment.removedBy = req.user._id;
+    assignment.inviteTokenHash = null;
+    await assignment.save();
+
+    await Stay.updateOne(
+      { _id: assignment.stayId },
+      { $set: { hasManager: false, managerAssignmentId: null } }
+    );
+    invalidateStayCache();
+
+    await recordAuditLog({
+      actorId: req.user._id,
+      actorRole: 'PROPERTY_MANAGER',
+      stayId: assignment.stayId,
+      action: 'MANAGER_DECLINED',
+      details: { managerEmail: callerEmail, assignmentId: assignment._id },
+    });
+
+    emitToHost([assignment.ownerHostId], 'manager:revoked', {
+      stayId: assignment.stayId.toString(),
+      managerEmail: callerEmail,
+    });
+
+    return res.json({ success: true, message: 'Offer declined.' });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/managers/requests/:assignmentId/open-dashboard
+ * Issues a Host/Manager JWT for an already-ACTIVE manager signed in as a normal User.
+ */
+export const openManagerDashboardById = async (req, res, next) => {
+  try {
+    const { assignmentId } = req.params;
+    const callerEmail = (req.user?.email || '').toLowerCase().trim();
+    if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid request ID.' });
+    }
+
+    const assignment = await PropertyManagerAssignment.findOne({
+      _id: assignmentId,
+      status: 'ACTIVE',
+      $or: [
+        ...(callerEmail ? [{ managerEmail: callerEmail }] : []),
+        { managerAccountId: req.user._id },
+        { managerUserId: req.user._id },
+      ],
+    });
+
+    if (!assignment) {
+      return res.status(403).json({ success: false, message: 'No active manager assignment found.' });
+    }
+
+    const hostAccount = await ensureHostAccountForManager(req.user, assignment);
+    const jwtToken = generateToken({
+      _id: hostAccount._id,
+      name: hostAccount.name,
+      email: hostAccount.email,
+      role: 'host',
+      isAdmin: false,
+    });
+
+    res.cookie('stayin_token', jwtToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    const ownedCount = await Stay.countDocuments({ hostId: hostAccount._id });
+
+    return res.json({
+      success: true,
+      token: jwtToken,
+      host: {
+        _id: hostAccount._id,
+        name: hostAccount.name,
+        email: hostAccount.email,
+        phone: hostAccount.phone,
+        role: 'host',
+        status: hostAccount.status,
+        hasProperty: true,
+        isManager: ownedCount === 0,
       },
       stayId: assignment.stayId,
     });

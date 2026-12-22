@@ -391,7 +391,7 @@ export const getHostByEmail = async (req, res, next) => {
               action: 'MANAGER_ASSIGNED',
               details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'HOST_UPLOAD' },
             });
-            const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+            const inviteUrl = `${clientBaseUrl}/?managerRequests=1`;
             sendManagerInviteEmail({
               managerName: mgrName,
               managerEmail: mgrEmail,
@@ -411,7 +411,7 @@ export const getHostByEmail = async (req, res, next) => {
               existingCurr.inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
               await existingCurr.save();
 
-              const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+              const inviteUrl = `${clientBaseUrl}/?managerRequests=1`;
               sendManagerInviteEmail({
                 managerName: mgrName,
                 managerEmail: mgrEmail,
@@ -427,7 +427,7 @@ export const getHostByEmail = async (req, res, next) => {
                 managerName: mgrName,
                 ownerName: host.name || 'Property Owner',
                 stayTitle: resolvedStayTitle,
-                dashboardUrl: `${clientBaseUrl}/host/dashboard?hostLogin=1`,
+                dashboardUrl: `${clientBaseUrl}/?managerRequests=1`,
               }).catch((err) => console.warn('[Manager Property Update Email Error]:', err.message));
             }
           }
@@ -894,7 +894,7 @@ export const createHost = async (req, res, next) => {
               action: 'MANAGER_ASSIGNED',
               details: { managerEmail: mgrEmail, managerName: mgrName, status: 'PENDING', via: 'HOST_UPLOAD' },
             });
-            const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+            const inviteUrl = `${clientBaseUrl}/?managerRequests=1`;
             sendManagerInviteEmail({
               managerName: mgrName,
               managerEmail: mgrEmail,
@@ -914,7 +914,7 @@ export const createHost = async (req, res, next) => {
               existingCurr.inviteExpiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
               await existingCurr.save();
 
-              const inviteUrl = `${clientBaseUrl}/?managerInvite=${rawToken}`;
+              const inviteUrl = `${clientBaseUrl}/?managerRequests=1`;
               sendManagerInviteEmail({
                 managerName: mgrName,
                 managerEmail: mgrEmail,
@@ -930,7 +930,7 @@ export const createHost = async (req, res, next) => {
                 managerName: mgrName,
                 ownerName: host.name || 'Property Owner',
                 stayTitle: resolvedStayTitle,
-                dashboardUrl: `${clientBaseUrl}/host/dashboard?hostLogin=1`,
+                dashboardUrl: `${clientBaseUrl}/?managerRequests=1`,
               }).catch((err) => console.warn('[Manager Property Update Email Error]:', err.message));
             }
           }

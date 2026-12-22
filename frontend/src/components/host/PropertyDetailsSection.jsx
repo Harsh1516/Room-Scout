@@ -140,9 +140,13 @@ export function PropertyDetailsSection({
     : typeof hostProperty?.gender === 'string'
     ? hostProperty.gender
     : 'Both';
-  const genderType = rawGender
-    ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1).toLowerCase()
-    : 'Both';
+  const genderType = (() => {
+    const trimmed = String(rawGender || '').trim();
+    if (!trimmed) return 'Male & Female';
+    const lower = trimmed.toLowerCase();
+    if (lower === 'both' || lower === 'unisex') return 'Male & Female';
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+  })();
   const ratingStats = computeStayRating(hostProperty);
   const rating = ratingStats.formatted || 'New';
 
@@ -375,14 +379,14 @@ export function PropertyDetailsSection({
 
             {/* UPI Direct Payment Status (Unboxed with horizontal line separation) */}
             {hostProperty?.upiSettings?.upiId && (
-              <div className="py-4 border-b border-slate-200/70 flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="text-[15px] sm:text-base font-bold text-slate-900 tracking-tight truncate">
+              <div className="py-3.5 border-b border-slate-200/70 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="text-[13px] sm:text-sm font-bold text-slate-900 tracking-tight truncate">
                     UPI: <span className="font-medium text-slate-600">{hostProperty.upiSettings.upiId}</span>
                   </span>
                 </div>
-                <span className="text-[15px] sm:text-base font-bold text-emerald-600 shrink-0">
+                <span className="text-[13px] sm:text-sm font-bold text-emerald-600 shrink-0">
                   Active
                 </span>
               </div>
@@ -428,51 +432,59 @@ export function PropertyDetailsSection({
 
             {/* Property Manager Control (Owner Only) */}
             {isOwnerView && stayId && (
-              <div className="mt-4 pt-4 border-t border-slate-200/70 space-y-2.5">
+              <div className="mt-4 pt-4 border-t border-slate-200/70 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Property Manager
-                      </span>
-                      {managerData?.status === 'ACTIVE' && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                          ACTIVE
-                        </span>
-                      )}
-                      {managerData?.status === 'PENDING' && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
-                          PENDING INVITE
-                        </span>
-                      )}
-                    </div>
-                    {managerData ? (
-                      <p className="text-xs text-slate-700 font-medium truncate mt-0.5">
-                        {managerData.managerName} &bull; +91 {managerData.managerPhone} &bull; {managerData.managerEmail}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-slate-400 mt-0.5">No manager assigned (host receives all requests)</p>
-                    )}
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Property Manager
+                  </span>
+                  {managerData?.status === 'ACTIVE' && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
+                      ACTIVE
+                    </span>
+                  )}
+                  {managerData?.status === 'PENDING' && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap shrink-0">
+                      PENDING INVITE
+                    </span>
+                  )}
+                </div>
+
+                {managerData ? (
+                  <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 px-3.5 py-2.5 space-y-0.5">
+                    <p className="text-sm font-bold text-slate-900 leading-snug">
+                      {managerData.managerName}
+                    </p>
+                    <p className="text-xs font-medium text-slate-600">
+                      +91 {managerData.managerPhone}
+                    </p>
+                    <p className="text-xs text-slate-500 break-all">
+                      {managerData.managerEmail}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    No manager assigned (host receives all requests)
+                  </p>
+                )}
+
+                <div className={`grid ${managerData ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowManagerEditor((v) => !v)}
+                    className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
+                  >
+                    {showManagerEditor ? 'Close' : managerData ? 'Replace' : 'Add Manager'}
+                  </button>
+                  {managerData && (
                     <button
                       type="button"
-                      onClick={() => setShowManagerEditor((v) => !v)}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                      disabled={mgrSaving}
+                      onClick={handleRemoveManager}
+                      className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      {showManagerEditor ? 'Close' : managerData ? 'Replace' : 'Add'}
+                      Remove
                     </button>
-                    {managerData && (
-                      <button
-                        type="button"
-                        disabled={mgrSaving}
-                        onClick={handleRemoveManager}
-                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
 
                 {showManagerEditor && (
