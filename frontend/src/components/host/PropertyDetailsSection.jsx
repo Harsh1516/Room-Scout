@@ -1,9 +1,101 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { toast } from '../../context/ToastContext';
 import { staysAPI } from '../../services/api';
 import { getCollectedPaidAmount, isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
 import { isRoomMatchingCategory, isRoomOccupiedInMonth } from '../../utils/dateUtils';
 import { computeStayRating } from '../../utils/ratingUtils';
+
+function ManagerDialog({ manager, propertyName, saving, onSave, onDismiss }) {
+  const dialogRef = useRef(null);
+  const [phone, setPhone] = useState(manager?.managerPhone || '');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (saving) return;
+    const fields = new FormData(event.currentTarget);
+    const name = fields.get('name').trim();
+    const email = fields.get('email').trim().toLowerCase();
+    if (name.length < 2) return setError('Enter at least two characters for the manager’s name.');
+    if (!/^[6-9]\d{9}$/.test(phone)) return setError('Enter a valid 10-digit Indian mobile number.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('Enter a valid email address.');
+    setError('');
+    const failure = await onSave({ managerName: name, managerPhone: phone, managerEmail: email });
+    if (failure) setError(failure);
+  };
+
+  const inputClass = 'w-full min-w-0 h-12 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base font-normal text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400';
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="manager-dialog-title"
+      className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] rounded-[28px] border border-slate-200/90 bg-white p-0 text-[#1f1b16] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] overflow-y-auto overscroll-contain backdrop:bg-black/20 backdrop:backdrop-blur-[4px]"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!saving) onDismiss();
+      }}
+      onClick={(event) => {
+        if (!saving && event.target === event.currentTarget) onDismiss();
+      }}
+    >
+      <form onSubmit={submit} onInput={() => setError('')} noValidate>
+        <div className="relative border-b border-slate-100 px-12 py-4 text-center">
+          <h3 id="manager-dialog-title" className="text-[22px] leading-tight font-bold tracking-tight">
+            {manager ? 'Replace Manager' : 'Add Manager'}
+          </h3>
+          <p className="mt-1 truncate text-sm text-slate-500">{propertyName}</p>
+          <button type="button" aria-label="Close manager window" disabled={saving} onClick={onDismiss}
+            className="absolute right-2 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full text-slate-600 hover:bg-slate-100 cursor-pointer">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <fieldset disabled={saving} className="min-w-0 space-y-4 px-5 py-5 text-sm font-semibold">
+          <label className="flex flex-col gap-1.5">
+            <span>Manager name</span>
+            <input name="name" required defaultValue={manager?.managerName || ''} autoComplete="off" placeholder="Full name" className={inputClass} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span>Mobile number</span>
+            <span className="relative block">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-normal text-slate-500">+91</span>
+              <input name="phone" type="tel" inputMode="numeric" required autoComplete="off" placeholder="10-digit number"
+                className={inputClass + ' pl-14'} value={phone}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, '');
+                  setPhone(digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits.slice(0, 10));
+                }} />
+            </span>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span>Email address</span>
+            <input name="email" type="email" required autoComplete="off" autoCapitalize="none" defaultValue={manager?.managerEmail || ''}
+              placeholder="manager@example.com" className={inputClass} />
+          </label>
+          {error && <p role="alert" className="font-medium text-rose-600">{error}</p>}
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onDismiss} className="h-12 flex-1 rounded-full bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" className="h-12 flex-[1.5] rounded-full bg-slate-900 px-2 text-white cursor-pointer disabled:opacity-60">
+              {saving ? 'Saving…' : manager ? 'Save changes' : 'Send invite'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
+  );
+}
 
 export function PropertyDetailsSection({
   hostProperty,
@@ -26,7 +118,6 @@ export function PropertyDetailsSection({
   const isOwnerView = hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager;
   const [managerData, setManagerData] = useState(() => hostProperty?.managerAssignment || null);
   const [showManagerEditor, setShowManagerEditor] = useState(false);
-  const [mgrForm, setMgrForm] = useState({ name: '', phone: '', email: '' });
   const [mgrSaving, setMgrSaving] = useState(false);
 
   useEffect(() => {
@@ -37,13 +128,6 @@ export function PropertyDetailsSection({
       .then((res) => {
         if (!mounted || !res?.success) return;
         setManagerData(res.manager || null);
-        if (res.manager) {
-          setMgrForm({
-            name: res.manager.managerName || '',
-            phone: res.manager.managerPhone || '',
-            email: res.manager.managerEmail || '',
-          });
-        }
       })
       .catch(() => {});
     return () => {
@@ -51,31 +135,23 @@ export function PropertyDetailsSection({
     };
   }, [stayId, isOwnerView]);
 
-  const handleSaveManager = async (e) => {
-    e.preventDefault();
-    if (!stayId) return;
-    const cleanPhone = String(mgrForm.phone || '').replace(/\D/g, '').slice(-10);
-    if (mgrForm.name.trim().length < 2 || cleanPhone.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mgrForm.email.trim())) {
-      toast.error('Enter valid manager name, 10-digit phone, and email');
-      return;
-    }
+  const handleSaveManager = async (details) => {
+    if (!stayId || mgrSaving) return;
     setMgrSaving(true);
     try {
       const res = await staysAPI.updatePropertyManager(stayId, {
         hasManager: true,
-        managerName: mgrForm.name.trim(),
-        managerPhone: cleanPhone,
-        managerEmail: mgrForm.email.trim().toLowerCase(),
+        ...details,
       });
       if (res?.success) {
         setManagerData(res.manager || null);
         setShowManagerEditor(false);
         toast.success(res.message || 'Manager updated & invite sent');
       } else {
-        toast.error(res?.message || 'Failed to update manager');
+        return res?.message || 'Failed to update manager';
       }
     } catch (err) {
-      toast.error(err?.message || 'Failed to update manager');
+      return err?.message || 'Failed to update manager';
     } finally {
       setMgrSaving(false);
     }
@@ -88,7 +164,6 @@ export function PropertyDetailsSection({
       const res = await staysAPI.updatePropertyManager(stayId, { hasManager: false });
       if (res?.success) {
         setManagerData(null);
-        setMgrForm({ name: '', phone: '', email: '' });
         setShowManagerEditor(false);
         toast.success('Manager removed. Host contact restored.');
       } else {
@@ -293,7 +368,7 @@ export function PropertyDetailsSection({
   return (
     <div className="flex flex-col w-full min-h-screen items-center justify-start relative bg-[#ebedf0]">
       {/* ── 1. Top Section (Fixed / Sticky Property Overview) ── */}
-      <div className="sticky top-[70px] sm:top-[88px] z-10 w-full pt-1 sm:pt-2 pb-6 px-4 flex flex-col items-center pointer-events-auto">
+      <div className="sticky [@media(max-height:540px)]:relative [@media(max-height:540px)]:!top-auto top-[70px] sm:top-[88px] z-10 w-full pt-1 sm:pt-2 pb-6 px-4 flex flex-col items-center pointer-events-auto">
         <div className="w-full max-w-md sm:max-w-lg mx-auto">
           <div className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-7 bg-white border border-black/[0.05] shadow-[0_12px_36px_-8px_rgba(0,0,0,0.06),0_2px_8px_-2px_rgba(0,0,0,0.03)] relative overflow-hidden">
             {/* Top ambient highlight */}
@@ -470,10 +545,12 @@ export function PropertyDetailsSection({
                 <div className={`grid ${managerData ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
                   <button
                     type="button"
-                    onClick={() => setShowManagerEditor((v) => !v)}
+                    aria-haspopup="dialog"
+                    disabled={mgrSaving}
+                    onClick={() => setShowManagerEditor(true)}
                     className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
                   >
-                    {showManagerEditor ? 'Close' : managerData ? 'Replace' : 'Add Manager'}
+                    {managerData ? 'Replace' : 'Add Manager'}
                   </button>
                   {managerData && (
                     <button
@@ -488,42 +565,14 @@ export function PropertyDetailsSection({
                 </div>
 
                 {showManagerEditor && (
-                  <form onSubmit={handleSaveManager} className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                    <input
-                      type="text"
-                      required
-                      value={mgrForm.name}
-                      onChange={(e) => setMgrForm((p) => ({ ...p, name: e.target.value }))}
-                      placeholder="Manager Name *"
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
-                    />
-                    <input
-                      type="tel"
-                      required
-                      maxLength={10}
-                      value={(mgrForm.phone || '').replace(/\D/g, '').slice(-10)}
-                      onChange={(e) => setMgrForm((p) => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
-                      placeholder="10-digit Mobile *"
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
-                    />
-                    <div className="flex gap-1.5">
-                      <input
-                        type="email"
-                        required
-                        value={mgrForm.email}
-                        onChange={(e) => setMgrForm((p) => ({ ...p, email: e.target.value }))}
-                        placeholder="Manager Email *"
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
-                      />
-                      <button
-                        type="submit"
-                        disabled={mgrSaving}
-                        className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black shrink-0 cursor-pointer disabled:opacity-50"
-                      >
-                        {mgrSaving ? '...' : 'Save'}
-                      </button>
-                    </div>
-                  </form>
+                  <ManagerDialog
+                    key={stayId}
+                    manager={managerData}
+                    propertyName={propertyName}
+                    saving={mgrSaving}
+                    onSave={handleSaveManager}
+                    onDismiss={() => setShowManagerEditor(false)}
+                  />
                 )}
               </div>
             )}
