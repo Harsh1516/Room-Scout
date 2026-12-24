@@ -39,7 +39,7 @@ function buildWavyCapsulePath(width, height, amp = 2.4, lobes = 8, phase = 0, st
 
 const centerPillClass = 'relative inline-flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2.5 h-[52px] sm:h-[56px] !bg-transparent text-white text-xs sm:text-sm font-semibold tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:brightness-110';
 
-function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null }) {
+function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null, approval = false }) {
   const svgRef = useRef(null);
   const pathRef = useRef(null);
   const [size, setSize] = useState({ w: width, h: height });
@@ -67,28 +67,27 @@ function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planP
   const initialPath = useMemo(() => buildWavyCapsulePath(size.w, size.h, 2.4, lobes, 0), [size.w, size.h, lobes]);
 
   const theme = useMemo(() => {
-    if (typeof daysLeft === 'number' && Number.isFinite(daysLeft)) {
-      if (daysLeft < 3) {
-        return {
-          stops: ['#EF4444', '#DC2626', '#B91C1C'],
-          stroke: 'rgba(254, 202, 202, 0.92)',
-          shadowClass: 'drop-shadow-[0_6px_16px_rgba(220,38,38,0.36)]',
-        };
-      }
-      if (daysLeft < 10) {
-        return {
-          stops: ['#F97316', '#EA580C', '#C2410C'],
-          stroke: 'rgba(254, 215, 170, 0.92)',
-          shadowClass: 'drop-shadow-[0_6px_16px_rgba(234,88,12,0.36)]',
-        };
-      }
+    const hasDays = typeof daysLeft === 'number' && Number.isFinite(daysLeft);
+    if (!approval && hasDays && daysLeft < 3) {
+      return {
+        stops: ['#EF4444', '#DC2626', '#B91C1C'],
+        stroke: 'rgba(254, 202, 202, 0.92)',
+        shadowClass: 'drop-shadow-[0_6px_16px_rgba(220,38,38,0.36)]',
+      };
+    }
+    if (approval || (hasDays && daysLeft < 10)) {
+      return {
+        stops: ['#F97316', '#EA580C', '#C2410C'],
+        stroke: 'rgba(254, 215, 170, 0.92)',
+        shadowClass: 'drop-shadow-[0_6px_16px_rgba(234,88,12,0.36)]',
+      };
     }
     return {
       stops: ['#7C3AED', '#6D28D9', '#5B21B6'],
       stroke: 'rgba(221, 214, 254, 0.92)',
       shadowClass: 'drop-shadow-[0_6px_16px_rgba(109,40,217,0.34)]',
     };
-  }, [daysLeft]);
+  }, [daysLeft, approval]);
 
   useAnimationFrame((timeMs) => {
     if (!pathRef.current) return;
@@ -311,8 +310,8 @@ export function HostDashboardNavbar({
             title="Plan, Rooms, Guest Management & UPI Settings unlock after admin approval."
             aria-label="Waiting for Approval"
           >
-            <WavyPurplePillBg width={196} height={54} lobes={10} gradId="approvalPurpleGrad" />
-            <TabLockIcon className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-100 shrink-0" />
+            <WavyPurplePillBg width={196} height={54} lobes={10} gradId="approvalOrangeGrad" approval />
+            <TabLockIcon className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
             <span className="relative z-10 whitespace-nowrap flex items-center leading-none">Waiting for Approval</span>
           </button>
         </div>
