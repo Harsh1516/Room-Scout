@@ -1,5 +1,4 @@
 import { useMemo, useRef } from 'react';
-import { motion } from 'framer-motion';
 import {
   X,
   Star,
@@ -60,12 +59,7 @@ export function UploadPhotosTab({
   }, [totalMemoryBytes]);
 
   return (
-    <motion.div
-      key="step-4"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+    <div
       className={`w-full mx-auto ${
         section === 'all'
           ? 'max-w-6xl space-y-5 md:space-y-0 md:grid md:grid-cols-12 md:gap-5 lg:gap-6 md:items-start'
@@ -403,7 +397,7 @@ export function UploadPhotosTab({
         </section>
       </div>
       )}
-    </motion.div>
+    </div>
   );
 }
 

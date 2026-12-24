@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import { Plus, X, Check, Pencil } from 'lucide-react';
 import { saveDraftToStorage } from '../../../utils/hostDraftStorage';
 
@@ -312,12 +311,7 @@ export function UploadPerksRulesTab({
   };
 
   return (
-    <motion.div
-      key="step-3"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+    <div
       className="max-w-5xl md:max-w-3xl w-full mx-auto space-y-5 sm:space-y-6"
     >
       {/* ── CARD 1: What this place offers (Facilities & Amenities) ── */}
@@ -849,7 +843,7 @@ export function UploadPerksRulesTab({
       </section>
       </div>
       )}
-    </motion.div>
+    </div>
   );
 }
 

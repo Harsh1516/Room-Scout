@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Download, CheckCircle2, X, MapPin } from 'lucide-react';
 import { MapLocationPicker } from '../../MapLocationPicker';
 import { formatCoordinate } from '../../../utils/geoUtils';
@@ -22,6 +21,7 @@ export function UploadLocationTab({
  );
 
  useEffect(() => {
+   if (window.matchMedia('(width < 48rem), (prefers-reduced-motion: reduce)').matches) return;
    const timer = setInterval(() => {
      setActivePulseStep((prev) => (prev >= 3 ? 1 : prev + 1));
    }, 950);
@@ -29,12 +29,7 @@ export function UploadLocationTab({
  }, []);
 
  return (
- <motion.div
- key="step-2"
- initial={{ opacity: 0, y: 12 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, y: -12 }}
- transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+ <div
  className="max-w-5xl md:max-w-4xl w-full mx-auto space-y-5 sm:space-y-6 md:space-y-3"
  >
  {/* ── CARD 1: Google Maps Fast Import Unified 1-Line Capsule ── */}
@@ -365,7 +360,7 @@ export function UploadLocationTab({
  </section>
  </div>
  </div>
- </motion.div>
+ </div>
  );
 }
 

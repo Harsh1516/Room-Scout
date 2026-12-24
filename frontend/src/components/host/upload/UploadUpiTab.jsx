@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { CheckCircle2, AlertCircle, ExternalLink, Smartphone } from 'lucide-react';
 
 export function UploadUpiTab({
@@ -45,12 +44,7 @@ export function UploadUpiTab({
   };
 
   return (
-    <motion.div
-      key="step-6"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+    <div
       className="max-w-3xl md:max-w-2xl w-full mx-auto space-y-2.5 sm:space-y-3"
     >
       {/* ── Mobile-Only Heading (Outside, Centered) ── */}
@@ -212,7 +206,7 @@ export function UploadUpiTab({
           </div>
         </div>
       </section>
-    </motion.div>
+    </div>
   );
 }
 

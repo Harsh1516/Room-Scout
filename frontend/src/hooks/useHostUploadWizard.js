@@ -48,6 +48,16 @@ function revealHostField(section, field) {
     const target = body.querySelector(`[data-host-field~="${field}"]`) || body;
     const anchor = document.getElementById(`${id}-anchor`) || card;
     const pageStart = window.scrollY;
+    // A pinned card can be behind the next one. Recover the field's normal
+    // document position from the anchor and its offset within the card.
+    if (getComputedStyle(body).overflowY === 'visible') {
+      stop();
+      const fieldOffset = target.getBoundingClientRect().top - card.getBoundingClientRect().top;
+      const top = pageStart + anchor.getBoundingClientRect().top + Math.max(0, fieldOffset - 96);
+      window.scrollTo({ top, behavior: 'instant' });
+      target.focus({ preventScroll: true });
+      return;
+    }
     const bodyStart = body.scrollTop;
     const offset = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
     const pageEnd = Math.max(0, Math.min(pageStart + anchor.getBoundingClientRect().top,
@@ -427,10 +437,9 @@ export function useHostUploadWizard({
 
   const scrollToUploadSection = (sectionId) => {
     requestAnimationFrame(() => {
-      const el = document.getElementById(`upload-section-${sectionId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      const anchor = document.getElementById(`upload-section-${sectionId}-anchor`);
+      const instant = window.matchMedia('(width < 48rem), (prefers-reduced-motion: reduce)').matches;
+      anchor?.scrollIntoView({ behavior: instant ? 'instant' : 'smooth', block: 'start' });
     });
   };
 

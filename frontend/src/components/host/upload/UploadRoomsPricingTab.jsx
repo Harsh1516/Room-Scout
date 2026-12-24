@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 import HostRoomCategories from '../HostRoomCategories';
 import { ErrorBoundary } from '../../common/ErrorBoundary';
@@ -29,12 +28,7 @@ export function UploadRoomsPricingTab({
  const addRoomTypeBtnClass = 'min-h-[46px] sm:min-h-[48px] px-6 sm:px-7 py-2.5 rounded-full bg-[#1f1b16] hover:bg-black active:scale-95 text-white font-bold text-[14px] sm:text-[15px] tracking-tight border border-black/10 shadow-[0_6px_16px_rgba(31,27,22,0.22)] transition-all cursor-pointer inline-flex items-center justify-center gap-2 shrink-0 select-none';
 
  return (
- <motion.div
- key="step-5"
- initial={{ opacity: 0, y: 12 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, y: -12 }}
- transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+ <div
  className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
  >
  {/* ── LEFT SIDE: Room Types & Inventory (7 cols on lg) ── */}
@@ -181,7 +175,7 @@ export function UploadRoomsPricingTab({
  </div>
  </section>
  </div>
- </motion.div>
+ </div>
  );
 }
 
