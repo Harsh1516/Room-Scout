@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from '../context/ToastContext';
 import { fetchAddressFromCoords, parseGoogleMapsUrl } from '../utils/geoUtils';
 import { staysAPI } from '../services/api';
@@ -6,7 +6,10 @@ import { staysAPI } from '../services/api';
 export function useHostLocationImport({ formData, setFormData, googleMapsUrl, showToast = () => {} }) {
   const [isImportingGMap, setIsImportingGMap] = useState(false);
 
+  const pinRevision = useRef(0);
+
   const handleMapLocationChange = (lat, lng) => {
+    pinRevision.current += 1;
     setFormData((prev) => ({
       ...prev,
       latitude: lat,
@@ -27,55 +30,25 @@ export function useHostLocationImport({ formData, setFormData, googleMapsUrl, sh
   };
 
   const handleImportGoogleMaps = async () => {
+    if (isImportingGMap) return;
     const rawUrl = (googleMapsUrl || '').trim();
     if (!rawUrl) {
-      toast.error('Paste Google Maps link first');
+      toast.error('Paste a map link or coordinates first.');
       return;
     }
 
+    const revision = ++pinRevision.current;
     try {
       setIsImportingGMap(true);
 
-      let lat = null;
-      let lng = null;
-      let detectedPlace = '';
-
-      const parsed = parseGoogleMapsUrl(rawUrl);
-      if (parsed) {
-        lat = parsed.latitude;
-        lng = parsed.longitude;
-        detectedPlace = parsed.detectedPlace || '';
-      }
-
-      if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) {
-        try {
-          const res = await staysAPI.resolveMapLink(rawUrl);
-          if (res && res.success && res.latitude && res.longitude) {
-            lat = res.latitude;
-            lng = res.longitude;
-            if (res.placeName) detectedPlace = res.placeName;
-            setFormData((prev) => ({
-              ...prev,
-              roadArea: res.roadArea || prev.roadArea,
-              city: res.city || prev.city,
-              state: res.state || prev.state,
-              pincode: res.pincode || prev.pincode,
-            }));
-          }
-        } catch (apiErr) {
-          console.warn('Backend link resolve note:', apiErr);
-        }
-      }
-
-      if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) {
-        toast.error(
-          'Could not extract coordinates from this link. You can paste the coordinates directly (e.g. 29°22\'29.4"N 79°31\'39.9"E) or the full Google Maps URL.'
-        );
+      const point = parseGoogleMapsUrl(rawUrl) || await staysAPI.resolveMapLink(rawUrl);
+      if (revision !== pinRevision.current) return;
+      const { latitude: fixedLat, longitude: fixedLng, detectedPlace } = point || {};
+      if (!Number.isFinite(fixedLat) || Math.abs(fixedLat) > 90 ||
+          !Number.isFinite(fixedLng) || Math.abs(fixedLng) > 180) {
+        toast.error('No exact pin found. Share a dropped pin or paste latitude and longitude.');
         return;
       }
-
-      const fixedLat = Number(lat);
-      const fixedLng = Number(lng);
 
       setFormData((prev) => ({
         ...prev,
@@ -83,29 +56,33 @@ export function useHostLocationImport({ formData, setFormData, googleMapsUrl, sh
         longitude: fixedLng,
       }));
 
-      try {
-        const detectedAddr = await fetchAddressFromCoords(fixedLat, fixedLng, {
-          rawUrl,
-          detectedPlace,
+      toast.success('Pin imported. Check the address before saving.');
+      // Address lookup must never block the pin or overwrite a later selection.
+      const initial = formData;
+      fetchAddressFromCoords(fixedLat, fixedLng, { detectedPlace }).then((address) => {
+        if (!address || revision !== pinRevision.current) return;
+        setFormData((prev) => {
+          if (prev.latitude !== fixedLat || prev.longitude !== fixedLng) return prev;
+          const updated = { ...prev };
+          for (const key of ['roadArea', 'city', 'state', 'pincode']) {
+            if (address[key] && prev[key] === initial[key]) updated[key] = address[key];
+          }
+          return updated;
         });
-
-        if (detectedAddr) {
-          setFormData((prev) => ({
-            ...prev,
-            roadArea: detectedAddr.roadArea || prev.roadArea,
-            city: detectedAddr.city || prev.city,
-            state: detectedAddr.state || prev.state,
-            pincode: detectedAddr.pincode || prev.pincode,
-          }));
-        }
-      } catch (revErr) {
-        console.warn('Reverse geocode error:', revErr);
-      }
-
-      toast.success('Location imported');
+      }).catch(() => { /* The user can still enter address details manually. */ });
     } catch (err) {
-      console.error('Import Google Maps error:', err);
-      toast.error('Location import failed');
+      if (revision !== pinRevision.current) return;
+      const messages = {
+        400: 'The server rejected this link. Paste the full share link or coordinates.',
+        404: 'Map import endpoint missing. Check that the backend is up to date.',
+        422: 'No exact pin found. Share a dropped pin or paste latitude and longitude.',
+        429: 'Too many import requests. Please wait before retrying.',
+        502: 'The server could not reach the map provider. Paste coordinates or try again.',
+        503: 'Cannot reach the Stay In backend. Check that the server is running.',
+        504: 'Map import timed out. Retry or paste the coordinates directly.',
+      };
+      const detail = err.data?.code === 'MAP_IMPORT' ? err.data.message : messages[err.status];
+      toast.error(detail || 'Map import failed. Paste coordinates or try again.');
     } finally {
       setIsImportingGMap(false);
     }

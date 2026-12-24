@@ -37,7 +37,9 @@ function buildWavyCapsulePath(width, height, amp = 2.4, lobes = 8, phase = 0, st
   return d;
 }
 
-function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null }) {
+const centerPillClass = 'relative inline-flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2.5 h-[52px] sm:h-[56px] !bg-transparent text-white text-xs sm:text-sm font-semibold tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:brightness-110';
+
+function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null, approval = false }) {
   const svgRef = useRef(null);
   const pathRef = useRef(null);
   const [size, setSize] = useState({ w: width, h: height });
@@ -65,28 +67,27 @@ function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planP
   const initialPath = useMemo(() => buildWavyCapsulePath(size.w, size.h, 2.4, lobes, 0), [size.w, size.h, lobes]);
 
   const theme = useMemo(() => {
-    if (typeof daysLeft === 'number' && Number.isFinite(daysLeft)) {
-      if (daysLeft < 3) {
-        return {
-          stops: ['#EF4444', '#DC2626', '#B91C1C'],
-          stroke: 'rgba(254, 202, 202, 0.92)',
-          shadowClass: 'drop-shadow-[0_6px_16px_rgba(220,38,38,0.36)]',
-        };
-      }
-      if (daysLeft < 10) {
-        return {
-          stops: ['#F97316', '#EA580C', '#C2410C'],
-          stroke: 'rgba(254, 215, 170, 0.92)',
-          shadowClass: 'drop-shadow-[0_6px_16px_rgba(234,88,12,0.36)]',
-        };
-      }
+    const hasDays = typeof daysLeft === 'number' && Number.isFinite(daysLeft);
+    if (!approval && hasDays && daysLeft < 3) {
+      return {
+        stops: ['#EF4444', '#DC2626', '#B91C1C'],
+        stroke: 'rgba(254, 202, 202, 0.92)',
+        shadowClass: 'drop-shadow-[0_6px_16px_rgba(220,38,38,0.36)]',
+      };
+    }
+    if (approval || (hasDays && daysLeft < 10)) {
+      return {
+        stops: ['#F97316', '#EA580C', '#C2410C'],
+        stroke: 'rgba(254, 215, 170, 0.92)',
+        shadowClass: 'drop-shadow-[0_6px_16px_rgba(234,88,12,0.36)]',
+      };
     }
     return {
       stops: ['#7C3AED', '#6D28D9', '#5B21B6'],
       stroke: 'rgba(221, 214, 254, 0.92)',
       shadowClass: 'drop-shadow-[0_6px_16px_rgba(109,40,217,0.34)]',
     };
-  }, [daysLeft]);
+  }, [daysLeft, approval]);
 
   useAnimationFrame((timeMs) => {
     if (!pathRef.current) return;
@@ -300,19 +301,19 @@ export function HostDashboardNavbar({
       {/* ── 2. CENTER FLOATING ISLAND: WAITING FOR APPROVAL (MOBILE & DESKTOP) / PLAN DAYS LEFT (MOBILE ONLY) / SEGMENTED TABS (DESKTOP) ── */}
       {!isApproved && !isRoomOrUsers && (
         <div className="flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] items-center justify-center">
-          <div
+          <button
+            type="button"
             onClick={() => toast.info('Your property is currently awaiting admin approval. Full dashboard features unlock once approved.')}
-            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4.5 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-[#FFF5EC] border border-[#FCD9BD] text-[#C26117] text-xs sm:text-sm font-semibold shadow-sm tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all"
+            data-no-hover="true"
+            style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+            className={`${centerPillClass} max-[350px]:px-3 md:h-[62px] md:px-7 md:gap-2 md:text-base`}
             title="Plan, Rooms, Guest Management & UPI Settings unlock after admin approval."
-            role="status"
             aria-label="Waiting for Approval"
           >
-            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C26117] stroke-[1.8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <rect x="5" y="11" width="14" height="10" rx="2" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="whitespace-nowrap flex items-center leading-none">Waiting for Approval</span>
-          </div>
+            <WavyPurplePillBg width={196} height={54} lobes={10} gradId="approvalOrangeGrad" approval />
+            <TabLockIcon className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+            <span className="relative z-10 whitespace-nowrap flex items-center leading-none">Waiting for Approval</span>
+          </button>
         </div>
       )}
 
@@ -324,7 +325,7 @@ export function HostDashboardNavbar({
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
             style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
-            className="relative inline-flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2.5 h-[52px] sm:h-[56px] !bg-transparent text-white text-xs sm:text-sm font-semibold tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:brightness-110"
+            className={centerPillClass}
             title="View Active Subscription Plan"
             aria-label={planDisplayText}
           >

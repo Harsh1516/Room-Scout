@@ -38,7 +38,7 @@ export function UploadRoomsPricingTab({
  className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
  >
  {/* ── LEFT SIDE: Room Types & Inventory (7 cols on lg) ── */}
- <div className="lg:col-span-7 flex flex-col space-y-4 min-w-0">
+ <div data-host-field="roomRates price rateUnit" tabIndex={-1} className="lg:col-span-7 flex flex-col space-y-4 min-w-0">
  {/* Mobile-Only Heading (Outside, Centered with comfortable spacing) */}
  <div className="md:hidden text-center px-1 mb-3 sm:mb-4">
  <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
@@ -81,7 +81,7 @@ export function UploadRoomsPricingTab({
  </div>
 
  {/* Render Room Categories Editor Component */}
- <div className="w-full">
+ <div data-host-field="rooms totalRooms availableRooms" tabIndex={-1} className="w-full">
  <ErrorBoundary>
  <HostRoomCategories
  isUploadForm={true}
@@ -153,6 +153,7 @@ export function UploadRoomsPricingTab({
 
  <div className="space-y-2">
  <textarea
+   data-host-field="description"
  rows={4}
  maxLength={maxDescriptionChars}
  value={formData.description || ''}

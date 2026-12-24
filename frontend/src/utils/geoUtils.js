@@ -6,7 +6,7 @@
  */
 
 export async function fetchAddressFromCoords(lat, lng, options = {}) {
- const { rawUrl = '', detectedPlace = '' } = options;
+ const { detectedPlace = '' } = options;
  const fixedLat = Number(lat);
  const fixedLng = Number(lng);
 
@@ -59,12 +59,6 @@ export async function fetchAddressFromCoords(lat, lng, options = {}) {
  // Check display_name for 6-digit Indian PIN code
  if (!pincode && data.display_name) {
  const match = data.display_name.match(/\b([1-9][0-9]{5})\b/);
- if (match) pincode = match[1];
- }
-
- // Check raw URL if provided
- if (!pincode && rawUrl) {
- const match = rawUrl.match(/\b([1-9][0-9]{5})\b/);
  if (match) pincode = match[1];
  }
 
@@ -225,13 +219,14 @@ export function parseDMSCoordinates(str) {
   // Match DMS patterns like: 29°22'29.4"N 79°31'39.9"E or 29° 22' 29.4" N, 79° 31' 39.9" E
   const dmsRegex = /(\d+(?:\.\d+)?)[°\s]+(?:(\d+(?:\.\d+)?)['′\s]+)?(?:(\d+(?:\.\d+)?)["″\s]+)?([NSEW])/gi;
   const matches = [...decoded.matchAll(dmsRegex)];
-  if (matches.length >= 2) {
+  if (matches.length === 2) {
     let lat = null;
     let lng = null;
     for (const m of matches) {
       const deg = parseFloat(m[1]) || 0;
       const min = parseFloat(m[2]) || 0;
       const sec = parseFloat(m[3]) || 0;
+      if (min >= 60 || sec >= 60) return null;
       const dir = m[4].toUpperCase();
       const val = (deg + min / 60 + sec / 3600) * (dir === 'S' || dir === 'W' ? -1 : 1);
       if (dir === 'N' || dir === 'S') lat = val;
@@ -247,178 +242,72 @@ export function parseDMSCoordinates(str) {
   return null;
 }
 
+function coordinatePair(value) {
+  if (!value) return null;
+  const match = value.trim().match(/^(?:loc:)?([+-]?\d+(?:\.\d+)?)(?:\s*,\s*|\s+)([+-]?\d+(?:\.\d+)?)(?:\s*\([^)]*\))?$/i);
+  const coords = match ? { latitude: Number(match[1]), longitude: Number(match[2]) } : parseDMSCoordinates(value);
+  return coords && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180 ? coords : null;
+}
+
+// Parse explicit pins locally. Shared short links are expanded only by the backend.
 export function parseGoogleMapsUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-
-  // Extract URL candidate if text is prepended/appended (e.g. mobile clipboard share)
-  let cleanUrl = trimmed;
-  const urlExtractMatch = trimmed.match(/https?:\/\/[^\s"'<>]+/i);
-  if (urlExtractMatch) {
-    cleanUrl = urlExtractMatch[0].replace(/[.,;:)]}>]+$/, '');
+  if (typeof rawUrl !== 'string') return null;
+  const text = rawUrl.trim();
+  const link = text.match(/(?:https?:\/\/|geo:|comgooglemaps:\/\/|maps:\/\/|waze:\/\/)[^\s"<>]+/i)?.[0];
+  if (!link) {
+    if (/^(?:maps\.apple|maps\.google|maps\.app\.goo\.gl|www\.google|www\.openstreetmap|www\.waze)\b/i.test(text)) {
+      return parseGoogleMapsUrl('https://' + text);
+    }
+    return coordinatePair(text);
   }
 
-  let lat = null;
-  let lng = null;
-  let detectedPlace = '';
-
-  // 0a. Direct DMS coordinates input (e.g. "29°22'29.4\"N 79°31'39.9\"E")
-  let decoded = trimmed;
   try {
-    decoded = decodeURIComponent(trimmed);
-  } catch {
-    /* ignore malformed URI */
-  }
+    const url = new URL(link.replace(/[.,;:\]}>]+$/, ''));
+    const params = url.searchParams;
+    const path = decodeURIComponent(url.pathname);
+    const host = url.hostname;
+    const google = /^(?:(?:www|maps)\.)?google\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$/.test(host) ||
+      url.protocol === 'comgooglemaps:';
+    const apple = host === 'maps.apple.com' || host === 'maps.apple' || url.protocol === 'maps:';
+    const waze = /^(?:www\.|ul\.)?waze\.com$/.test(host) || url.protocol === 'waze:';
 
-  let decodedClean = cleanUrl;
-  try {
-    decodedClean = decodeURIComponent(cleanUrl);
-  } catch {
-    /* ignore malformed URI */
-  }
-
-  const directDms = parseDMSCoordinates(trimmed) || parseDMSCoordinates(decoded) || parseDMSCoordinates(cleanUrl);
-  if (directDms) {
-    lat = directDms.latitude;
-    lng = directDms.longitude;
-  }
-
-  // 0b. Direct decimal coordinates input (e.g. "29.2981512, 79.6317825" or "29.2981512 79.6317825")
-  if (lat === null || lng === null) {
-    const rawCoordMatch = trimmed.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
-    if (rawCoordMatch) {
-      lat = Number(rawCoordMatch[1]);
-      lng = Number(rawCoordMatch[2]);
+    if (url.protocol === 'geo:') {
+      return coordinatePair(params.get('q') || path.split(';')[0]);
     }
-  }
-
-  // 0c. Coordinates inside place/search path: /maps/place/ or /maps/search/
-  if (lat === null || lng === null) {
-    const placePathMatch = decodedClean.match(/\/maps\/(?:place|search)\/(?:loc:)?([^/@]+)/) || decoded.match(/\/maps\/(?:place|search)\/(?:loc:)?([^/@]+)/);
-    if (placePathMatch && placePathMatch[1]) {
-      const pDms = parseDMSCoordinates(placePathMatch[1]);
-      if (pDms) {
-        lat = pDms.latitude;
-        lng = pDms.longitude;
-      }
+    if (/^(?:www\.)?openstreetmap\.org$/.test(host)) {
+      return coordinatePair([params.get('mlat'), params.get('mlon')].join(','));
     }
-  }
-
-  // 0d. Coordinates inside query string: ?q=... or ?query=...
-  if (lat === null || lng === null) {
-    const queryDmsMatch = decodedClean.match(/[?&](?:q|query|ll|daddr|saddr)=([^&]+)/i) || decoded.match(/[?&](?:q|query|ll|daddr|saddr)=([^&]+)/i);
-    if (queryDmsMatch) {
-      const qDms = parseDMSCoordinates(queryDmsMatch[1]);
-      if (qDms) {
-        lat = qDms.latitude;
-        lng = qDms.longitude;
-      }
+    if (waze) return coordinatePair(params.get('ll'));
+    if (!apple && !google) return null;
+    for (const key of ['destination', 'daddr']) {
+      if (params.has(key)) return coordinatePair(params.get(key));
     }
-  }
-
-  // 1. Authoritative: Exact POI Marker Protobuf Coordinates (!8m2!3d<lat>!4d<lng> or !3d<lat>!4d<lng>)
-  if (lat === null || lng === null) {
-    const candidateTexts = [cleanUrl, trimmed, decodedClean, decoded];
-    for (const t of candidateTexts) {
-      const poiMarkerMatch =
-        t.match(/!8m2!3d(-?\d+(?:\.\d+)?)[^!]*?!4d(-?\d+(?:\.\d+)?)/) ||
-        t.match(/!3d(-?\d+(?:\.\d+)?)[^!]*?!4d(-?\d+(?:\.\d+)?)/);
-      if (poiMarkerMatch) {
-        const pLat = Number(poiMarkerMatch[1]);
-        const pLng = Number(poiMarkerMatch[2]);
-        if (pLat >= -90 && pLat <= 90 && pLng >= -180 && pLng <= 180) {
-          lat = pLat;
-          lng = pLng;
-          break;
-        }
-      }
+    if (path.includes('/maps/dir/')) {
+      const end = path.split('/maps/dir/')[1].split(/\/@|\/data=/)[0].replace(/\/$/, '').split('/').pop();
+      return coordinatePair(end);
     }
-  }
-
-  // 2. Query search / pin marker (?q=lat,lng or ?daddr=lat,lng or ?saddr=lat,lng or ?query=lat,lng or ?ll=lat,lng)
-  if (lat === null || lng === null) {
-    const candidateTexts = [cleanUrl, trimmed, decodedClean, decoded];
-    for (const t of candidateTexts) {
-      const queryMatch =
-        t.match(/[?&](?:q|query|ll|daddr|saddr)=(?:loc:)?(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/i);
-      if (queryMatch) {
-        const qLat = Number(queryMatch[1]);
-        const qLng = Number(queryMatch[2]);
-        if (qLat >= -90 && qLat <= 90 && qLng >= -180 && qLng <= 180) {
-          lat = qLat;
-          lng = qLng;
-          break;
-        }
-      }
+    if (apple) {
+      return coordinatePair(params.get('coordinate')) || coordinatePair(params.get('q')) ||
+        coordinatePair(params.get('ll'));
     }
-  }
-
-  // 3. Direct coordinates in place or search path: /maps/place/lat,lng or /maps/search/lat,lng
-  if (lat === null || lng === null) {
-    const candidateTexts = [cleanUrl, trimmed, decodedClean, decoded];
-    for (const t of candidateTexts) {
-      const directCoordMatch =
-        t.match(/\/maps\/(?:place|search)\/(?:loc:)?(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/);
-      if (directCoordMatch) {
-        const dLat = Number(directCoordMatch[1]);
-        const dLng = Number(directCoordMatch[2]);
-        if (dLat >= -90 && dLat <= 90 && dLng >= -180 && dLng <= 180) {
-          lat = dLat;
-          lng = dLng;
-          break;
-        }
-      }
+    const marker = decodeURIComponent(url.href).match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    const place = path.match(/\/maps\/(?:place|search)\/([^/]+)/)?.[1];
+    if (marker) {
+      const coords = coordinatePair(marker.slice(1).join(','));
+      return coords && { ...coords, detectedPlace: place?.replace(/\+/g, ' ') || '' };
     }
-  }
-
-  // Camera viewport match (@lat,lng) - used as reference or fallback
-  const atMatch = cleanUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || trimmed.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-  const atLat = atMatch ? Number(atMatch[1]) : null;
-  const atLng = atMatch ? Number(atMatch[2]) : null;
-
-  // 4. Place name extraction and Plus Code / Open Location Code decoding
-  const placeMatch = cleanUrl.match(/\/maps\/place\/([^/@]+)/) || trimmed.match(/\/maps\/place\/([^/@]+)/);
-  if (placeMatch && placeMatch[1]) {
-    try {
-      detectedPlace = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
-    } catch {
-      detectedPlace = placeMatch[1].replace(/\+/g, ' ');
+    for (const value of [params.get('query'), params.get('q'), place?.replace(/\+/g, ' ')]) {
+      const coords = coordinatePair(value);
+      if (coords) return coords;
     }
-
-    // Check if the place query contains a Plus Code (e.g. CHW4+WWP or 7JXXCHW4+WWP)
-    const plusMatch = detectedPlace.match(/\b([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})\b/i);
-    if (plusMatch) {
-      const code = plusMatch[1];
-      const refLat = lat !== null ? lat : (atLat !== null ? atLat : 0);
-      const refLng = lng !== null ? lng : (atLng !== null ? atLng : 0);
-      if (refLat !== 0 || refLng !== 0) {
-        const decodedCode = recoverNearestPlusCode(code, refLat, refLng);
-        // If !3d/!4d exact pin was absent, plus code represents the exact rooftop / building pin
-        if (lat === null || lng === null) {
-          lat = decodedCode.latitude;
-          lng = decodedCode.longitude;
-        }
-      }
+    // A map center can disambiguate a short Plus Code, but is never itself a pin.
+    const code = place?.match(/\b([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})\b/i)?.[1];
+    const center = path.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (code && (center || code.indexOf('+') === 8)) {
+      return recoverNearestPlusCode(code, Number(center?.[1]), Number(center?.[2]));
     }
-  }
-
-  // 5. Last resort: Viewport center (@lat,lng) ONLY if no specific pin, POI, or Plus Code exists
-  if (lat === null || lng === null) {
-    if (atLat !== null && atLng !== null) {
-      lat = atLat;
-      lng = atLng;
-    }
-  }
-
-  if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) {
-    return null;
-  }
-
-  return {
-    latitude: Number(lat),
-    longitude: Number(lng),
-    detectedPlace: detectedPlace ? detectedPlace.trim() : '',
-  };
+  } catch { /* Malformed URL or incomplete percent encoding. */ }
+  return null;
 }
 
 /**

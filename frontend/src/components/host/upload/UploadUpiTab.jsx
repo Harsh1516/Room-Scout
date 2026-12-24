@@ -95,6 +95,7 @@ export function UploadUpiTab({
             </div>
 
             <input
+              data-host-field="upiId"
               type="text"
               value={formData.upiId || ''}
               onChange={handleUpiChange}
@@ -186,6 +187,7 @@ export function UploadUpiTab({
             </div>
 
             <input
+              data-host-field="payeeName"
               type="text"
               value={formData.payeeName || ''}
               onChange={handlePayeeChange}

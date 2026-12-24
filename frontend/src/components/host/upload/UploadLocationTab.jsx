@@ -17,6 +17,9 @@ export function UploadLocationTab({
 }) {
  const [activePulseStep, setActivePulseStep] = useState(1);
  const [showMap, setShowMap] = useState(false);
+ const hasPin = [formData.latitude, formData.longitude].every(
+   value => value != null && String(value).trim() && Number.isFinite(Number(value))
+ );
 
  useEffect(() => {
    const timer = setInterval(() => {
@@ -101,8 +104,9 @@ export function UploadLocationTab({
  handleImportGoogleMaps?.();
  }
  }}
- placeholder="Paste google map link"
- className={`w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
+ placeholder="Map link or coordinates"
+ aria-label="Paste a map link or coordinates"
+ className={`w-full min-h-[48px] sm:min-h-[52px] pl-3.5 sm:pl-4 ${googleMapsUrl ? 'pr-12' : 'pr-3.5'} rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
  md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
    activePulseStep === 2 ? 'ring-2 ring-emerald-500/45' : ''
@@ -112,12 +116,14 @@ export function UploadLocationTab({
  <button
  type="button"
  onClick={() => setGoogleMapsUrl('')}
- className="absolute right-2 w-4.5 h-4.5 rounded-full text-[10px] flex items-center justify-center cursor-pointer transition-colors
- max-md:bg-slate-200 max-md:text-slate-600 max-md:hover:bg-slate-300
- md:bg-slate-200 md:text-slate-600 md:hover:bg-slate-300"
- title="Clear">
-              <X className="w-3 h-3 stroke-[2.5]" />
-            </button>
+ aria-label="Clear location link"
+ title="Clear location link"
+ className="group absolute right-0 top-1/2 -translate-y-1/2 flex h-12 w-12 touch-manipulation items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-600"
+ >
+   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-700 transition-colors group-hover:bg-slate-300 group-active:bg-slate-400">
+     <X aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
+   </span>
+ </button>
  )}
  </div>
 
@@ -155,10 +161,13 @@ export function UploadLocationTab({
         );
       })()}
 
+ <p className="px-3 text-xs leading-5 text-slate-600">
+   Share a pin from Google Maps or Apple Maps, or paste latitude, longitude. Waze and OpenStreetMap links with pin coordinates also work.
+ </p>
  {/* ── CARD 2 & 3: Two-Column Map & Address Layout ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
  {/* LEFT: Satellite / Interactive Map (7 cols on lg) */}
- <div className="lg:col-span-7 flex flex-col">
+ <div data-host-field="latitude longitude" tabIndex={-1} className="lg:col-span-7 flex flex-col">
  <section className={`flex-1 rounded-2xl sm:rounded-3xl border shadow-lg overflow-hidden flex flex-col transition-colors ${
    showMap ? 'min-h-[340px] sm:min-h-[400px] md:min-h-[280px]' : 'min-h-[140px]'
  } max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-3 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
@@ -187,7 +196,7 @@ export function UploadLocationTab({
  ) : (
  <div className="w-full flex-1 flex flex-col items-center justify-center gap-3 py-5 px-4 text-center">
    <p className="text-xs sm:text-sm text-slate-500 font-medium">
-     {formData.latitude && formData.longitude
+     {hasPin
        ? `Pinned: ${formatCoordinate(formData.latitude)}, ${formatCoordinate(formData.longitude)}`
        : 'Open interactive map to pin your exact property location'}
    </p>
@@ -230,6 +239,7 @@ export function UploadLocationTab({
  {/* Street / Road Area (Multi-line with auto-wrapping) */}
  <div className="space-y-1">
  <textarea
+   data-host-field="roadArea"
  rows={2}
  required
  value={formData.roadArea || ''}
@@ -253,6 +263,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="city"
  type="text"
  required
  value={formData.city || ''}
@@ -274,6 +285,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="state"
  type="text"
  required
  value={formData.state || ''}
@@ -298,6 +310,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="pincode"
  type="text"
  required
  value={formData.pincode || ''}
@@ -342,7 +355,7 @@ export function UploadLocationTab({
  {[formData.roadArea, formData.city, formData.state].filter(Boolean).join(', ') || 'No address specified yet'}
  {formData.pincode ? ` - ${formData.pincode}` : ''}
  </span>
- {formData.latitude && formData.longitude && (
+ {hasPin && (
  <div className="mt-1 text-[11px] font-mono text-emerald-700 font-medium select-all">
  Coords: {formatCoordinate(formData.latitude)}, {formatCoordinate(formData.longitude)}
  </div>
