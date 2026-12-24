@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { InstantDialog } from '../../common/InstantDialog';
 import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 
 function getOccupantStayMonths(occ) {
@@ -106,20 +106,13 @@ export function MonthOccupantsListModal({
  : `Room ${roomDisplay}`
  : '';
 
- return createPortal(
- <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
- <div
- onClick={onClose}
- className="fixed inset-0 bg-black/20 cursor-pointer transition-opacity"
- style={{
- backdropFilter: 'blur(4px)',
- WebkitBackdropFilter: 'blur(4px)',
- }}
- />
- <div
- className="relative z-10 w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden my-auto select-none transition-all"
- onClick={(e) => e.stopPropagation()}
+ return (
+ <InstantDialog
+ label="Occupants"
+ onDismiss={onClose}
+ className="w-[calc(100%_-_1.5rem)] max-w-[390px] sm:max-w-[405px]"
  >
+ <div className="max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden select-none">
  {/* Header (matching GuestDetailsCard) */}
  <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white relative z-10">
  <h3 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
@@ -134,10 +127,10 @@ export function MonthOccupantsListModal({
  {cleanRoomName || 'Room'}{roomTypeDisplay ? ` • ${roomTypeDisplay}` : ''}
  </span>
  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
- {isLoading ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
+ {isLoading && !occupants.length ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
  </span>
  </div>
- {isLoading ? (
+ {isLoading && !occupants.length ? (
  <DotGridWaveLoader fullScreen={false} className="min-h-[220px]" />
  ) : occupants.length === 0 ? (
  <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl text-[15px] text-slate-400 space-y-1">
@@ -252,8 +245,7 @@ export function MonthOccupantsListModal({
  </div>
  )}
  </div>
- </div>,
- document.body
+ </InstantDialog>
  );
 }
 

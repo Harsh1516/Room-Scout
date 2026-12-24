@@ -234,6 +234,8 @@ export default function HostRoomCategories({
 					return (
 						<div
 							key={rowKey}
+							data-host-field={isUploadForm ? 'rooms totalRooms availableRooms' : undefined}
+							tabIndex={isUploadForm ? -1 : undefined}
 							onClick={() => {
 								if (confirmDeleteCatIdx !== null && confirmDeleteCatIdx !== index) setConfirmDeleteCatIdx(null);
 								onSelectCategoryIndex(index);

@@ -187,6 +187,11 @@ export function UploadBasicsTab({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5 md:gap-3 md:pt-3.5">
+            {fieldErrors.email && (
+              <p role="alert" tabIndex={-1} data-host-field="email" className="col-span-full text-xs font-medium text-rose-600">
+                Check your account email before submitting this listing.
+              </p>
+            )}
             {/* Host Full Name */}
             <div className="space-y-1.5">
               <div className="relative flex items-center">

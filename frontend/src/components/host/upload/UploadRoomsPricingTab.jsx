@@ -32,7 +32,7 @@ export function UploadRoomsPricingTab({
  className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
  >
  {/* ── LEFT SIDE: Room Types & Inventory (7 cols on lg) ── */}
- <div data-host-field="roomRates price rateUnit" tabIndex={-1} className="lg:col-span-7 flex flex-col space-y-4 min-w-0">
+ <div className="lg:col-span-7 flex flex-col space-y-4 min-w-0">
  {/* Mobile-Only Heading (Outside, Centered with comfortable spacing) */}
  <div className="md:hidden text-center px-1 mb-3 sm:mb-4">
  <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
@@ -49,6 +49,7 @@ export function UploadRoomsPricingTab({
  <div className="flex md:hidden items-center justify-end pb-3.5 mb-3 border-b border-slate-100">
  <button
  type="button"
+ data-host-field="roomRates price rateUnit"
  onClick={onAddCategory}
  className={addRoomTypeBtnClass}
  >
@@ -65,6 +66,7 @@ export function UploadRoomsPricingTab({
 
  <button
  type="button"
+ data-host-field="roomRates price rateUnit"
  onClick={onAddCategory}
  className={`${addRoomTypeBtnClass} absolute right-0 top-1/2 -translate-y-1/2`}
  title="Add a new room category"
@@ -75,7 +77,13 @@ export function UploadRoomsPricingTab({
  </div>
 
  {/* Render Room Categories Editor Component */}
- <div data-host-field="rooms totalRooms availableRooms" tabIndex={-1} className="w-full">
+ {fieldErrors.roomRates && !formData.roomRates?.some(rate => rate && !rate._isDraft && rate.type?.trim()) && (
+   <p role="alert" className="mb-3 text-xs font-medium text-rose-600">{fieldErrors.roomRates}</p>
+ )}
+ {fieldErrors.rooms && !formData.rooms?.some(room => room?.roomNumber?.trim()) && (
+   <p role="alert" className="mb-3 text-xs font-medium text-rose-600">Open a room category and add at least one room number.</p>
+ )}
+ <div className="w-full">
  <ErrorBoundary>
  <HostRoomCategories
  isUploadForm={true}

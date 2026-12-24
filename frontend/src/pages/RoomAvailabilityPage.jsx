@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
 import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -69,7 +69,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
   const upcomingMonths = useMemo(() => getUpcoming12Months(), []);
 
  const [selectedRoom, setSelectedRoom] = useState(null);
-  const [isGuestDetailsModalOpen, setIsGuestDetailsModalOpen] = useState(false);
+  const guestDetailsRef = useRef(null);
 
   const tab1ContainerRef = useRef(null);
   const [mobileUpperHeight, setMobileUpperHeight] = useState(375);
@@ -285,7 +285,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  useEffect(() => {
     if (isAuthenticated && user && pendingBookingIntentRef.current) {
       pendingBookingIntentRef.current = false;
-      setIsGuestDetailsModalOpen(true);
+      guestDetailsRef.current?.open();
     }
   }, [isAuthenticated, user]);
 
@@ -730,7 +730,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     fetchStayBookings,
     setStayBookings,
     setIsBookingsOpen,
-    setIsGuestDetailsModalOpen,
+    onCloseGuestDetails: () => guestDetailsRef.current?.close(),
     onLoginClick,
     pendingBookingIntentRef,
     guestName,
@@ -848,118 +848,117 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </AnimatePresence>
  </div>
 
- {/* TAB 3 (RIGHT, 3 COLS): GUEST DETAILS & CONFIRMATION (HIDDEN ONCE BOOKED & CONFIRMED) */}
- {showGuestDetailsTab && (
- <div className="hidden xl:flex xl:col-span-3 flex-col justify-center my-auto min-h-0">
- <GuestDetailsCard
- mode="user"
- selectedRoom={selectedRoom}
- formatRoomNo={formatRoomNo}
- upcomingWeek={upcomingWeek}
- selectedSlotIndices={selectedSlotIndices}
- stay={stay}
- propertyType={stay?.propertyType || stay?.type || 'PG'}
- guestName={guestName}
- setGuestName={setGuestName}
- guestPhone={guestPhone}
- setGuestPhone={setGuestPhone}
- personCount={personCount}
- setPersonCount={handlePersonCountChange}
- maxAllowedPersons={maxAllowedPersons}
- guestAadharPhoto={guestAadharPhoto}
- setGuestAadharPhoto={setGuestAadharPhoto}
- submitting={submitting}
- onSubmit={handleRequestApproval}
- isMonthly={isMonthly}
- upcomingMonths={upcomingMonths}
- selectedMonthIndices={selectedMonthIndices}
- user={user}
- pendingBooking={userPendingBookingForSelectedRoom}
- userRequestedMonths={userRequestedMonthsForRoom}
- userRequestedSlots={userRequestedSlotsForRoom}
- onCancelPendingBooking={userPendingBookingForSelectedRoom ? handleCancelPendingBooking : null}
- cancelling={cancellingPendingBooking}
- />
- </div>
- )}
-
-        {/* Native Top-Layer Modal Dialog for Guest Details */}
-        <GuestDetailsCard
-          mode="user"
-          isModal={true}
-          isOpen={isGuestDetailsModalOpen}
-          onClose={() => setIsGuestDetailsModalOpen(false)}
-          selectedRoom={selectedRoom}
-          formatRoomNo={formatRoomNo}
-          upcomingWeek={upcomingWeek}
-          selectedSlotIndices={selectedSlotIndices}
-          stay={stay}
-          propertyType={stay?.propertyType || stay?.type || 'PG'}
-          guestName={guestName}
-          setGuestName={setGuestName}
-          guestPhone={guestPhone}
-          setGuestPhone={setGuestPhone}
-          personCount={personCount}
-          setPersonCount={handlePersonCountChange}
-          maxAllowedPersons={maxAllowedPersons}
-          guestAadharPhoto={guestAadharPhoto}
-          setGuestAadharPhoto={setGuestAadharPhoto}
-          submitting={submitting}
-          onSubmit={async (e, resolvedAadharPhoto) => {
-            const res = await handleRequestApproval(e, resolvedAadharPhoto);
-            if (res !== false) {
-              setIsGuestDetailsModalOpen(false);
-            }
-          }}
-          isMonthly={isMonthly}
-          upcomingMonths={upcomingMonths}
-          selectedMonthIndices={selectedMonthIndices}
-          user={user}
-          pendingBooking={userPendingBookingForSelectedRoom}
-          userRequestedMonths={userRequestedMonthsForRoom}
-          userRequestedSlots={userRequestedSlotsForRoom}
-          onCancelPendingBooking={userPendingBookingForSelectedRoom ? handleCancelPendingBooking : null}
-          cancelling={cancellingPendingBooking}
-        />
+      <UserGuestDetails
+        ref={guestDetailsRef}
+        showInline={showGuestDetailsTab}
+        selectedRoom={selectedRoom}
+        formatRoomNo={formatRoomNo}
+        upcomingWeek={upcomingWeek}
+        selectedSlotIndices={selectedSlotIndices}
+        stay={stay}
+        propertyType={stay?.propertyType || stay?.type || 'PG'}
+        guestName={guestName}
+        setGuestName={setGuestName}
+        guestPhone={guestPhone}
+        setGuestPhone={setGuestPhone}
+        personCount={personCount}
+        setPersonCount={handlePersonCountChange}
+        maxAllowedPersons={maxAllowedPersons}
+        guestAadharPhoto={guestAadharPhoto}
+        setGuestAadharPhoto={setGuestAadharPhoto}
+        submitting={submitting}
+        onSubmit={handleRequestApproval}
+        isMonthly={isMonthly}
+        upcomingMonths={upcomingMonths}
+        selectedMonthIndices={selectedMonthIndices}
+        user={user}
+        pendingBooking={userPendingBookingForSelectedRoom}
+        userRequestedMonths={userRequestedMonthsForRoom}
+        userRequestedSlots={userRequestedSlotsForRoom}
+        onCancelPendingBooking={userPendingBookingForSelectedRoom ? handleCancelPendingBooking : null}
+        cancelling={cancellingPendingBooking}
+      />
  </div>
  </div>
  </main>
-
- {/* Fixed Bottom Footer CTA for Mobile/Tablet */}
- <footer className="xl:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] sm:bottom-[max(1.75rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)]">
-   <button
-     type="button"
-     onClick={() => setIsGuestDetailsModalOpen(true)}
-     className="relative overflow-hidden w-auto inline-flex items-center justify-between gap-4 sm:gap-5 bg-white hover:bg-zinc-50 active:bg-zinc-100 rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_14px_34px_rgba(0,0,0,0.22)] border-2 border-slate-200/85 ring-2 ring-white/60 hover:border-slate-300 cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-   >
-     {/* Left-to-right flash sweep */}
-     <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />
-
-     {/* Left: label text */}
-     <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
-       Book slot
-     </span>
-
-     {/* Right: solid black circle icon button */}
-     <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
-       <svg
-         aria-hidden="true"
-         className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white group-hover:translate-x-1 transition-transform duration-200"
-         viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         strokeWidth="2.5"
-         strokeLinecap="round"
-         strokeLinejoin="round"
-       >
-         <line x1="5" y1="12" x2="19" y2="12" />
-         <polyline points="12 5 19 12 12 19" />
-       </svg>
-     </span>
-   </button>
- </footer>
  </div>
  );
+}
+
+// Keep Book slot interactions local so the room grid and calendar stay untouched.
+function UserGuestDetails({ ref, showInline, onSubmit, ...guestProps }) {
+  const [open, setOpen] = useState(false);
+  // Match Tailwind's xl breakpoint and keep a single form and photo upload alive.
+  const [desktop] = useState(() => window.matchMedia('(min-width: 80rem)'));
+  const [inline, setInline] = useState(desktop.matches);
+
+  useEffect(() => {
+    const syncLayout = () => {
+      setInline(desktop.matches);
+      setOpen(false);
+    };
+    desktop.addEventListener('change', syncLayout);
+    return () => desktop.removeEventListener('change', syncLayout);
+  }, [desktop]);
+
+  // The booking flow can dismiss the form for sign-in and resume it afterwards.
+  useImperativeHandle(ref, () => ({
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+  }), []);
+
+  if (inline && !showInline) return null;
+
+  return (
+    <>
+      <div className="contents xl:flex xl:col-span-3 flex-col justify-center my-auto min-h-0">
+        <GuestDetailsCard
+          {...guestProps}
+          mode="user"
+          isModal={!inline}
+          isOpen={inline || open}
+          onClose={() => setOpen(false)}
+          onSubmit={async (event, photo) => {
+            const result = await onSubmit(event, photo);
+            if (result !== false) setOpen(false);
+          }}
+        />
+      </div>
+      <footer className="xl:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] sm:bottom-[max(1.75rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-24px)]">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="relative overflow-hidden w-auto inline-flex items-center justify-between gap-4 sm:gap-5 bg-white hover:bg-zinc-50 active:bg-zinc-100 rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_14px_34px_rgba(0,0,0,0.22)] border-2 border-slate-200/85 ring-2 ring-white/60 hover:border-slate-300 cursor-pointer active:scale-[0.98] touch-manipulation transition-colors group select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+        >
+          {/* Left-to-right flash sweep */}
+          <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />
+
+          {/* Left: label text */}
+          <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
+            Book slot
+          </span>
+
+          {/* Right: solid black circle icon button */}
+          <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
+            <svg
+              aria-hidden="true"
+              className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white group-hover:translate-x-1 transition-transform duration-200"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </span>
+        </button>
+      </footer>
+    </>
+  );
 }
 
 export default RoomAvailabilityPage;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, CheckCircle2, X, MapPin } from 'lucide-react';
 import { MapLocationPicker } from '../../MapLocationPicker';
 import { formatCoordinate } from '../../../utils/geoUtils';
@@ -14,18 +14,22 @@ export function UploadLocationTab({
  handleImportGoogleMaps,
  isImportingGMap,
 }) {
- const [activePulseStep, setActivePulseStep] = useState(1);
+ const mapStepsRef = useRef(null);
  const [showMap, setShowMap] = useState(false);
  const hasPin = [formData.latitude, formData.longitude].every(
    value => value != null && String(value).trim() && Number.isFinite(Number(value))
  );
 
+ // Start at 1 each time the map controls come into view. CSS handles the
+ // sequence without running a timer or re-rendering the location fields.
  useEffect(() => {
-   if (window.matchMedia('(width < 48rem), (prefers-reduced-motion: reduce)').matches) return;
-   const timer = setInterval(() => {
-     setActivePulseStep((prev) => (prev >= 3 ? 1 : prev + 1));
-   }, 950);
-   return () => clearInterval(timer);
+   const steps = mapStepsRef.current;
+   if (!steps) return;
+   const observer = new IntersectionObserver(([entry]) => {
+     steps.toggleAttribute('data-visible', entry.isIntersecting);
+   }, { rootMargin: '0px 0px -72px 0px' });
+   observer.observe(steps);
+   return () => observer.disconnect();
  }, []);
 
  return (
@@ -40,16 +44,13 @@ export function UploadLocationTab({
  max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-1.5 max-md:shadow-[0_8px_24px_-4px_rgba(14,116,144,0.07)]
  md:bg-white md:border-slate-200/90 md:p-1.5 md:shadow-black/5"
  >
- <div className="flex items-center gap-1.5 sm:gap-2 w-full">
+ <div ref={mapStepsRef} className="host-map-steps flex items-center gap-1.5 sm:gap-2 w-full">
  {/* Open Google Maps Button (Circular with authentic Google Maps original icon in center) */}
  <div className="relative shrink-0">
  <span
    aria-hidden="true"
-   className={`pointer-events-none absolute -top-1 -left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
-     activePulseStep === 1
-       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
-       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
-   }`}
+   data-step="1"
+   className="pointer-events-none absolute -top-1 -left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center bg-slate-200 text-slate-600 shadow-xs"
  >
    1
  </span>
@@ -57,9 +58,7 @@ export function UploadLocationTab({
  href="https://www.google.com/maps"
  target="_blank"
  rel="noopener noreferrer"
- className={`${circleActionSizeClass} bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs ${
-   activePulseStep === 1 ? 'ring-2 ring-emerald-500/60' : ''
- }`}
+ className={`${circleActionSizeClass} bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs`}
  title="Open Google Maps to find your location"
  aria-label="Open Google Maps"
  >
@@ -81,11 +80,8 @@ export function UploadLocationTab({
  <div className="flex-1 relative flex items-center min-w-0">
  <span
    aria-hidden="true"
-   className={`pointer-events-none absolute -top-1 left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
-     activePulseStep === 2
-       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
-       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
-   }`}
+   data-step="2"
+   className="pointer-events-none absolute -top-1 left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center bg-slate-200 text-slate-600 shadow-xs"
  >
    2
  </span>
@@ -103,9 +99,7 @@ export function UploadLocationTab({
  aria-label="Paste a map link or coordinates"
  className={`w-full min-h-[48px] sm:min-h-[52px] pl-3.5 sm:pl-4 ${googleMapsUrl ? 'pr-12' : 'pr-3.5'} rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
- md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
-   activePulseStep === 2 ? 'ring-2 ring-emerald-500/45' : ''
- }`}
+ md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A]`}
  />
  {googleMapsUrl && (
  <button
@@ -126,11 +120,8 @@ export function UploadLocationTab({
  <div className="relative shrink-0">
  <span
    aria-hidden="true"
-   className={`pointer-events-none absolute -top-1 -right-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
-     activePulseStep === 3
-       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
-       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
-   }`}
+   data-step="3"
+   className="pointer-events-none absolute -top-1 -right-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center bg-slate-200 text-slate-600 shadow-xs"
  >
    3
  </span>
@@ -138,9 +129,7 @@ export function UploadLocationTab({
  type="button"
  onClick={handleImportGoogleMaps}
  disabled={isImportingGMap || !googleMapsUrl?.trim()}
- className={`${circleActionSizeClass} max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed ${
-   activePulseStep === 3 ? 'ring-2 ring-emerald-500/60' : ''
- }`}
+ className={`${circleActionSizeClass} max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed`}
  title="Import location coordinates and address"
  aria-label="Import location"
  >

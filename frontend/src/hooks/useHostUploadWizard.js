@@ -45,37 +45,50 @@ function revealHostField(section, field) {
     const card = document.getElementById(id);
     const body = card?.querySelector('[data-host-scroll]');
     if (!body) return stop();
-    const target = body.querySelector(`[data-host-field~="${field}"]`) || body;
+    // Some controls (e.g. Add Room Type) have separate phone and desktop versions.
+    const targets = body.querySelectorAll(`[data-host-field~="${field}"]`);
+    const target = Array.from(targets).find(el => el.getClientRects().length) || body;
     const anchor = document.getElementById(`${id}-anchor`) || card;
     const pageStart = window.scrollY;
-    // A pinned card can be behind the next one. Recover the field's normal
-    // document position from the anchor and its offset within the card.
-    if (getComputedStyle(body).overflowY === 'visible') {
-      stop();
-      const fieldOffset = target.getBoundingClientRect().top - card.getBoundingClientRect().top;
-      const top = pageStart + anchor.getBoundingClientRect().top + Math.max(0, fieldOffset - 96);
-      window.scrollTo({ top, behavior: 'instant' });
-      target.focus({ preventScroll: true });
-      return;
-    }
     const bodyStart = body.scrollTop;
-    const offset = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    const pageEnd = Math.max(0, Math.min(pageStart + anchor.getBoundingClientRect().top,
-      document.documentElement.scrollHeight - window.innerHeight));
-    const bodyEnd = target === body ? 0 : Math.max(0, Math.min(bodyStart + offset - 80,
-      body.scrollHeight - body.clientHeight));
+    const targetRect = target.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const cardStart = pageStart + anchor.getBoundingClientRect().top;
+    const pageMax = document.documentElement.scrollHeight - window.innerHeight;
+    const pageOnly = getComputedStyle(body).overflowY === 'visible';
+    let pageEnd = cardStart;
+    let bodyEnd = bodyStart;
+
+    if (pageOnly) {
+      // The card may be pinned behind a later one. Measure relative to its
+      // normal anchor, and don't pull the next card over short sections.
+      const fieldOffset = targetRect.top - cardRect.top;
+      const focusTop = Math.max(96, (window.innerHeight - targetRect.height) / 3);
+      const overflow = Math.max(0, cardRect.height - window.innerHeight);
+      pageEnd += Math.min(overflow, Math.max(0, fieldOffset - focusTop));
+    } else {
+      const offset = targetRect.top - body.getBoundingClientRect().top;
+      bodyEnd = target === body ? 0 : Math.max(0, Math.min(bodyStart + offset - 80,
+        body.scrollHeight - body.clientHeight));
+    }
+    pageEnd = Math.max(0, Math.min(pageEnd, pageMax));
     const distance = Math.max(Math.abs(pageEnd - pageStart), Math.abs(bodyEnd - bodyStart));
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = reduced || distance < 2 ? 0 : Math.min(950, 320 + 9 * Math.sqrt(distance));
 
-    // Drive the sticky page and its inner scroller together with one ease-in/out curve.
+    // One interruptible easing curve for the page and any desktop inner scroll.
+    // All layout measurements stay outside the animation loop.
     const frame = (now) => {
       if (signal.aborted) return;
       if (!target.isConnected) return stop();
       const t = duration ? Math.min(1, (now - start) / duration) : 1;
       const progress = t * t * (3 - 2 * t);
-      window.scrollTo({ top: pageStart + (pageEnd - pageStart) * progress, behavior: 'instant' });
-      body.scrollTo({ top: bodyStart + (bodyEnd - bodyStart) * progress, behavior: 'instant' });
+      if (pageEnd !== pageStart) {
+        window.scrollTo({ top: pageStart + (pageEnd - pageStart) * progress, behavior: 'instant' });
+      }
+      if (bodyEnd !== bodyStart) {
+        body.scrollTo({ top: bodyStart + (bodyEnd - bodyStart) * progress, behavior: 'instant' });
+      }
       if (t < 1) {
         requestAnimationFrame(frame);
         return;
@@ -96,8 +109,7 @@ export function useHostUploadWizard({
   updateUserSession,
   navigate,
   location,
-  activeStep,
-  setActiveStep,
+  activeStepRef,
   formData,
   setFormData,
   googleMapsUrl,
@@ -152,6 +164,7 @@ export function useHostUploadWizard({
   // Window unload listener to flush draft and prevent accidental loss on refresh
   useEffect(() => {
     const handleBeforeUnload = (e) => {
+      const activeStep = activeStepRef.current;
       saveDraftToStorage(formData, activeStep, googleMapsUrl, user);
       if (Array.isArray(formData.images) && formData.images.length > 0) {
         saveImagesToIndexedDB(formData.images);
@@ -174,7 +187,7 @@ export function useHostUploadWizard({
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [formData, activeStep, googleMapsUrl, user]);  // Hydrate user profile defaults if user is loaded and ensure cross-tenant sanitization
+  }, [formData, activeStepRef, googleMapsUrl, user]);  // Hydrate user profile defaults if user is loaded and ensure cross-tenant sanitization
   const lastHydratedUserIdRef = useRef(user?.email || '');
   useEffect(() => {
     const currentEmail = (user?.email || '').trim().toLowerCase();
@@ -366,7 +379,7 @@ export function useHostUploadWizard({
 
             const preservedStep = (currentDraft?.activeStep && Number(currentDraft.activeStep) >= 1)
               ? Number(currentDraft.activeStep)
-              : activeStep;
+              : activeStepRef.current;
             saveDraftToStorage(updated, preservedStep, googleMapsUrl, user);
             return updated;
           });
@@ -377,7 +390,7 @@ export function useHostUploadWizard({
           setHasUploadedProperty(false);
           const currentDraft = loadDraftFromStorage(user);
           if (!currentDraft) {
-            setActiveStep(1);
+            activeStepRef.current = 1;
             setFormData((prev) => {
               const prevEmail = (prev.email || '').trim().toLowerCase();
               if ((prevEmail && prevEmail !== targetEmail) || prev._id || prev.id || prev.propertyName) {
@@ -424,7 +437,7 @@ export function useHostUploadWizard({
     return () => {
       isMounted = false;
     };
-  }, [user?.email, user?._id, user?.hasProperty, location.state, navigate]);
+  }, [user?.email, user?._id, user?.hasProperty, location.state, navigate, activeStepRef]);
 
 
   const validateStep = (stepNumber, shouldSetErrors = true) => {
@@ -445,7 +458,7 @@ export function useHostUploadWizard({
 
   const reportError = ({ field, message, summary }) => {
     const [step, section] = uploadSections.find(([, , fields]) => fields.includes(field)) || [1, 1];
-    setActiveStep(step);
+    activeStepRef.current = step;
     setFieldErrors({ [field]: message });
     toast.error(summary || message, 'host-upload');
     stopReveal.current?.();
@@ -455,7 +468,7 @@ export function useHostUploadWizard({
   const handleSelectStep = (targetStepId) => {
     if (targetStepId <= 5) {
       setFieldErrors({});
-      setActiveStep(targetStepId);
+      activeStepRef.current = targetStepId;
       scrollToUploadSection(targetStepId);
       return;
     }
@@ -470,7 +483,7 @@ export function useHostUploadWizard({
     }
 
     setFieldErrors({});
-    setActiveStep(6);
+    activeStepRef.current = 6;
     scrollToUploadSection(6);
   };
 
@@ -521,7 +534,7 @@ export function useHostUploadWizard({
 
     if (hasChanges) {
       setFormData(workingData);
-      saveDraftToStorage(workingData, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(workingData, activeStepRef.current, googleMapsUrl, user);
     }
 
     const cleanHostPhone = (workingData.phone || '').trim().replace(/\D/g, '');

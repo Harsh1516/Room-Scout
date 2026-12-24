@@ -25,6 +25,7 @@ const SHOWCASE_PHOTO_CONFIG = [
 
 export function UploadPhotosTab({
   formData,
+  fieldErrors = {},
   setFormData,
   fileInputRef,
   onFileUpload,
@@ -122,6 +123,10 @@ export function UploadPhotosTab({
               </span>
             </div>
           </div>
+
+          {fieldErrors.images && !imagesList.length && (
+            <p role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.images}</p>
+          )}
 
           {/* ── PHOTO GRID: 1 Full-Width Cover + 3 Specific View Slots in One Row ── */}
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -244,6 +249,7 @@ export function UploadPhotosTab({
 
                   <button
                     type="button"
+                    data-host-field={isCover ? 'images' : undefined}
                     onClick={() => slotInputRefs.current[i]?.click()}
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -370,6 +376,7 @@ export function UploadPhotosTab({
             <div className="relative flex items-center">
               <input
                 type="url"
+                data-host-field="instagramVideoUrl"
                 value={formData.instagramVideoUrl || ''}
                 onChange={(e) => setFormData({ ...formData, instagramVideoUrl: e.target.value })}
                 placeholder="Instagram Reel or YouTube video walkthrough link..."

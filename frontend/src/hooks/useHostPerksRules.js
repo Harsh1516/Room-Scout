@@ -4,7 +4,7 @@ import { saveDraftToStorage } from '../utils/hostDraftStorage';
 export function useHostPerksRules({
   formData,
   setFormData,
-  activeStep,
+  activeStepRef,
   googleMapsUrl,
   user,
   showToast = () => {},
@@ -29,7 +29,7 @@ export function useHostPerksRules({
         facilities: updated,
         amenities: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
     setNewFacilityInput('');
@@ -46,7 +46,7 @@ export function useHostPerksRules({
         facilities: updated,
         amenities: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
   };
@@ -67,7 +67,7 @@ export function useHostPerksRules({
         ...prev,
         rules: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
     setNewRuleInput('');
@@ -82,7 +82,7 @@ export function useHostPerksRules({
         ...prev,
         rules: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
   };
@@ -100,7 +100,7 @@ export function useHostPerksRules({
         facilities: updated,
         amenities: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
   };
@@ -116,7 +116,7 @@ export function useHostPerksRules({
         ...prev,
         rules: updated,
       };
-      saveDraftToStorage(next, activeStep, googleMapsUrl, user);
+      saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user);
       return next;
     });
   };

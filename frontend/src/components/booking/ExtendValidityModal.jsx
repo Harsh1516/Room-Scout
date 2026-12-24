@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { InstantDialog } from '../common/InstantDialog';
 import { X, QrCode, ShieldCheck, Copy, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { bookingsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
@@ -61,15 +61,6 @@ export function ExtendValidityModal({
       signal.cancelled = true;
     };
   }, [isOpen, bookingId, booking?.roomNumber, fetchInfo]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKey = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, submitting, onClose]);
 
   if (!isOpen || !booking || typeof document === 'undefined') return null;
 
@@ -133,19 +124,15 @@ export function ExtendValidityModal({
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-black/45"
-      style={{
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
-      }}
-      onClick={() => !submitting && onClose()}
+  return (
+    <InstantDialog
+      label="Extend validity"
+      onDismiss={onClose}
+      busy={submitting}
+      className="w-[calc(100%_-_2rem)] max-w-md"
+      backdrop="backdrop:bg-black/45 backdrop:backdrop-blur-[6px]"
     >
-      <div
-        className="w-full max-w-md rounded-[28px] bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col select-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full rounded-[28px] bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col select-none">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#faf8f4]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -335,8 +322,7 @@ export function ExtendValidityModal({
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </InstantDialog>
   );
 }
 

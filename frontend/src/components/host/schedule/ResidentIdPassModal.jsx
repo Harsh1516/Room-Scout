@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom';
+import { InstantDialog } from '../../common/InstantDialog';
 import { ExternalLink, Image as ImageIcon } from 'lucide-react';
 import { computeDuration, formatBookedMonths, formatEntryPassCode, formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 import { getBookingPaymentLedger } from '../../../utils/bookingExtension';
@@ -292,20 +292,14 @@ export function ResidentIdPassModal({
 
  if (typeof document === 'undefined') return null;
 
- return createPortal(
- <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
- <div
- onClick={() => !isUpdatingSlot && handleCloseOccupantModal()}
- className="fixed inset-0 bg-black/20 cursor-pointer transition-opacity"
- style={{
- backdropFilter: 'blur(4px)',
- WebkitBackdropFilter: 'blur(4px)',
- }}
- />
- <div
- className="relative z-10 w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden my-auto select-none transition-all"
- onClick={(e) => e.stopPropagation()}
+ return (
+ <InstantDialog
+ label={isPendingApproval ? 'Booking Request Pass' : 'Resident ID Pass'}
+ onDismiss={handleCloseOccupantModal}
+ busy={isUpdatingSlot || isSavingModalOccupant}
+ className="w-[calc(100%_-_1.5rem)] max-w-[390px] sm:max-w-[405px]"
  >
+ <div className="max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden select-none">
  {/* Header matching GuestDetailsCard */}
  <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white relative z-10">
  <h3 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
@@ -648,11 +642,11 @@ export function ResidentIdPassModal({
  </div>
 
  <AadharPhotoLightbox
+ useTopLayer
  previewUrl={previewUrl}
  errorMessage={errorMessage}
  onClose={closeAadharLightbox}
  />
- </div>,
- document.body
+ </InstantDialog>
  );
 }

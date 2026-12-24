@@ -1,13 +1,10 @@
-import React, { useState, useMemo, lazy, Suspense, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getOccupantsForRoomInMonth } from '../../../utils/dateUtils';
 import { MonthlyScheduleGrid } from './MonthlyScheduleGrid';
 import { NightlyScheduleGrid } from './NightlyScheduleGrid';
-import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 
-const MonthOccupantsListModal = lazy(() =>
- import('./MonthOccupantsListModal').then((m) => ({ default: m.MonthOccupantsListModal }))
-);
+import { MonthOccupantsListModal } from './MonthOccupantsListModal';
 
 const extractDateKey = (val) => {
  if (!val) return '';
@@ -843,9 +840,8 @@ export function HostScheduleCalendar({
                   />
                 )}
 
- {/* Occupants List Modal (Loaded on-demand when either a month card or date is selected) */}
+ {/* Occupants List Modal */}
  {Boolean(activeOccupantsModalData) && (
- <Suspense fallback={<DotGridWaveLoader />}>
  <MonthOccupantsListModal
  monthData={activeOccupantsModalData}
  roomDisplay={roomDisplay}
@@ -884,7 +880,6 @@ export function HostScheduleCalendar({
  }
  }}
  />
- </Suspense>
  )}
  </div>
  </div>

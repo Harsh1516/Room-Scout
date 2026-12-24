@@ -1,5 +1,4 @@
-import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useMemo, useEffect } from 'react';
 import { bookingsAPI } from '../../services/api';
 import {
  groupDaysByMonth,
@@ -12,13 +11,10 @@ import {
 import { HostScheduleCalendar } from './schedule/HostScheduleCalendar';
 import { HostOccupantsList } from './schedule/HostOccupantsList';
 import { GuestDetailsCard } from '../booking/GuestDetailsCard';
-import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { useWeeklySlotActions } from './schedule/useWeeklySlotActions';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 
-const ResidentIdPassModal = lazy(() =>
- import('./schedule/ResidentIdPassModal').then((m) => ({ default: m.ResidentIdPassModal }))
-);
+import { ResidentIdPassModal } from './schedule/ResidentIdPassModal';
 
 export default function HostWeeklySlotSchedule({
  selectedRoomCard,
@@ -507,7 +503,7 @@ export default function HostWeeklySlotSchedule({
  return (
  <div className="w-full flex flex-col justify-center my-auto">
  <div className="grid grid-cols-1 xl:grid-cols-8 gap-gutter-desktop items-start xl:items-start">
- <motion.div layout="position" transition={{ layout: { duration: 0.36, ease: [0.25, 1, 0.5, 1] } }} className="xl:col-span-5 w-full flex flex-col justify-center items-center my-auto min-h-0">
+ <div className="xl:col-span-5 w-full flex flex-col justify-center items-center my-auto min-h-0">
  <HostScheduleCalendar
  isMonthly={isMonthly}
  isPropertyApproved={isPropertyApproved}
@@ -543,22 +539,11 @@ export default function HostWeeklySlotSchedule({
  onClearBookedGuest={onClearBookedGuest}
  onOpenAddGuestModal={() => setIsAddGuestModalOpen(true)}
  />
- </motion.div>
+ </div>
 
  <div id="room-occupants-section" className="hidden xl:block xl:col-span-3 w-full relative">
- <AnimatePresence mode="wait" initial={false}>
  {activeRightPanelTab === 'guest' ? (
- <motion.div
- key="guest-form-panel"
- initial={{ opacity: 0, y: -10 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, y: 6 }}
- transition={{
- duration: 0.14,
- ease: 'easeOut',
- }}
- className="w-full"
- >
+ <div className="w-full">
  <GuestDetailsCard
  mode="host"
  isPropertyApproved={isPropertyApproved}
@@ -597,19 +582,9 @@ export default function HostWeeklySlotSchedule({
  if (onClearRequestedBooking) onClearRequestedBooking();
  }}
  />
- </motion.div>
+ </div>
  ) : (
- <motion.div
- key="occupants-list-panel"
- initial={{ opacity: 0, y: -10 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, y: 6 }}
- transition={{
- duration: 0.14,
- ease: 'easeOut',
- }}
- className="w-full"
- >
+ <div className="w-full">
  <HostOccupantsList
  roomDisplay={roomDisplay}
  roomOccupantsList={roomOccupantsList}
@@ -624,9 +599,8 @@ export default function HostWeeklySlotSchedule({
  onAddGuestClick={() => setActiveRightPanelTab('guest')}
  onGoBackToVisited={onGoBackToVisited}
  />
- </motion.div>
+ </div>
  )}
- </AnimatePresence>
  </div>
  </div>
 
@@ -677,7 +651,6 @@ export default function HostWeeklySlotSchedule({
  />
 
  {selectedOccupantForModal && (
- <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -705,7 +678,6 @@ export default function HostWeeklySlotSchedule({
  handleRemoveOccupant={handleRemoveOccupant}
  handleStartEditFromModal={handleStartEditFromModal}
  />
- </Suspense>
  )}
  </div>
  );

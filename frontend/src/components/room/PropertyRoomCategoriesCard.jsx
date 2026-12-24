@@ -263,18 +263,17 @@ export function PropertyRoomCategoriesCard({
           </ul>
         </div>
 
-        {/* 2. A little gap and Check room availability button matching previous See Room layout with balanced height */}
         <div className="pt-1.5 sm:pt-2">
           <button
             type="button"
             onClick={() => onNavigateToRooms?.(hasRoomRates ? activeRateObj?.type : undefined)}
-            className="relative overflow-hidden w-full flex items-center justify-between gap-3 bg-white rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-xl shadow-black/30 border-2 border-white/60 ring-2 ring-white/30 hover:border-white/80 hover:ring-white/45 backdrop-blur-md cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="relative isolate overflow-hidden w-full flex items-center justify-between gap-3 bg-[#36D399] hover:bg-[#47DDA5] active:bg-[#24BD86] rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-lg shadow-black/25 border-2 border-[#76E6B8] hover:border-emerald-200 cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
           >
             {/* Left-to-right flash sweep */}
-            <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />
+            <span aria-hidden="true" className="button-flash-sweep pointer-events-none mix-blend-soft-light motion-reduce:animate-none" />
 
             {/* Left: label text */}
-            <span className="relative z-10 text-[16px] sm:text-lg font-bold text-zinc-900 select-none text-left leading-tight">
+            <span className="relative z-10 text-[16px] sm:text-lg font-bold text-[#05291F] select-none text-left leading-tight">
               Check room availability
             </span>
 
@@ -282,7 +281,7 @@ export function PropertyRoomCategoriesCard({
             <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
               <svg
                 aria-hidden="true"
-                className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white group-hover:translate-x-1 transition-transform duration-200"
+                className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#76E6B8] group-hover:translate-x-1 transition-transform duration-200"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

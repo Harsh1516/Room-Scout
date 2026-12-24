@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { InstantDialog } from './common/InstantDialog';
 import { useNavigate } from 'react-router-dom';
 import { useBookings } from '../context/BookingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -252,238 +252,202 @@ export function BookedPlacesDrawer({ onLoginClick }) {
     navigate(`/booking/${encodeURIComponent(bookingIdentifier)}`);
   };
 
-  // Close smoothly on Escape key press (delete confirm first, then drawer)
-  useEffect(() => {
-    if (!isBookingsOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (bookingToDelete) {
-          setBookingToDelete(null);
-        } else {
-          setIsBookingsOpen(false);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBookingsOpen, setIsBookingsOpen, bookingToDelete]);
-
   return (
     <>
-      <AnimatePresence>
-        {isBookingsOpen && (
-          <div className="fixed inset-0 z-[9999] overflow-hidden">
-            {/* Backdrop */}
-            <motion.div
-              key="bookings-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className="absolute inset-0 bg-[#121418]/60 backdrop-blur-xs cursor-pointer"
-              onClick={() => setIsBookingsOpen(false)}
-            />
+      {isBookingsOpen && (
+        <InstantDialog
+          label="Booked Places"
+          position="right"
+          onDismiss={() => setIsBookingsOpen(false)}
+          className="w-80 sm:w-88 max-w-[calc(100vw-24px)]"
+          backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+        >
+          <div className="flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] select-none rounded-[28px] sm:rounded-[32px] overflow-hidden">
+            {/* Header: Centered Booked Places title */}
+            <div className="flex items-center justify-center px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
+              <h2 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+                Booked Places
+              </h2>
+            </div>
 
-            {/* Floating Panel positioned at top-right with height fitting reservations list */}
-            <div className="fixed top-2.5 sm:top-5 right-2.5 sm:right-6 pointer-events-none z-10 max-w-[calc(100vw-20px)]">
-              <motion.div
-                key="bookings-drawer-panel"
-                initial={{ opacity: 0, x: 28, scale: 0.98 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 28, scale: 0.98 }}
-                transition={{
-                  duration: 0.28,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="pointer-events-auto w-80 sm:w-88 max-w-[calc(100vw-24px)] flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
-              >
-                {/* Header: Centered Booked Places title */}
-                <div className="flex items-center justify-center px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
-                  <h2 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
-                    Booked Places
-                  </h2>
+            {/* List of Reservations */}
+            <div className="overflow-y-auto p-3.5 space-y-3.5">
+              {!isAuthenticated ? (
+                <div className="flex flex-col items-center justify-center text-center py-16 gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a3 3 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700">Sign in to view bookings</p>
+                    <p className="text-xs text-slate-400 mt-1">Your confirmed reservations appear here.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBookingsOpen(false);
+                      if (onLoginClick) onLoginClick();
+                    }}
+                    className="min-h-[38px] text-xs font-semibold px-5 py-2 rounded-full bg-black hover:bg-slate-900 text-white transition-all cursor-pointer inline-flex items-center justify-center active:scale-95 shadow-xs"
+                  >
+                    Sign In
+                  </button>
                 </div>
+              ) : bookings.length > 0 ? (
+                bookings.map((item, idx) => {
+                  const status = getStatusMeta(item.status, item);
+                  const img =
+                    item.stayImage ||
+                    (typeof item.stayId === 'object' && (item.stayId?.image || item.stayId?.images?.[0])) ||
+                    item.image ||
+                    (Array.isArray(item.images) && item.images[0]) ||
+                    null;
 
-                {/* List of Reservations */}
-                <div className="overflow-y-auto p-3.5 space-y-3.5">
-                  {!isAuthenticated ? (
-                    <div className="flex flex-col items-center justify-center text-center py-16 gap-4">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a3 3 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-700">Sign in to view bookings</p>
-                        <p className="text-xs text-slate-400 mt-1">Your confirmed reservations appear here.</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsBookingsOpen(false);
-                          if (onLoginClick) onLoginClick();
-                        }}
-                        className="min-h-[38px] text-xs font-semibold px-5 py-2 rounded-full bg-black hover:bg-slate-900 text-white transition-all cursor-pointer inline-flex items-center justify-center active:scale-95 shadow-xs"
-                      >
-                        Sign In
-                      </button>
-                    </div>
-                  ) : bookings.length > 0 ? (
-                    bookings.map((item, idx) => {
-                      const status = getStatusMeta(item.status, item);
-                      const img =
-                        item.stayImage ||
-                        (typeof item.stayId === 'object' && (item.stayId?.image || item.stayId?.images?.[0])) ||
-                        item.image ||
-                        (Array.isArray(item.images) && item.images[0]) ||
-                        null;
+                  const displayTitle =
+                    item.stayTitle && item.stayTitle !== 'Host Room Stay' && item.stayTitle !== 'Host Stay'
+                      ? item.stayTitle
+                      : typeof item.stayId === 'object' && item.stayId?.title
+                      ? item.stayId.title
+                      : item.propertyName || item.title || 'Stay';
 
-                      const displayTitle =
-                        item.stayTitle && item.stayTitle !== 'Host Room Stay' && item.stayTitle !== 'Host Stay'
-                          ? item.stayTitle
-                          : typeof item.stayId === 'object' && item.stayId?.title
-                          ? item.stayId.title
-                          : item.propertyName || item.title || 'Stay';
+                  const totalAmount = item.totalAmount || item.amount || 0;
+                  const extendInfo = getExtendValidityInfo(item);
 
-                      const totalAmount = item.totalAmount || item.amount || 0;
-                      const extendInfo = getExtendValidityInfo(item);
-
-                      return (
-                        <div
-                          key={item._id || item.bookingReferenceId || idx}
-                          className="rounded-2xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
-                        >
-                          {/* 1. Status on top occupying full width of card */}
-                          <div className={`w-full px-3.5 py-2 flex items-center justify-between text-xs font-semibold border-b ${status.barBg} ${status.barBorder}`}>
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`} />
-                              <span className={`text-[12px] font-bold ${status.text} truncate`}>
-                                {status.label}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              {status.type === 'approved' && item.paymentDeadline && (
-                                <LivePaymentTimer deadline={item.paymentDeadline} />
-                              )}
-                              {(status.type === 'completed' || status.type === 'rejected' || status.type === 'cancelled' || status.type === 'expired' || String(item.status || '').toUpperCase() === 'CHECKED_OUT') && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setBookingToDelete(item);
-                                  }}
-                                  className="w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  title="Remove reservation"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                  </svg>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* 2. Then photo of stay */}
-                          <div
-                            className="relative w-full aspect-[16/10] overflow-hidden bg-slate-100 cursor-pointer group"
-                            onClick={() => handleOpenBookingDetails(item)}
-                          >
-                            {img ? (
-                              <img
-                                decoding="async"
-                                loading="lazy"
-                                src={getOptimizedImageUrl(img, 480)}
-                                alt={displayTitle}
-                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-1.5">
-                                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
-                                </svg>
-                                <span className="text-[11px] font-medium text-slate-400">Photo unavailable</span>
-                              </div>
-                            )}
-
-                            {/* Stay title overlay on photo */}
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 pt-6 pointer-events-none">
-                              <p className="text-white text-[13px] font-bold leading-snug truncate drop-shadow-xs">
-                                {displayTitle}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* 3. Price on bottom left, actions on bottom right */}
-                          <div className="w-full px-4 py-3 flex items-center justify-between gap-2 bg-white border-t border-slate-100 flex-wrap">
-                            <div className="flex flex-col min-w-0">
-                              <span className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-slate-400 leading-none">
-                                Price
-                              </span>
-                              <span className="text-[16px] sm:text-[17px] font-extrabold text-[#1f1b16] tracking-tight leading-tight mt-1">
-                                ₹{Number(totalAmount).toLocaleString('en-IN')}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0 ml-auto">
-                              {extendInfo.isExtensionPending ? (
-                                <span className="px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-semibold whitespace-nowrap">
-                                  Extending · Verifying UTR
-                                </span>
-                              ) : extendInfo.showButton ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setExtendBookingTarget(item);
-                                  }}
-                                  className={`min-h-[44px] h-[46px] px-3.5 rounded-full text-xs font-bold tracking-tight transition-all shadow-xs flex flex-col items-center justify-center leading-tight cursor-pointer shrink-0 active:scale-95 ${
-                                    extendInfo.isLastDay
-                                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                                  }`}
-                                  title="Pay & submit 12-digit UTR to extend for next month"
-                                >
-                                  <span>Extend Validity</span>
-                                  {extendInfo.countdownLabel && (
-                                    <span className="text-[9.5px] font-semibold opacity-90">
-                                      {extendInfo.countdownLabel}
-                                    </span>
-                                  )}
-                                </button>
-                              ) : null}
-
-                              <button
-                                type="button"
-                                onClick={() => handleOpenBookingDetails(item)}
-                                className="min-h-[44px] h-[46px] px-6 rounded-full bg-[#1f1b16] hover:bg-[#0f766e] active:scale-95 text-white text-[15px] sm:text-[16px] font-bold tracking-tight transition-all shadow-xs flex items-center justify-center cursor-pointer shrink-0"
-                              >
-                                View
-                              </button>
-                            </div>
-                          </div>
+                  return (
+                    <div
+                      key={item._id || item.bookingReferenceId || idx}
+                      className="rounded-2xl border border-slate-200/90 bg-white shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
+                    >
+                      {/* 1. Status on top occupying full width of card */}
+                      <div className={`w-full px-3.5 py-2 flex items-center justify-between text-xs font-semibold border-b ${status.barBg} ${status.barBorder}`}>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`} />
+                          <span className={`text-[12px] font-bold ${status.text} truncate`}>
+                            {status.label}
+                          </span>
                         </div>
-                      );
-                    })
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-center py-16 gap-3">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a3 3 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" />
-                        </svg>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {status.type === 'approved' && item.paymentDeadline && (
+                            <LivePaymentTimer deadline={item.paymentDeadline} />
+                          )}
+                          {(status.type === 'completed' || status.type === 'rejected' || status.type === 'cancelled' || status.type === 'expired' || String(item.status || '').toUpperCase() === 'CHECKED_OUT') && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setBookingToDelete(item);
+                              }}
+                              className="w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Remove reservation"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-700">No bookings yet</p>
-                        <p className="text-xs text-slate-400 mt-1">Your reservations will appear here.</p>
+
+                      {/* 2. Then photo of stay */}
+                      <div
+                        className="relative w-full aspect-[16/10] overflow-hidden bg-slate-100 cursor-pointer group"
+                        onClick={() => handleOpenBookingDetails(item)}
+                      >
+                        {img ? (
+                          <img
+                            decoding="async"
+                            loading="lazy"
+                            src={getOptimizedImageUrl(img, 480)}
+                            alt={displayTitle}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-1.5">
+                            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
+                            </svg>
+                            <span className="text-[11px] font-medium text-slate-400">Photo unavailable</span>
+                          </div>
+                        )}
+
+                        {/* Stay title overlay on photo */}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 pt-6 pointer-events-none">
+                          <p className="text-white text-[13px] font-bold leading-snug truncate drop-shadow-xs">
+                            {displayTitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* 3. Price on bottom left, actions on bottom right */}
+                      <div className="w-full px-4 py-3 flex items-center justify-between gap-2 bg-white border-t border-slate-100 flex-wrap">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-slate-400 leading-none">
+                            Price
+                          </span>
+                          <span className="text-[16px] sm:text-[17px] font-extrabold text-[#1f1b16] tracking-tight leading-tight mt-1">
+                            ₹{Number(totalAmount).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 ml-auto">
+                          {extendInfo.isExtensionPending ? (
+                            <span className="px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-semibold whitespace-nowrap">
+                              Extending · Verifying UTR
+                            </span>
+                          ) : extendInfo.showButton ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExtendBookingTarget(item);
+                              }}
+                              className={`min-h-[44px] h-[46px] px-3.5 rounded-full text-xs font-bold tracking-tight transition-all shadow-xs flex flex-col items-center justify-center leading-tight cursor-pointer shrink-0 active:scale-95 ${
+                                extendInfo.isLastDay
+                                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                              }`}
+                              title="Pay & submit 12-digit UTR to extend for next month"
+                            >
+                              <span>Extend Validity</span>
+                              {extendInfo.countdownLabel && (
+                                <span className="text-[9.5px] font-semibold opacity-90">
+                                  {extendInfo.countdownLabel}
+                                </span>
+                              )}
+                            </button>
+                          ) : null}
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenBookingDetails(item)}
+                            className="min-h-[44px] h-[46px] px-6 rounded-full bg-[#1f1b16] hover:bg-[#0f766e] active:scale-95 text-white text-[15px] sm:text-[16px] font-bold tracking-tight transition-all shadow-xs flex items-center justify-center cursor-pointer shrink-0"
+                          >
+                            View
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  )}
+                  );
+                })
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center py-16 gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a3 3 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700">No bookings yet</p>
+                    <p className="text-xs text-slate-400 mt-1">Your reservations will appear here.</p>
+                  </div>
                 </div>
-              </motion.div>
+              )}
             </div>
           </div>
-        )}
-      </AnimatePresence>
+        </InstantDialog>
+      )}
 
       {/* Extend Validity QR & UTR Modal */}
       <ExtendValidityModal
@@ -494,14 +458,14 @@ export function BookedPlacesDrawer({ onLoginClick }) {
 
       {/* Remove Booking Confirmation Modal */}
       {bookingToDelete && (
-        <div
-          className="fixed inset-0 z-[10003] flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-150"
-          onClick={() => !isDeleting && setBookingToDelete(null)}
+        <InstantDialog
+          label="Remove Booking"
+          busy={isDeleting}
+          onDismiss={() => setBookingToDelete(null)}
+          className="w-[calc(100%_-_2rem)] max-w-sm"
+          backdrop="backdrop:bg-black/60"
         >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 select-none"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl select-none">
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600 shrink-0">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -565,7 +529,7 @@ export function BookedPlacesDrawer({ onLoginClick }) {
               </button>
             </div>
           </div>
-        </div>
+        </InstantDialog>
       )}
     </>
   );

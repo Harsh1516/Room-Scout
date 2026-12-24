@@ -1,6 +1,6 @@
 import { getSocket } from '../../services/socket';
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { InstantDialog } from '../common/InstantDialog';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Upload } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -137,18 +137,6 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
  const [isOpen, setIsOpen] = useState(false);
  const [activeCategories, setActiveCategories] = useState(ALL_CATEGORIES);
  const [typeCounts, setTypeCounts] = useState({});
-
- // Close smoothly on Escape key press (matching WishlistDrawer)
- useEffect(() => {
- if (!isOpen) return;
- const handleKeyDown = (e) => {
- if (e.key === 'Escape') {
- setIsOpen(false);
- }
- };
- window.addEventListener('keydown', handleKeyDown);
- return () => window.removeEventListener('keydown', handleKeyDown);
- }, [isOpen]);
 
  useEffect(() => {
     window.dispatchEvent(new CustomEvent('leftpanel:toggle', { detail: { open: isOpen } }));
@@ -331,47 +319,25 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
  }
  };
 
+ if (!isOpen) return null;
  return (
- <>
- {/* ── Collapsed Toggle Handle replaced by Navbar Leftmost Stays Button ── */}
+  <InstantDialog
+    label="Properties"
+    position="left"
+    onDismiss={() => setIsOpen(false)}
+    className="w-80 sm:w-88 max-w-[calc(100vw-24px)]"
+    backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+  >
+    <div className="flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] select-none rounded-[28px] sm:rounded-[32px] overflow-hidden">
+      {/* Header: Centered Properties title */}
+      <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
+        <h2 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
+          Properties
+        </h2>
+      </div>
 
- {/* ── Left Side Properties Panel (Height fits stays list, centered heading) ── */}
-  <AnimatePresence>
-    {isOpen && (
-      <div className="fixed inset-0 z-[9999] overflow-hidden">
-        {/* Backdrop */}
-        <motion.div
-          key="properties-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="absolute inset-0 bg-[#121418]/60 backdrop-blur-xs cursor-pointer"
-          onClick={() => setIsOpen(false)}
-        />
-
-        {/* Floating Panel positioned at top-left with height fitting stays list */}
-        <div className="fixed top-2.5 sm:top-5 left-2.5 sm:left-6 pointer-events-none z-10 max-w-[calc(100vw-20px)]">
-          <motion.div
-            key="properties-drawer-panel"
-            initial={{ opacity: 0, x: -28, scale: 0.98 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -28, scale: 0.98 }}
-            transition={{
-              duration: 0.28,
-              ease: [0.16, 1, 0.3, 1],
-            }}
-            className="pointer-events-auto w-80 sm:w-88 max-w-[calc(100vw-24px)] flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
-          >
-            {/* Header: Centered Properties title */}
-            <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
-              <h2 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
-                Properties
-              </h2>
-            </div>
-
-            {/* List of Category Cards (Height fits the stays in the list) */}
-            <div className="overflow-y-auto p-3.5 space-y-2.5">
+      {/* List of Category Cards (Height fits the stays in the list) */}
+      <div className="overflow-y-auto p-3.5 space-y-2.5">
  {activeCategories.map((cat) => {
  const isSelected = selectedCategory === cat.id;
  const catCount = cat.matchTypes.reduce(
@@ -407,10 +373,10 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
  </div>
 
  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      <span className="text-[12px] text-slate-400 truncate">
-                        {catCount} {catCount === 1 ? 'stay' : 'stays'}
-                      </span>
-                    </div>
+                <span className="text-[12px] text-slate-400 truncate">
+                  {catCount} {catCount === 1 ? 'stay' : 'stays'}
+                </span>
+              </div>
  </div>
  </div>
 
@@ -423,10 +389,10 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
  {catCount > 0 ? `${catCount} verified ${catCount === 1 ? 'stay' : 'stays'}` : 'Listing updates soon'}
  </span>
  <button
-                    type="button"
-                    onClick={() => handleSelect(cat.id)}
-                    className="text-xs font-medium px-4 py-1.5 min-h-[30px] rounded-full bg-[#2b2c37] hover:bg-[#343542] text-white border border-[#3b3d4d] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
-                  >
+              type="button"
+              onClick={() => handleSelect(cat.id)}
+              className="text-xs font-medium px-4 py-1.5 min-h-[30px] rounded-full bg-[#2b2c37] hover:bg-[#343542] text-white border border-[#3b3d4d] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+            >
  <span>Browse</span>
  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
@@ -458,12 +424,8 @@ export function LeftPropertiesPanel({ onSelectCategory, selectedCategory, onSele
  )}
  </button>
  </div>
-</motion.div>
- </div>
- </div>
- )}
- </AnimatePresence>
- </>
+    </div>
+  </InstantDialog>
  );
 }
 

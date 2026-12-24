@@ -1035,6 +1035,7 @@ export function VisitedRequestsView({
  <div className={`${!activeSlotGuest ? 'hidden lg:flex' : 'flex'} w-full flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y lg:flex-initial lg:w-[380px] xl:w-[410px] 2xl:w-[440px] lg:shrink-0 lg:self-start lg:h-fit lg:max-h-full lg:overflow-visible flex-col transition-all duration-300 max-lg:pb-4`}>
  <VisitedSlotCalendarView
  guest={activeSlotGuest}
+ onOpenOccupant={onOpenModal}
  selectedRoomNumber={defaultRoomNumber}
  selectedCategory={defaultRoomCategory}
  hostProperty={hostProperty}
@@ -1048,6 +1049,7 @@ export function VisitedRequestsView({
       <SlotScheduleModal
         isOpen={Boolean(slotModalGuest)}
         guest={slotModalGuest}
+        onOpenOccupant={onOpenModal}
         selectedRoomNumber={defaultRoomNumber}
         selectedCategory={defaultRoomCategory}
         hostProperty={hostProperty}

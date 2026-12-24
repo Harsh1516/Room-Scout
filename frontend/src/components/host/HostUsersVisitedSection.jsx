@@ -1,9 +1,7 @@
-import { useState, useMemo, useDeferredValue, lazy, Suspense } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import { bookingsAPI } from '../../services/api';
 
-const ResidentIdPassModal = lazy(() =>
- import('./schedule/ResidentIdPassModal').then((m) => ({ default: m.ResidentIdPassModal }))
-);
+import { ResidentIdPassModal } from './schedule/ResidentIdPassModal';
 
 import { VisitedSubNavbar } from './visited/VisitedSubNavbar';
 import { PaidUsersList } from './paid/PaidUsersList';
@@ -11,7 +9,6 @@ import { isPaidGuest, isOnlineGuest, matchesGuestSearchQuery, getRemainingBalanc
 import { VisitedRequestsView } from './visited/VisitedRequestsView';
 import { HostPaymentVerificationModal } from './HostPaymentVerificationModal';
 import { CheckInVerificationModal } from './CheckInVerificationModal';
-import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
 import { useVisitedActions } from './visited/useVisitedActions';
 import { RequestConfirmModal } from './visited/RequestConfirmModal';
@@ -583,7 +580,6 @@ export function HostUsersVisitedSection({
  )}
 
  {selectedOccupantForModal && (
- <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -615,7 +611,6 @@ export function HostUsersVisitedSection({
  handleRemoveOccupant={handleRemoveOccupant}
  handleStartEditFromModal={() => setIsModalEditing(true)}
  />
- </Suspense>
  )}
 
       <RequestConfirmModal

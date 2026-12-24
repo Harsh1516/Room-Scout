@@ -204,6 +204,7 @@ export function VisitedSlotCalendarView({
  hostProperty,
  allGuests = [],
  onClose = () => {},
+ onOpenOccupant,
  subTab = 'requests',
  hideBookedGuestBanner = false,
  forceLight = false,
@@ -509,7 +510,7 @@ export function VisitedSlotCalendarView({
  return isConfirmedBooking(g);
  })
  .map((g) => {
- if (normalizedGuest && (g._id === normalizedGuest._id || g.bookingId === normalizedGuest.bookingId)) {
+ if (normalizedGuest && ((g._id && g._id === normalizedGuest._id) || (g.bookingId && g.bookingId === normalizedGuest.bookingId))) {
  return normalizedGuest;
  }
  return g;
@@ -561,7 +562,7 @@ export function VisitedSlotCalendarView({
  WEEKDAYS={['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']}
  todayISO={upcomingWeek[0]?.fullISO}
  handleToggleSlotDay={() => {}}
- handleOpenOccupantModal={() => {}}
+ handleOpenOccupantModal={onOpenOccupant}
  roomOccupantsList={roomOccupantsList}
  isUserRequestSelection={Boolean(normalizedGuest && isGuestPendingRequest)}
  requestedUserBooking={isGuestPendingRequest ? normalizedGuest : null}

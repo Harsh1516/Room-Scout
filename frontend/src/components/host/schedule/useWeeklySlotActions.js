@@ -56,18 +56,6 @@ export function useWeeklySlotActions({
  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
  const [confirmModalDelete, setConfirmModalDelete] = useState(false);
 
- useEffect(() => {
- const handleKeyDown = (e) => {
- if (e.key === 'Escape' && selectedOccupantForModal) {
- setSelectedOccupantForModal(null);
- setIsModalEditing(false);
- setConfirmModalDelete(false);
- }
- };
- window.addEventListener('keydown', handleKeyDown);
- return () => window.removeEventListener('keydown', handleKeyDown);
- }, [selectedOccupantForModal]);
-
  const handleModalNameChange = (e) => {
  const textOnly = e.target.value.replace(/[^a-zA-Z\s]/g, '');
  setModalName(textOnly);

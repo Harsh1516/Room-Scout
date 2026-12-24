@@ -34,6 +34,7 @@ const SUGGESTED_RULES = [
 
 export function UploadPerksRulesTab({
   formData = {},
+  fieldErrors = {},
   setFormData,
   newFacilityInput = '',
   setNewFacilityInput = () => {},
@@ -345,6 +346,8 @@ export function UploadPerksRulesTab({
         {/* 1. Custom Facility Input on TOP */}
         <form onSubmit={handleCustomFacilitySubmit} className="flex items-center gap-2">
           <input
+            data-host-field="facilities"
+            aria-label="Add custom facility"
             type="text"
             value={newFacilityInput}
             onChange={(e) => setNewFacilityInput(e.target.value)}
@@ -360,6 +363,9 @@ export function UploadPerksRulesTab({
             <span>Add</span>
           </button>
         </form>
+        {fieldErrors.facilities && !activeFacilities.length && !newFacilityInput.trim() && (
+          <p role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.facilities}</p>
+        )}
 
         {/* 2. Custom Added Facilities (if any), aligned in rows one below one */}
         {customFacilities.length > 0 && (
@@ -609,6 +615,8 @@ export function UploadPerksRulesTab({
         {/* 1. Custom Rule Input on TOP */}
         <form onSubmit={handleCustomRuleSubmit} className="flex items-center gap-2">
           <input
+            data-host-field="rules"
+            aria-label="Add custom rule"
             type="text"
             value={newRuleInput}
             onChange={(e) => setNewRuleInput(e.target.value)}
@@ -624,6 +632,9 @@ export function UploadPerksRulesTab({
             <span>Add</span>
           </button>
         </form>
+        {fieldErrors.rules && !activeRules.length && !newRuleInput.trim() && (
+          <p role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.rules}</p>
+        )}
 
         {/* 2. Custom Added Rules (if any), aligned in rows one below one */}
         {customRules.length > 0 && (

@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
+import { InstantDialog } from '../common/InstantDialog';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
 import { normalizeReviewStarRating } from '../../utils/ratingUtils';
@@ -31,18 +32,6 @@ export function PropertyOverviewSection({
  onNavigateToRooms,
 }) {
  const propertyTitle = stay?.propertyName || stay?.title || 'Stay Property';
- const [activeModalTab, setActiveModalTab] = useState(null); // 'facilities' | 'rules' | null
-
- // Close popup on Escape key
- useEffect(() => {
- const handleKeyDown = (e) => {
- if (e.key === 'Escape') setActiveModalTab(null);
- };
- if (activeModalTab) {
- window.addEventListener('keydown', handleKeyDown);
- return () => window.removeEventListener('keydown', handleKeyDown);
- }
- }, [activeModalTab]);
 
  // Resolve host data whether hostId is populated as an object or flattened into stay
  const hostData = useMemo(() => {
@@ -220,46 +209,7 @@ export function PropertyOverviewSection({
             </div>
           )}
 
-          {/* Quick Inspection Buttons: Check Facilities & Check Rules (Size matched to Single Seater category button) */}
-          <div className="flex items-center gap-2.5 sm:gap-3 pt-1 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setActiveModalTab('facilities')}
-              className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] transition-all duration-200 cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
-            >
-              {/* Premium flash type sweep line passing from left to right */}
-              <span className="button-flash-sweep pointer-events-none" />
-
-              <svg className="w-4 h-4 text-emerald-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-              <span className="relative z-10">Check Facilities</span>
-              <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
-                {actualAmenities.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveModalTab('rules')}
-              className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] transition-all duration-200 cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
-            >
-              {/* Premium flash type sweep line passing from left to right */}
-              <span className="button-flash-sweep pointer-events-none" />
-
-              <svg className="w-4 h-4 text-indigo-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-              </svg>
-              <span className="relative z-10">Check Rules</span>
-              <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
-                {houseRules.length}
-              </span>
-            </button>
-          </div>
+          <PropertyChecks facilities={actualAmenities} rules={houseRules} />
         </div>
 
         {/* Right Side: Embedded Price Option Card (Pic 2 Right Side) */}
@@ -594,102 +544,111 @@ export function PropertyOverviewSection({
  </div>
  </motion.div>
  </AnimatePresence>
-
- {/* â”€â”€ POPUP TAB MODAL: Check Facilities / Check Rules (Numbered Points) â”€â”€ */}
- <AnimatePresence>
-        {activeModalTab && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2.5 sm:p-5 overflow-hidden">
-            {/* Backdrop: Matching LeftPropertiesPanel */}
-            <motion.div
-              key="facilities-rules-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              onClick={() => setActiveModalTab(null)}
-              className="absolute inset-0 bg-[#121418]/60 backdrop-blur-xs cursor-pointer"
-            />
-
-            {/* Modal Card Centered with Full Width & LeftPropertiesPanel Visual Styling */}
-            <motion.div
-              key="facilities-rules-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 16 }}
-              transition={{
-                duration: 0.25,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              className="relative z-10 pointer-events-auto w-full max-w-[calc(100vw-20px)] sm:max-w-xl md:max-w-2xl flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-28px)] sm:max-h-[85vh] will-change-transform select-none rounded-[28px] sm:rounded-[32px] overflow-hidden"
-            >
-              {/* Header: Centered tab heading with top-right close button */}
-              <div className="relative flex items-center justify-center px-12 sm:px-14 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white">
-                <h2 className="text-[20px] sm:text-[22px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
-                  {activeModalTab === 'rules' ? 'Rules' : 'Facilities'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveModalTab(null)}
-                  aria-label="Close"
-                  className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                >
-                  <svg className="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Content List: Height fits items, space-y-2.5, clean white cards matching LeftPropertiesPanel */}
-              <div className="overflow-y-auto p-3.5 space-y-2.5 flex-1 bg-white">
-                {activeModalTab === 'facilities' ? (
-                  actualAmenities.length > 0 ? (
-                    actualAmenities.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center gap-3 p-3 sm:p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors shadow-2xs"
-                      >
-                        <span className="font-semibold text-xs sm:text-sm text-slate-400 shrink-0 min-w-5">
-                          {idx + 1}.
-                        </span>
-                        <span className="text-[13px] sm:text-[14px] font-semibold text-[#1f1b16] leading-snug tracking-tight">
-                          {item}
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="py-8 text-center text-slate-400 text-xs sm:text-sm font-medium">
-                      No specific facilities listed by host.
-                    </div>
-                  )
-                ) : (
-                  houseRules.length > 0 ? (
-                    houseRules.map((rule, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center gap-3 p-3 sm:p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors shadow-2xs"
-                      >
-                        <span className="font-semibold text-xs sm:text-sm text-slate-400 shrink-0 min-w-5">
-                          {idx + 1}.
-                        </span>
-                        <span className="text-[13px] sm:text-[14px] font-semibold text-[#1f1b16] leading-snug tracking-tight">
-                          {rule}
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="py-8 text-center text-slate-400 text-xs sm:text-sm font-medium">
-                      No specific rules specified by host. General stay guidelines apply.
-                    </div>
-                  )
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
  </div>
  );
+}
+
+function PropertyChecks({ facilities, rules }) {
+  const [activeModalTab, setActiveModalTab] = useState(null);
+  const close = () => setActiveModalTab(null);
+  const isRules = activeModalTab === 'rules';
+  const title = isRules ? 'Rules' : 'Facilities';
+  const items = isRules ? rules : facilities;
+
+  return (
+    <>
+      <div className="flex items-center gap-2.5 sm:gap-3 pt-1 flex-wrap">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setActiveModalTab('facilities')}
+          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+        >
+          {/* Premium flash type sweep line passing from left to right */}
+          <span className="button-flash-sweep pointer-events-none" />
+
+          <svg className="w-4 h-4 text-emerald-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span className="relative z-10">Check Facilities</span>
+          <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
+            {facilities.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setActiveModalTab('rules')}
+          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+        >
+          {/* Premium flash type sweep line passing from left to right */}
+          <span className="button-flash-sweep pointer-events-none" />
+
+          <svg className="w-4 h-4 text-indigo-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span className="relative z-10">Check Rules</span>
+          <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
+            {rules.length}
+          </span>
+        </button>
+      </div>
+      {activeModalTab && (
+        <InstantDialog
+          label={title}
+          onDismiss={close}
+          className="w-[calc(100vw-20px)] sm:w-[calc(100vw-2.5rem)] sm:max-w-xl md:max-w-2xl"
+          backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+        >
+          <div className="flex flex-col bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-28px)] sm:max-h-[85vh] select-none rounded-[28px] sm:rounded-[32px] overflow-hidden">
+            <div className="relative flex items-center justify-center px-12 sm:px-14 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white">
+              <h2 className="text-[20px] sm:text-[22px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+                {title}
+              </h2>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Close"
+                className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              >
+                <svg className="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="overflow-y-auto overscroll-contain p-3.5 space-y-2.5 flex-1 bg-white">
+              {items.length ? items.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 p-3 sm:p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors shadow-2xs"
+                >
+                  <span className="font-semibold text-xs sm:text-sm text-slate-400 shrink-0 min-w-5">
+                    {idx + 1}.
+                  </span>
+                  <span className="text-[13px] sm:text-[14px] font-semibold text-[#1f1b16] leading-snug tracking-tight">
+                    {item}
+                  </span>
+                </div>
+              )) : (
+                <div className="py-8 text-center text-slate-400 text-xs sm:text-sm font-medium">
+                  {isRules
+                    ? 'No specific rules specified by host. General stay guidelines apply.'
+                    : 'No specific facilities listed by host.'}
+                </div>
+              )}
+            </div>
+          </div>
+        </InstantDialog>
+      )}
+    </>
+  );
 }
 
 export default PropertyOverviewSection;

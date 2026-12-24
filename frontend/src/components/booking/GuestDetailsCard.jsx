@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 import { computeReservationDetails } from '../../utils/reservationPricing';
 import { useAadharUpload } from '../../hooks/useAadharUpload';
-import { useModalDialog } from '../../hooks/useModalDialog';
+import { InstantDialog } from '../common/InstantDialog';
 import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
 import { GuestStatusBanners } from './GuestStatusBanners';
 import { GuestAadharField } from './GuestAadharField';
@@ -76,19 +76,6 @@ export function GuestDetailsCard({
 
   const [previewPhotoUrl, setPreviewPhotoUrl] = useState('');
 
-  const { dialogRef, requestClose } = useModalDialog({
-    enabled: isModal,
-    isOpen,
-    onClose,
-    pauseOutsideDismiss: Boolean(previewPhotoUrl),
-  });
-
-  useEffect(() => {
-    if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
-      setGuestAadharPhoto(user.aadharPhoto);
-    }
-  }, [isHost, isOpen, isPendingBooking, user?.aadharPhoto]);
-
   const allDays = upcomingDays.length > 0 ? upcomingDays : upcomingWeek;
   const sortedSelected = useMemo(
     () => [...selectedSlotIndices].sort((a, b) => a - b),
@@ -134,6 +121,13 @@ export function GuestDetailsCard({
   ]);
 
   const isPendingBooking = !isHost && Boolean(computedReservationDetails?.isPending);
+
+  useEffect(() => {
+    if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
+      setGuestAadharPhoto(user.aadharPhoto);
+    }
+  }, [isHost, isOpen, isPendingBooking, user?.aadharPhoto]);
+
   const isNameFieldReadOnly = isHost
     ? isUserRequestSelection
     : isPendingBooking || Boolean(user?.name && /^[a-zA-Z\s.'()-]{2,80}$/.test(String(user.name).trim()));
@@ -202,7 +196,7 @@ export function GuestDetailsCard({
     if (isBusySubmitting) return;
 
     if (!isHost && !isUserLoggedIn) {
-      requestClose();
+      onClose();
       window.dispatchEvent(
         new CustomEvent('auth:open_login', {
           detail: {
@@ -302,7 +296,7 @@ export function GuestDetailsCard({
 
   const cardContent = (
     <section
-      className={`w-full flex flex-col overflow-hidden transition-all select-none relative rounded-[28px] bg-white text-[#1f1b16] ${
+      className={`w-full flex flex-col overflow-hidden select-none relative rounded-[28px] bg-white text-[#1f1b16] ${
         isModal
           ? `border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] ${
               showAccountAadharCloudHint ? 'max-h-[78dvh]' : 'max-h-[90dvh]'
@@ -496,7 +490,7 @@ export function GuestDetailsCard({
                 {isModal ? (
                   <button
                     type="button"
-                    onClick={requestClose}
+                    onClick={onClose}
                     className="min-h-[48px] px-7 rounded-full text-[15px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
                   >
                     Close
@@ -526,7 +520,7 @@ export function GuestDetailsCard({
                 ) : (
                   <button
                     type="button"
-                    onClick={isModal ? requestClose : handleClearEditableFields}
+                    onClick={isModal ? onClose : handleClearEditableFields}
                     className="min-h-[48px] px-7 rounded-full text-[15px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
                   >
                     {isModal ? 'Close' : 'Clear'}
@@ -566,20 +560,19 @@ export function GuestDetailsCard({
   );
 
   if (isModal) {
+    if (!isOpen) return null;
     return (
-      <dialog
-        ref={dialogRef}
-        closedby="any"
-        aria-labelledby={headingId}
-        className="guest-details-dialog m-auto w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[94dvh] p-0 bg-transparent border-0 rounded-[28px] overflow-visible shadow-none"
+      <InstantDialog
+        label={headerTitle}
+        onDismiss={onClose}
+        busy={Boolean(previewPhotoUrl)}
+        className="w-[calc(100%_-_1.5rem)] max-w-[390px] sm:max-w-[405px]"
       >
-        {isOpen && (
-          <div className="w-full flex flex-col items-center">
-            {aadharCloudHint}
-            {cardContent}
-          </div>
-        )}
-      </dialog>
+        <div className="w-full flex flex-col items-center">
+          {aadharCloudHint}
+          {cardContent}
+        </div>
+      </InstantDialog>
     );
   }
 

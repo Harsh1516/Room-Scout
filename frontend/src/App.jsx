@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useStaySearch } from './hooks/useStaySearch';
 import { Navbar } from './components/Navbar';
-import { WishlistProvider, useWishlist } from './context/WishlistContext';
+import { WishlistProvider } from './context/WishlistContext';
 import { BookingsProvider, useBookings } from './context/BookingsContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -25,6 +25,9 @@ const GOOGLE_CLIENT_ID =
  '206140766993-caova3o2u7mf54osrklq1d31p3ktq9v2.apps.googleusercontent.com';
 
 import Homepage from './pages/Homepage';
+import { WishlistDrawer } from './components/WishlistDrawer';
+import { BookedPlacesDrawer } from './components/BookedPlacesDrawer';
+import { LeftPropertiesPanel } from './components/homepage/LeftPropertiesPanel';
 import { LoginModal } from './components/LoginModal';
 
 // Dynamic Lazy-Loaded Page Chunks
@@ -49,10 +52,6 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ de
 const BecomeHostSlideModal = lazy(() => import('./components/modals/BecomeHostSlideModal').then((m) => ({ default: m.BecomeHostSlideModal })));
 const PropertyModal = lazy(() => import('./components/PropertyModal').then((m) => ({ default: m.PropertyModal })));
 const BookingModal = lazy(() => import('./components/BookingModal').then((m) => ({ default: m.BookingModal })));
-const WishlistDrawer = lazy(() => import('./components/WishlistDrawer').then((m) => ({ default: m.WishlistDrawer })));
-const BookedPlacesDrawer = lazy(() => import('./components/BookedPlacesDrawer').then((m) => ({ default: m.BookedPlacesDrawer })));
-const LeftPropertiesPanel = lazy(() => import('./components/homepage/LeftPropertiesPanel').then((m) => ({ default: m.LeftPropertiesPanel })));
-
 // Centered Dot Grid Wave Fallback (renders immediately to prevent duplicate clicks while route chunks load)
 function PageFallback() {
   return <DotGridWaveLoader />;
@@ -97,8 +96,7 @@ function ProtectedRoute({ children, requiredRoles = null }) {
 
 function AppContent() {
  const { user, isAuthenticated } = useAuth();
- const { bookings, addBooking, setIsBookingsOpen, isBookingsOpen } = useBookings();
- const { isWishlistOpen } = useWishlist();
+ const { bookings, addBooking, setIsBookingsOpen } = useBookings();
  const [isLoginOpen, setIsLoginOpen] = useState(false);
  const [isBecomeHostOpen, setIsBecomeHostOpen] = useState(false);
  const [loginRole, setLoginRole] = useState('user');
@@ -133,16 +131,6 @@ function AppContent() {
 	const [hasLoadedBookingModal, setHasLoadedBookingModal] = useState(false);
 	if (selectedStayForBooking && !hasLoadedBookingModal) {
 		setHasLoadedBookingModal(true);
-	}
-
-	const [hasLoadedWishlist, setHasLoadedWishlist] = useState(false);
-	if (isWishlistOpen && !hasLoadedWishlist) {
-		setHasLoadedWishlist(true);
-	}
-
-	const [hasLoadedBookedPlaces, setHasLoadedBookedPlaces] = useState(false);
-	if (isBookingsOpen && !hasLoadedBookedPlaces) {
-		setHasLoadedBookedPlaces(true);
 	}
 
  const {
@@ -535,39 +523,23 @@ function AppContent() {
  </Suspense>
  )}
 
- {hasLoadedWishlist && (
- <Suspense fallback={null}>
- <WishlistDrawer
- onBookClick={(stay) => handleOpenBooking(stay)}
- onStayClick={handleOpenDetail}
- />
- </Suspense>
- )}
-
- {hasLoadedBookedPlaces && (
- <Suspense fallback={null}>
- <BookedPlacesDrawer
- onLoginClick={() => handleOpenLoginModal('user', 'Sign in to access your booked places')}
- onStayClick={handleOpenDetail}
- />
- </Suspense>
- )}
-      {/* ── Global Stays Category Panel Drawer (Accessible from Navbar on Explore & Search) ── */}
-      <Suspense fallback={null}>
-        <LeftPropertiesPanel
-          onSelectCategory={(catId) => {
-            let catName = 'All';
-            if (catId === 'pg') catName = 'PG';
-            else if (catId === 'flats') catName = 'Flat';
-            else if (catId === 'hotels') catName = 'Hotel';
-            else if (catId === 'homestay') catName = 'HomeStay';
-            else if (catId === 'independent_room') catName = 'Independent Room';
-            setCategoryFilter(catName);
-            navigate('/search');
-          }}
-          onSelectUpload={handleSelectUpload}
-        />
-      </Suspense>
+      <WishlistDrawer onStayClick={handleOpenDetail} />
+      <BookedPlacesDrawer
+        onLoginClick={() => handleOpenLoginModal('user', 'Sign in to access your booked places')}
+      />
+      <LeftPropertiesPanel
+        onSelectCategory={(catId) => {
+          let catName = 'All';
+          if (catId === 'pg') catName = 'PG';
+          else if (catId === 'flats') catName = 'Flat';
+          else if (catId === 'hotels') catName = 'Hotel';
+          else if (catId === 'homestay') catName = 'HomeStay';
+          else if (catId === 'independent_room') catName = 'Independent Room';
+          setCategoryFilter(catName);
+          navigate('/search');
+        }}
+        onSelectUpload={handleSelectUpload}
+      />
     </div>
   );
 }

@@ -34,7 +34,7 @@ export function useRoomBookingActions({
   fetchStayBookings,
   setStayBookings,
   setIsBookingsOpen,
-  setIsGuestDetailsModalOpen,
+  onCloseGuestDetails,
   onLoginClick,
   pendingBookingIntentRef,
   guestName,
@@ -161,7 +161,7 @@ export function useRoomBookingActions({
     if (!isAuthenticated || !user) {
       toast.warn('Sign in to request booking');
       pendingBookingIntentRef.current = true;
-      setIsGuestDetailsModalOpen(false);
+      onCloseGuestDetails();
       if (typeof onLoginClick === 'function') {
         onLoginClick();
       } else {

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
  Phone, Eye, LogOut, Calendar, BedDouble, CheckCircle2,
@@ -11,14 +11,11 @@ import { bookingsAPI, staysAPI } from '../../../services/api';
 import { VisitedGuestCard } from '../visited/VisitedGuestCard';
 import { SlotScheduleModal } from '../visited/SlotScheduleModal';
 import { CheckInVerificationModal } from '../CheckInVerificationModal';
-import { DotGridWaveLoader } from '../../common/DotGridWaveLoader';
 import { AadharPhotoLightbox } from '../../common/AadharPhotoModal';
 import { useAadharPhotoViewer } from '../../../utils/aadharPhotoUtils';
 import { formatUtrNumber } from '../../../utils/bookingDetailsHelpers';
 
-const ResidentIdPassModal = lazy(() =>
- import('../schedule/ResidentIdPassModal').then((m) => ({ default: m.ResidentIdPassModal }))
-);
+import { ResidentIdPassModal } from '../schedule/ResidentIdPassModal';
 
 import { isOnlineGuest, isPaidGuest, matchesGuestSearchQuery } from '../../../utils/guestFilters';
 export { isOnlineGuest, isPaidGuest };
@@ -698,7 +695,6 @@ export function PaidUsersList({
         />
  {/* ResidentIdPassModal */}
  {selectedOccupantForModal && (
- <Suspense fallback={<DotGridWaveLoader />}>
  <ResidentIdPassModal
  selectedOccupantForModal={selectedOccupantForModal}
  handleCloseOccupantModal={handleCloseOccupantModal}
@@ -732,7 +728,6 @@ export function PaidUsersList({
  handleRemoveOccupant={handleRemoveOccupant}
  handleStartEditFromModal={() => setIsModalEditing(true)}
  />
- </Suspense>
  )}
 
       <CheckInVerificationModal
@@ -767,6 +762,7 @@ export function PaidUsersList({
       <SlotScheduleModal
         isOpen={Boolean(slotModalGuest)}
         guest={slotModalGuest}
+        onOpenOccupant={handleOpenOccupantModal}
         hostProperty={hostProperty}
         allGuests={allGuests.length > 0 ? allGuests : guests}
         subTab="checkin"

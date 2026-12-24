@@ -213,8 +213,8 @@ export function HostUploadPage() {
   const { user, updateUserSession } = useAuth();
 
 
-  // Stepper state (1 to 6) initialized from navigation state or draft
-  const [activeStep, setActiveStep] = useState(() => {
+  // Start from the saved step until the browser reports the visible card.
+  const [initialStep] = useState(() => {
     if (location.state?.initialStep && Number(location.state.initialStep) >= 1 && Number(location.state.initialStep) <= 6) {
       return Number(location.state.initialStep);
     }
@@ -224,6 +224,8 @@ export function HostUploadPage() {
     }
     return 1;
   });
+  // Event handlers need the latest step, but scrolling must not re-render the form.
+  const activeStepRef = useRef(initialStep);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [isUploadComplete, setIsUploadComplete] = useState(false);
@@ -248,22 +250,6 @@ export function HostUploadPage() {
     );
   });
   const [fieldErrors, setFieldErrors] = useState({});
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  // Close steps navigation panel on Escape key press (matching LeftPropertiesPanel)
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setMobileNavOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileNavOpen]);
-
-
-
   // Google Maps Import Link State initialized from draft if present
   const [googleMapsUrl, setGoogleMapsUrl] = useState(() => {
     try {
@@ -446,10 +432,10 @@ export function HostUploadPage() {
     };
   }, [user?.email, user?._id]);
 
-  // Synchronously auto-save draft whenever user enters any details or advances steps
+  // Save edits immediately. Merely scrolling past a section must not rewrite photos.
   useEffect(() => {
-    saveDraftToStorage(formData, activeStep, googleMapsUrl, user);
-  }, [formData, activeStep, googleMapsUrl, user]);
+    saveDraftToStorage(formData, activeStepRef.current, googleMapsUrl, user);
+  }, [formData, googleMapsUrl, user]);
 
   const showToast = (msg, type = 'info') => {
     if (!msg) return;
@@ -509,7 +495,7 @@ export function HostUploadPage() {
   } = useHostPerksRules({
     formData,
     setFormData,
-    activeStep,
+    activeStepRef,
     googleMapsUrl,
     user,
     showToast,
@@ -552,8 +538,7 @@ export function HostUploadPage() {
     updateUserSession,
     navigate,
     location,
-    activeStep,
-    setActiveStep,
+    activeStepRef,
     formData,
     setFormData,
     googleMapsUrl,
@@ -577,42 +562,6 @@ export function HostUploadPage() {
     showToast,
   });
 
-  const [activeSectionIndex, setActiveSectionIndex] = useState(0);
-  const isUpiSectionActive = activeSectionIndex === SCROLL_SECTION_ORDER.length - 1;
-
-  useEffect(() => {
-    // The anchors remain in normal flow even when their cards are pinned.
-    const anchors = SCROLL_SECTION_ORDER.map(key =>
-      document.getElementById(`${SCROLL_SECTION_THEMES[key].id}-anchor`)
-    );
-    let frame;
-    let previousIndex = -1;
-    const updateSection = () => {
-      frame = null;
-      const threshold = Math.min(180, window.innerHeight * 0.3);
-      const index = Math.max(0, anchors.findLastIndex(anchor =>
-        anchor && anchor.getBoundingClientRect().top <= threshold
-      ));
-      if (index === previousIndex) return;
-      previousIndex = index;
-      setActiveSectionIndex(index);
-      setActiveStep(SCROLL_SECTION_TO_STEP[SCROLL_SECTION_ORDER[index]]);
-    };
-
-    const scheduleUpdate = () => {
-      frame ??= requestAnimationFrame(updateSection);
-    };
-
-    updateSection();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    return () => {
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
   return (
     <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-screen flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
 
@@ -623,25 +572,14 @@ export function HostUploadPage() {
           <Left
             showBadge={false}
             onBack={() => {
-              saveDraftToStorage(formData, activeStep, googleMapsUrl, user);
+              saveDraftToStorage(formData, activeStepRef.current, googleMapsUrl, user);
               navigate('/host/dashboard');
             }}
             fallbackUrl="/host/dashboard"
           />
         )}
 
-        {/* ── 2. CENTER FLOATING ISLAND: NAVIGATION TABS (DESKTOP) & STEP COUNTER (MOBILE) ── */}
-        <div className="hidden md:flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 items-center pointer-events-auto select-none h-[54px] sm:h-[56px]">
-          <HostUploadTabs
-            steps={WIZARD_STEPS}
-            activeStep={activeStep}
-            onSelectStep={handleSelectStep}
-            isStepCompleted={(stepId) => validateStep(stepId, false)}
-            canAccessStep={canAccessStep}
-          />
-        </div>
-
-        {/* ── 3. RIGHT FLOATING ISLAND: USER DASHBOARD BUTTON + PROFILE BUTTON ── */}
+        {/* ── 2. RIGHT FLOATING ISLAND: USER DASHBOARD BUTTON + PROFILE BUTTON ── */}
         <div className="fixed top-2.5 sm:top-5 right-2.5 sm:right-6 z-50 flex items-center gap-2 sm:gap-2.5 pointer-events-auto select-none h-[54px] sm:h-[56px]">
           <button
             type="button"
@@ -668,6 +606,244 @@ export function HostUploadPage() {
           </div>
         </div>
       </header>
+
+      {/* ── Main Viewport-Fitted Canvas (Full-Width Stacked Rounded-Top Sections) ── */}
+      <main className="flex-1 w-full relative z-10">
+        <ErrorBoundary>
+          <div className="w-full">
+            <ScrollSectionCard sectionKey="host">
+                <UploadBasicsTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                  section="host"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey="property">
+                <UploadBasicsTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                  section="property"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={2} title="Location">
+                <UploadLocationTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  onMapLocationChange={handleMapLocationChange}
+                  onAddressDetected={handleAddressDetected}
+                  googleMapsUrl={googleMapsUrl}
+                  setGoogleMapsUrl={setGoogleMapsUrl}
+                  handleImportGoogleMaps={handleImportGoogleMaps}
+                  isImportingGMap={isImportingGMap}
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={3}>
+                <UploadPerksRulesTab
+                  fieldErrors={fieldErrors}
+                  formData={formData}
+                  setFormData={setFormData}
+                  newFacilityInput={newFacilityInput}
+                  setNewFacilityInput={setNewFacilityInput}
+                  onAddFacility={handleAddFacility}
+                  onRemoveFacility={handleRemoveFacility}
+                  onUpdateFacility={handleUpdateFacility}
+                  newRuleInput={newRuleInput}
+                  setNewRuleInput={setNewRuleInput}
+                  onAddRule={handleAddRule}
+                  onRemoveRule={handleRemoveRule}
+                  onUpdateRule={handleUpdateRule}
+                  section="facilities"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey="rules">
+                <UploadPerksRulesTab
+                  fieldErrors={fieldErrors}
+                  formData={formData}
+                  setFormData={setFormData}
+                  newFacilityInput={newFacilityInput}
+                  setNewFacilityInput={setNewFacilityInput}
+                  onAddFacility={handleAddFacility}
+                  onRemoveFacility={handleRemoveFacility}
+                  onUpdateFacility={handleUpdateFacility}
+                  newRuleInput={newRuleInput}
+                  setNewRuleInput={setNewRuleInput}
+                  onAddRule={handleAddRule}
+                  onRemoveRule={handleRemoveRule}
+                  onUpdateRule={handleUpdateRule}
+                  section="rules"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={4}>
+                <UploadPhotosTab
+                  fieldErrors={fieldErrors}
+                  formData={formData}
+                  setFormData={setFormData}
+                  fileInputRef={fileInputRef}
+                  onFileUpload={handleFileUpload}
+                  onRemovePhoto={handleRemovePhoto}
+                  onSetCoverPhoto={handleSetCoverPhoto}
+                  onReplacePhoto={handleReplacePhoto}
+                  onSlotUpload={handleSlotUpload}
+                  draggedPhotoIndex={draggedPhotoIndex}
+                  dragOverIndex={dragOverIndex}
+                  onPhotoDragStart={handlePhotoDragStart}
+                  onPhotoDragOver={handlePhotoDragOver}
+                  onPhotoDragLeave={handlePhotoDragLeave}
+                  onPhotoDrop={handlePhotoDrop}
+                  maxPhotos={MAX_PHOTOS}
+                  section="gallery"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey="video">
+                <UploadPhotosTab
+                  fieldErrors={fieldErrors}
+                  formData={formData}
+                  setFormData={setFormData}
+                  section="video"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={5}>
+                <div className="max-w-6xl mx-auto">
+                  <UploadRoomsPricingTab
+                    formData={formData}
+                    setFormData={setFormData}
+                    fieldErrors={fieldErrors}
+                    maxDescriptionChars={MAX_DESCRIPTION_CHARS}
+                    selectedCategoryIndex={selectedCategoryIndex}
+                    onSelectCategoryIndex={setSelectedCategoryIndex}
+                    onAddCategory={handleAddNewCategory}
+                    onRemoveCategory={handleRemoveCategory}
+                    onCommitCategory={handleCommitCategory}
+                    onApplyCategoryEdit={handleApplyCategoryEdit}
+                    onUpdateCategory={handleUpdateCategory}
+                    collapsedCategories={collapsedCategories}
+                    onToggleCollapseCategory={toggleCollapseCategory}
+                    selectedRoomCardId={selectedRoomCardId}
+                    selectedRoomNumber={selectedRoomNumber}
+                    onSelectRoomCardId={setSelectedRoomCardId}
+                    onAddRoomCard={handleAddRoomCard}
+                    onRemoveRoomCard={handleRemoveRoomCard}
+                    onUpdateRoomNumber={handleUpdateRoomNumber}
+                    onUpdateRoomCapacity={handleUpdateRoomCapacity}
+                  />
+                </div>
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={6}>
+                <UploadUpiTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </ScrollSectionCard>
+            </div>
+        </ErrorBoundary>
+      </main>
+
+      <UploadNavigation
+        activeStepRef={activeStepRef}
+        handleSelectStep={handleSelectStep}
+        validateStep={validateStep}
+        canAccessStep={canAccessStep}
+        handleSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        isEditing={isEditing}
+      />
+
+      {/* ── Upload & Publish Showcase Progress Modal ── */}
+      <UploadProgressModal
+        isOpen={showProgressModal}
+        isComplete={isUploadComplete}
+        error={uploadError}
+        onComplete={handleUploadModalComplete}
+        onClose={handleCloseProgressModal}
+      />
+    </div>
+  );
+}
+
+function UploadNavigation({
+  activeStepRef, handleSelectStep, validateStep, canAccessStep, handleSubmit, isSubmitting, isEditing,
+}) {
+  const [activeSectionIndex, setActiveSectionIndex] = useState(0);
+  const activeStep = SCROLL_SECTION_TO_STEP[SCROLL_SECTION_ORDER[activeSectionIndex]];
+  const isUpiSectionActive = activeSectionIndex === SCROLL_SECTION_ORDER.length - 1;
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 48rem)').matches);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Close steps navigation panel on Escape key press (matching LeftPropertiesPanel)
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
+    const cards = SCROLL_SECTION_ORDER.map(key => document.getElementById(SCROLL_SECTION_THEMES[key].id));
+    let observer;
+    let previousIndex = -1;
+    // Observe only the top band. Several cards can be pinned at once, so the
+    // last intersecting card in document order is the one in front.
+    const observeSections = () => {
+      observer?.disconnect();
+      setDesktop(window.matchMedia('(min-width: 48rem)').matches);
+      const height = window.innerHeight;
+      const band = Math.min(180, height * 0.3);
+      const visible = new Set();
+      observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        const index = cards.findLastIndex(card => visible.has(card));
+        if (index < 0 || index === previousIndex) return;
+        previousIndex = index;
+        // Pinned cards still intersect the viewport behind the front card.
+        cards.forEach((card, i) => card?.toggleAttribute('data-covered', i < index));
+        activeStepRef.current = SCROLL_SECTION_TO_STEP[SCROLL_SECTION_ORDER[index]];
+        setActiveSectionIndex(index);
+      }, { rootMargin: `0px 0px ${band - height}px 0px` });
+      cards.forEach(card => { if (card) observer.observe(card); });
+    };
+    observeSections();
+    window.addEventListener('resize', observeSections);
+    return () => {
+      window.removeEventListener('resize', observeSections);
+      observer.disconnect();
+    };
+  }, [activeStepRef]);
+
+  return (
+    <>
+      {desktop && (
+        <div className="hidden md:flex fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 items-center pointer-events-auto select-none h-[54px] sm:h-[56px]">
+          <HostUploadTabs
+            steps={WIZARD_STEPS}
+            activeStep={activeStep}
+            onSelectStep={handleSelectStep}
+            isStepCompleted={(stepId) => validateStep(stepId, false)}
+            canAccessStep={canAccessStep}
+          />
+        </div>
+      )}
 
       {/* ── Left Side Upload Steps Panel (Styled matching LeftPropertiesPanel) ── */}
       <AnimatePresence>
@@ -768,157 +944,15 @@ export function HostUploadPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Main Viewport-Fitted Canvas (Full-Width Stacked Rounded-Top Sections) ── */}
-      <main className="flex-1 w-full relative z-10">
-        <ErrorBoundary>
-          <div className="w-full">
-            <ScrollSectionCard sectionKey="host">
-                <UploadBasicsTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  fieldErrors={fieldErrors}
-                  setFieldErrors={setFieldErrors}
-                  section="host"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey="property">
-                <UploadBasicsTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  fieldErrors={fieldErrors}
-                  setFieldErrors={setFieldErrors}
-                  section="property"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey={2} title="Location">
-                <UploadLocationTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  fieldErrors={fieldErrors}
-                  onMapLocationChange={handleMapLocationChange}
-                  onAddressDetected={handleAddressDetected}
-                  googleMapsUrl={googleMapsUrl}
-                  setGoogleMapsUrl={setGoogleMapsUrl}
-                  handleImportGoogleMaps={handleImportGoogleMaps}
-                  isImportingGMap={isImportingGMap}
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey={3}>
-                <UploadPerksRulesTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  newFacilityInput={newFacilityInput}
-                  setNewFacilityInput={setNewFacilityInput}
-                  onAddFacility={handleAddFacility}
-                  onRemoveFacility={handleRemoveFacility}
-                  onUpdateFacility={handleUpdateFacility}
-                  newRuleInput={newRuleInput}
-                  setNewRuleInput={setNewRuleInput}
-                  onAddRule={handleAddRule}
-                  onRemoveRule={handleRemoveRule}
-                  onUpdateRule={handleUpdateRule}
-                  section="facilities"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey="rules">
-                <UploadPerksRulesTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  newFacilityInput={newFacilityInput}
-                  setNewFacilityInput={setNewFacilityInput}
-                  onAddFacility={handleAddFacility}
-                  onRemoveFacility={handleRemoveFacility}
-                  onUpdateFacility={handleUpdateFacility}
-                  newRuleInput={newRuleInput}
-                  setNewRuleInput={setNewRuleInput}
-                  onAddRule={handleAddRule}
-                  onRemoveRule={handleRemoveRule}
-                  onUpdateRule={handleUpdateRule}
-                  section="rules"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey={4}>
-                <UploadPhotosTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  fileInputRef={fileInputRef}
-                  onFileUpload={handleFileUpload}
-                  onRemovePhoto={handleRemovePhoto}
-                  onSetCoverPhoto={handleSetCoverPhoto}
-                  onReplacePhoto={handleReplacePhoto}
-                  onSlotUpload={handleSlotUpload}
-                  draggedPhotoIndex={draggedPhotoIndex}
-                  dragOverIndex={dragOverIndex}
-                  onPhotoDragStart={handlePhotoDragStart}
-                  onPhotoDragOver={handlePhotoDragOver}
-                  onPhotoDragLeave={handlePhotoDragLeave}
-                  onPhotoDrop={handlePhotoDrop}
-                  maxPhotos={MAX_PHOTOS}
-                  section="gallery"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey="video">
-                <UploadPhotosTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  section="video"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey={5}>
-                <div className="max-w-6xl mx-auto">
-                  <UploadRoomsPricingTab
-                    formData={formData}
-                    setFormData={setFormData}
-                    fieldErrors={fieldErrors}
-                    maxDescriptionChars={MAX_DESCRIPTION_CHARS}
-                    selectedCategoryIndex={selectedCategoryIndex}
-                    onSelectCategoryIndex={setSelectedCategoryIndex}
-                    onAddCategory={handleAddNewCategory}
-                    onRemoveCategory={handleRemoveCategory}
-                    onCommitCategory={handleCommitCategory}
-                    onApplyCategoryEdit={handleApplyCategoryEdit}
-                    onUpdateCategory={handleUpdateCategory}
-                    collapsedCategories={collapsedCategories}
-                    onToggleCollapseCategory={toggleCollapseCategory}
-                    selectedRoomCardId={selectedRoomCardId}
-                    selectedRoomNumber={selectedRoomNumber}
-                    onSelectRoomCardId={setSelectedRoomCardId}
-                    onAddRoomCard={handleAddRoomCard}
-                    onRemoveRoomCard={handleRemoveRoomCard}
-                    onUpdateRoomNumber={handleUpdateRoomNumber}
-                    onUpdateRoomCapacity={handleUpdateRoomCapacity}
-                  />
-                </div>
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey={6}>
-                <UploadUpiTab
-                  formData={formData}
-                  setFormData={setFormData}
-                  fieldErrors={fieldErrors}
-                  setFieldErrors={setFieldErrors}
-                />
-              </ScrollSectionCard>
-            </div>
-        </ErrorBoundary>
-      </main>
-
       {/* ── Fixed Bottom Progression Bar (Airbnb visual reference: screenshots 1 & 2) ── */}
       <footer
         className="fixed bottom-0 inset-x-0 z-40 bg-black border-t border-white/10 shadow-[0_-4px_25px_rgba(0,0,0,0.35)]"
       >
         {/* Hairline Continuous Progress Indicator Line */}
         <div className="w-full h-1 relative overflow-hidden max-md:bg-white/15 md:bg-white/10">
-          <motion.div
-            className="h-full bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] rounded-r-full transition-all duration-300 shadow-[0_0_8px_rgba(14,165,233,0.4)]"
-            style={{ width: `${Math.round(((activeSectionIndex + 1) / SCROLL_SECTION_ORDER.length) * 100)}%` }}
+          <div
+            className="h-full bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] origin-left motion-safe:transition-transform duration-200 shadow-[0_0_8px_rgba(14,165,233,0.4)]"
+            style={{ transform: `scaleX(${(activeSectionIndex + 1) / SCROLL_SECTION_ORDER.length})` }}
           />
         </div>
 
@@ -979,16 +1013,7 @@ export function HostUploadPage() {
           </div>
         </div>
       </footer>
-
-      {/* ── Upload & Publish Showcase Progress Modal ── */}
-      <UploadProgressModal
-        isOpen={showProgressModal}
-        isComplete={isUploadComplete}
-        error={uploadError}
-        onComplete={handleUploadModalComplete}
-        onClose={handleCloseProgressModal}
-      />
-    </div>
+    </>
   );
 }
 

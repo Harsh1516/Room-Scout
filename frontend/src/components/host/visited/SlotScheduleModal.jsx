@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { InstantDialog } from '../../common/InstantDialog';
 import { X, Calendar } from 'lucide-react';
 import { VisitedSlotCalendarView } from './VisitedSlotCalendarView';
 
@@ -12,18 +11,8 @@ export function SlotScheduleModal({
   allGuests = [],
   subTab = 'requests',
   onClose = () => {},
+  onOpenOccupant,
 }) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen || !guest || typeof document === 'undefined') return null;
 
   const guestName =
@@ -34,18 +23,14 @@ export function SlotScheduleModal({
   const roomType = guest.roomType || '';
   const roomLabel = roomNum && roomType ? `${roomNum} • ${roomType}` : roomNum || roomType;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
-      onClick={onClose}
+  return (
+    <InstantDialog
+      label={`${guestName} — Slot Schedule`}
+      onDismiss={onClose}
+      className="w-[calc(100%_-_1.5rem)] max-w-[460px]"
+      backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
     >
-      <div
-        className="fixed inset-0 bg-[#121418]/60 backdrop-blur-xs transition-opacity cursor-pointer"
-      />
-      <div
-        className="relative z-10 w-full max-w-[460px] bg-white text-[#1f1b16] rounded-[28px] sm:rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.22)] border border-slate-200/90 overflow-hidden my-auto flex flex-col max-h-[88vh] select-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full bg-white text-[#1f1b16] rounded-[28px] sm:rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.22)] border border-slate-200/90 overflow-hidden flex flex-col max-h-[88vh] select-none">
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -78,6 +63,7 @@ export function SlotScheduleModal({
         <div className="p-3 sm:p-4 overflow-y-auto custom-scrollbar">
           <VisitedSlotCalendarView
             guest={guest}
+            onOpenOccupant={onOpenOccupant}
             selectedRoomNumber={selectedRoomNumber}
             selectedCategory={selectedCategory}
             hostProperty={hostProperty}
@@ -89,8 +75,7 @@ export function SlotScheduleModal({
           />
         </div>
       </div>
-    </div>,
-    document.body
+    </InstantDialog>
   );
 }
 

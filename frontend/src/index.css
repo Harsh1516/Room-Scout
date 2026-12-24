@@ -1824,19 +1824,15 @@ button, a, input, select, textarea, [role="button"], label {
 }
 
 /* 6. Native modal dialog top-layer scroll containment & backdrop */
+body:has(dialog.instant-dialog[open]) {
+  overflow: hidden;
+}
+
 dialog:modal {
   overscroll-behavior: contain;
 }
 
 dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-dialog.guest-details-dialog::backdrop {
-  background-color: rgba(0, 0, 0, 0.2);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -1868,4 +1864,45 @@ dialog.aadhar-lightbox-dialog::backdrop {
   .host-upload-stack > section {
     top: min(0px, 100svh - var(--card-height, 0px) + 3rem);
   }
+}
+
+/* Three 950ms turns. Fade pre-painted badges and rings instead of animating
+   the background and shadow of the map controls themselves. */
+.host-map-steps > div {
+  --step-delay: 0ms;
+}
+.host-map-steps > :nth-child(2) { --step-delay: 950ms; }
+.host-map-steps > :nth-child(3) { --step-delay: 1900ms; }
+
+.host-map-steps > div::after,
+.host-map-steps [data-step]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgb(16 185 129 / 55%);
+  opacity: 0;
+}
+
+.host-map-steps [data-step]::after {
+  content: attr(data-step);
+  display: grid;
+  place-items: center;
+  background: var(--color-emerald-600);
+  color: white;
+  box-shadow: 0 0 0 4px rgb(52 211 153 / 35%);
+  transform: scale(1.15);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .host-map-steps[data-visible]:not([data-covered] *) > div::after,
+  .host-map-steps[data-visible]:not([data-covered] *) [data-step]::after {
+    animation: host-map-highlight 2850ms ease-in-out var(--step-delay) infinite;
+  }
+}
+
+@keyframes host-map-highlight {
+  0%, 33.333%, 100% { opacity: 0; }
+  5%, 28% { opacity: 1; }
 }
