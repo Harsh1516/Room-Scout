@@ -106,7 +106,7 @@ export function UploadLocationTab({
  }}
  placeholder="Map link or coordinates"
  aria-label="Paste a map link or coordinates"
- className={`w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
+ className={`w-full min-h-[48px] sm:min-h-[52px] pl-3.5 sm:pl-4 ${googleMapsUrl ? 'pr-12' : 'pr-3.5'} rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
  md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
    activePulseStep === 2 ? 'ring-2 ring-emerald-500/45' : ''
@@ -116,12 +116,14 @@ export function UploadLocationTab({
  <button
  type="button"
  onClick={() => setGoogleMapsUrl('')}
- className="absolute right-2 w-4.5 h-4.5 rounded-full text-[10px] flex items-center justify-center cursor-pointer transition-colors
- max-md:bg-slate-200 max-md:text-slate-600 max-md:hover:bg-slate-300
- md:bg-slate-200 md:text-slate-600 md:hover:bg-slate-300"
- title="Clear">
-              <X className="w-3 h-3 stroke-[2.5]" />
-            </button>
+ aria-label="Clear location link"
+ title="Clear location link"
+ className="group absolute right-0 top-1/2 -translate-y-1/2 flex h-12 w-12 touch-manipulation items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-600"
+ >
+   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-700 transition-colors group-hover:bg-slate-300 group-active:bg-slate-400">
+     <X aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
+   </span>
+ </button>
  )}
  </div>
 
