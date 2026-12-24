@@ -199,6 +199,7 @@ export function UploadBasicsTab({
                   <User className="w-4.5 h-4.5 text-slate-500 stroke-[2]" />
                 </span>
                 <input
+                  data-host-field="name"
                   type="text"
                   required
                   value={formData.name || ''}
@@ -238,6 +239,7 @@ export function UploadBasicsTab({
                   </span>
                 </div>
                 <input
+                  data-host-field="phone"
                   type="tel"
                   maxLength={10}
                   required
@@ -311,6 +313,7 @@ export function UploadBasicsTab({
                       <User className="w-4 h-4 stroke-[2]" />
                     </span>
                     <input
+                      data-host-field="managerName"
                       type="text"
                       value={formData.managerName || ''}
                       onChange={(e) => {
@@ -342,6 +345,7 @@ export function UploadBasicsTab({
                       <span className="text-xs font-medium pr-1.5 border-r border-slate-300">+91</span>
                     </div>
                     <input
+                      data-host-field="managerPhone"
                       type="tel"
                       maxLength={10}
                       value={(formData.managerPhone || '').replace(/\D/g, '').slice(-10)}
@@ -373,6 +377,7 @@ export function UploadBasicsTab({
                       <Mail className="w-4 h-4 stroke-[2]" />
                     </span>
                     <input
+                      data-host-field="managerEmail"
                       type="email"
                       value={formData.managerEmail || ''}
                       onChange={(e) => {
@@ -428,6 +433,7 @@ export function UploadBasicsTab({
           {/* Property Name Input */}
           <div className="space-y-1.5">
             <input
+              data-host-field="propertyName"
               type="text"
               required
               value={formData.propertyName || ''}
@@ -462,6 +468,8 @@ export function UploadBasicsTab({
               Property Category <span className="text-rose-500">*</span>
             </label>
             <motion.div
+              data-host-field="propertyType"
+              tabIndex={-1}
               onPanEnd={handleCategoryPanEnd}
               className={`relative w-full rounded-[28px] sm:rounded-3xl md:rounded-2xl p-1.5 border grid grid-cols-6 sm:grid-cols-5 gap-0 select-none overflow-hidden touch-pan-y transition-colors ${
                 fieldErrors.propertyType
@@ -541,6 +549,8 @@ export function UploadBasicsTab({
               Available For (Gender Policy) <span className="text-rose-500">*</span>
             </label>
             <motion.div
+              data-host-field="genderType"
+              tabIndex={-1}
               onPanEnd={handleGenderPanEnd}
               className={`relative w-full rounded-[28px] sm:rounded-3xl md:rounded-2xl p-1.5 border grid grid-cols-3 gap-0 select-none overflow-hidden touch-pan-y transition-colors ${
                 fieldErrors.genderType

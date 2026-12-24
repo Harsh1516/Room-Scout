@@ -158,7 +158,7 @@ export function UploadLocationTab({
  {/* ── CARD 2 & 3: Two-Column Map & Address Layout ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
  {/* LEFT: Satellite / Interactive Map (7 cols on lg) */}
- <div className="lg:col-span-7 flex flex-col">
+ <div data-host-field="latitude longitude" tabIndex={-1} className="lg:col-span-7 flex flex-col">
  <section className={`flex-1 rounded-2xl sm:rounded-3xl border shadow-lg overflow-hidden flex flex-col transition-colors ${
    showMap ? 'min-h-[340px] sm:min-h-[400px] md:min-h-[280px]' : 'min-h-[140px]'
  } max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-3 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
@@ -230,6 +230,7 @@ export function UploadLocationTab({
  {/* Street / Road Area (Multi-line with auto-wrapping) */}
  <div className="space-y-1">
  <textarea
+   data-host-field="roadArea"
  rows={2}
  required
  value={formData.roadArea || ''}
@@ -253,6 +254,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="city"
  type="text"
  required
  value={formData.city || ''}
@@ -274,6 +276,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="state"
  type="text"
  required
  value={formData.state || ''}
@@ -298,6 +301,7 @@ export function UploadLocationTab({
  <div className="space-y-1">
 
  <input
+   data-host-field="pincode"
  type="text"
  required
  value={formData.pincode || ''}

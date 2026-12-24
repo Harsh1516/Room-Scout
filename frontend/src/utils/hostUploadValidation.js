@@ -1,25 +1,17 @@
 import { toast } from '../context/ToastContext';
 
-export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}, shouldSetErrors = true) => {
+export const getHostStepError = (stepNumber, formData) => {
   if (stepNumber === 1) {
     const cleanHostPhone = (formData?.phone || '').trim().replace(/\D/g, '');
     const raw10Phone =
       cleanHostPhone.length === 12 && cleanHostPhone.startsWith('91') ? cleanHostPhone.slice(2) : cleanHostPhone;
 
     if (!formData?.name || formData.name.trim().length < 2) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, name: 'Host name is required (min 2 characters).' }));
-        toast.error('Host name min 2 chars');
-      }
-      return false;
+      return { field: 'name', message: 'Host name is required (min 2 characters).', summary: 'Host name min 2 chars' };
     }
 
     if (!raw10Phone || raw10Phone.length < 10) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, phone: 'Host contact number must be at least 10 digits.' }));
-        toast.error('Contact min 10 digits');
-      }
-      return false;
+      return { field: 'phone', message: 'Host contact number must be at least 10 digits.', summary: 'Contact min 10 digits' };
     }
 
     if (formData?.hasManager) {
@@ -30,50 +22,26 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
       if (mgrName.length < 2) {
-        if (shouldSetErrors) {
-          setFieldErrors((prev) => ({ ...prev, managerName: 'Manager name is required (min 2 characters).' }));
-          toast.error('Manager name min 2 chars');
-        }
-        return false;
+        return { field: 'managerName', message: 'Manager name is required (min 2 characters).', summary: 'Manager name min 2 chars' };
       }
       if (mgrPhone10.length !== 10) {
-        if (shouldSetErrors) {
-          setFieldErrors((prev) => ({ ...prev, managerPhone: 'Manager mobile number must be 10 digits.' }));
-          toast.error('Manager phone must be 10 digits');
-        }
-        return false;
+        return { field: 'managerPhone', message: 'Manager mobile number must be 10 digits.', summary: 'Manager phone must be 10 digits' };
       }
       if (!emailRegex.test(mgrEmail)) {
-        if (shouldSetErrors) {
-          setFieldErrors((prev) => ({ ...prev, managerEmail: 'Valid manager email address is required.' }));
-          toast.error('Valid manager email required');
-        }
-        return false;
+        return { field: 'managerEmail', message: 'Valid manager email address is required.', summary: 'Valid manager email required' };
       }
     }
 
     if (!formData?.propertyName || formData.propertyName.trim().length < 3) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, propertyName: 'Property name must be at least 3 characters long.' }));
-        toast.error('Property name min 3 chars');
-      }
-      return false;
+      return { field: 'propertyName', message: 'Property name must be at least 3 characters long.', summary: 'Property name min 3 chars' };
     }
     if (!formData?.propertyType) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, propertyType: 'Please select a property category (e.g. PG, Hotel, HomeStay, Flat, Independent Room).' }));
-        toast.error('Select property category');
-      }
-      return false;
+      return { field: 'propertyType', message: 'Please select a property category (e.g. PG, Hotel, HomeStay, Flat, Independent Room).', summary: 'Select property category' };
     }
     if (!formData?.genderType) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, genderType: 'Please select who this stay is available for.' }));
-        toast.error('Select target occupants');
-      }
-      return false;
+      return { field: 'genderType', message: 'Please select who this stay is available for.', summary: 'Select target occupants' };
     }
-    return true;
+    return null;
   }
 
   if (stepNumber === 2) {
@@ -83,55 +51,29 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
     if (!formData?.state || formData.state.trim().length < 2) errors.state = 'State is required.';
     if (!formData?.pincode || formData.pincode.trim().length < 4) errors.pincode = 'Valid PIN code is required.';
 
-    if (Object.keys(errors).length > 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, ...errors }));
-        const firstMsg = Object.values(errors)[0] || 'Please complete all address details.';
-        toast.error(firstMsg.length > 25 ? 'Complete address details' : firstMsg);
-      }
-      return false;
-    }
-    return true;
+    const field = Object.keys(errors)[0];
+    return field ? { field, message: errors[field] } : null;
   }
 
   if (stepNumber === 3) {
     const facilities = formData?.facilities && formData.facilities.length > 0 ? formData.facilities : formData?.amenities;
     if (!facilities || facilities.length === 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, facilities: 'Please select at least 1 facility/amenity.' }));
-        toast.error('Select at least 1 facility');
-      }
-      return false;
+      return { field: 'facilities', message: 'Please select at least 1 facility/amenity.', summary: 'Select at least 1 facility' };
     }
     if (!formData?.rules || formData.rules.length === 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, rules: 'Please select at least 1 house rule.' }));
-        toast.error('Select at least 1 rule');
-      }
-      return false;
+      return { field: 'rules', message: 'Please select at least 1 house rule.', summary: 'Select at least 1 rule' };
     }
-    return true;
+    return null;
   }
 
   if (stepNumber === 4) {
     if (!formData?.images || formData.images.length === 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, images: 'Please upload at least 1 showcase photo.' }));
-        toast.error('Upload at least 1 photo');
-      }
-      return false;
+      return { field: 'images', message: 'Please upload at least 1 showcase photo.', summary: 'Upload at least 1 photo' };
     }
-    return true;
+    return null;
   }
 
   if (stepNumber === 5) {
-    if (!formData?.description || formData.description.trim().length < 10) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, description: 'Description must be at least 10 characters long.' }));
-        toast.error('Description min 10 chars');
-      }
-      return false;
-    }
     const allRates = formData?.roomRates || [];
     const draftRateIds = new Set();
     const draftRateIndices = new Set();
@@ -143,11 +85,7 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
     });
     const validRates = allRates.filter((r) => r && !r._isDraft && (r.type || '').trim());
     if (validRates.length === 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, roomRates: 'Please configure at least 1 room category.' }));
-        toast.error('Set at least 1 room rate');
-      }
-      return false;
+      return { field: 'roomRates', message: 'Please configure at least 1 room category.', summary: 'Set at least 1 room rate' };
     }
     const validRooms = (formData?.rooms || []).filter((rm) => {
       if (!rm || !(rm.roomNumber || '').trim()) return false;
@@ -156,13 +94,12 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
       return true;
     });
     if (validRooms.length === 0) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, rooms: 'Please add at least 1 room card.' }));
-        toast.error('Add at least 1 room card');
-      }
-      return false;
+      return { field: 'rooms', message: 'Please add at least 1 room card.', summary: 'Add at least 1 room card' };
     }
-    return true;
+    if (!formData?.description || formData.description.trim().length < 10) {
+      return { field: 'description', message: 'Description must be at least 10 characters long.', summary: 'Description min 10 chars' };
+    }
+    return null;
   }
 
   if (stepNumber === 6) {
@@ -171,41 +108,34 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
     const isValidVpa = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi);
 
     if (!cleanUpi) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, upiId: 'Host UPI ID (VPA) is required.' }));
-        toast.error('Enter UPI ID (e.g. mobile@upi)');
-      }
-      return false;
+      return { field: 'upiId', message: 'Host UPI ID (VPA) is required.', summary: 'Enter UPI ID (e.g. mobile@upi)' };
     }
 
     if (!isValidVpa) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, upiId: 'Invalid UPI ID format. Expected: username@bank.' }));
-        toast.error('Invalid UPI ID format');
-      }
-      return false;
+      return { field: 'upiId', message: 'Invalid UPI ID format. Expected: username@bank.', summary: 'Invalid UPI ID format' };
     }
 
     if (!cleanPayee || cleanPayee.length < 2) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, payeeName: 'Payee display name must be at least 2 characters.' }));
-        toast.error('Payee name min 2 chars');
-      }
-      return false;
+      return { field: 'payeeName', message: 'Payee display name must be at least 2 characters.', summary: 'Payee name min 2 chars' };
     }
 
     if (cleanPayee.length > 20) {
-      if (shouldSetErrors) {
-        setFieldErrors((prev) => ({ ...prev, payeeName: 'Payee display name cannot exceed 20 characters.' }));
-        toast.error('Payee name max 20 chars');
-      }
-      return false;
+      return { field: 'payeeName', message: 'Payee display name cannot exceed 20 characters.', summary: 'Payee name max 20 chars' };
     }
 
-    return true;
+    return null;
   }
 
-  return true;
+  return null;
+};
+
+export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}, shouldSetErrors = true) => {
+  const error = getHostStepError(stepNumber, formData);
+  if (error && shouldSetErrors) {
+    setFieldErrors({ [error.field]: error.message });
+    toast.error(error.summary || error.message, 'host-upload');
+  }
+  return !error;
 };
 
 export const canAccessHostStep = (targetStepId, formData) => {

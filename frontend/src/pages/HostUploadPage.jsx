@@ -41,7 +41,6 @@ import { useHostRoomForm } from '../hooks/useHostRoomForm';
 import { useHostPerksRules } from '../hooks/useHostPerksRules';
 import { useHostPhotoUpload } from '../hooks/useHostPhotoUpload';
 import { useHostLocationImport } from '../hooks/useHostLocationImport';
-import { validateHostStep, canAccessHostStep } from '../utils/hostUploadValidation';
 import { useHostUploadWizard } from '../hooks/useHostUploadWizard';
 
 const SCROLL_SECTION_THEMES = {
@@ -279,6 +278,9 @@ function ScrollSectionCard({ sectionKey, children, title }) {
   const isLast = Boolean(theme.isLast);
 
   return (
+    <>
+    {/* A sticky card's visible position can differ from its document position. */}
+    <div id={`${theme.id}-anchor`} aria-hidden="true" />
     <section
       id={theme.id}
       className={`scroll-mt-24 sticky top-0 ${isLast ? 'min-h-[100dvh]' : ''} max-h-[100dvh] flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-hidden transition-colors ${theme.zClass} ${theme.shell}`}
@@ -294,12 +296,13 @@ function ScrollSectionCard({ sectionKey, children, title }) {
           </h2>
         )}
       </div>
-      <div className={`flex-1 min-h-0 overflow-y-auto w-full`}>
+      <div data-host-scroll tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto w-full">
         <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 ${theme.isLast ? 'pb-64 sm:pb-80' : 'pb-48 sm:pb-64'}`}>
           {children}
         </div>
       </div>
     </section>
+    </>
   );
 }
 

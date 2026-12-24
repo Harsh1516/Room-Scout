@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { getSocket } from '../services/socket';
 import { adminAPI, staysAPI, paymentsAPI } from '../services/api';
 import { toast } from '../context/ToastContext';
-import { validateHostStep, canAccessHostStep } from '../utils/hostUploadValidation';
+import { getHostStepError, validateHostStep, canAccessHostStep } from '../utils/hostUploadValidation';
 import { isRoomMatchingCategory } from '../utils/dateUtils';
 import { computeStayRating } from '../utils/ratingUtils';
 import { saveImagesToIndexedDB } from '../utils/draftStorage';
@@ -16,6 +16,36 @@ import {
   clearDraftFromStorage,
   reconcileRoomsWithRates,
 } from '../utils/hostDraftStorage';
+
+// Match the visual order, including cards that share a wizard step.
+const uploadSections = [
+  [1, 1, ['email', 'name', 'phone', 'managerName', 'managerPhone', 'managerEmail']],
+  [1, 'property', ['propertyName', 'propertyType', 'genderType']],
+  [2, 2, ['latitude', 'longitude', 'roadArea', 'city', 'state', 'pincode']],
+  [3, 3, ['facilities']],
+  [3, 'rules', ['rules']],
+  [4, 4, ['images']],
+  [4, 'video', ['instagramVideoUrl']],
+  [5, 5, ['roomRates', 'price', 'rateUnit', 'rooms', 'totalRooms', 'availableRooms', 'description']],
+  [6, 6, ['upiId', 'payeeName']],
+];
+
+function revealHostField(section, field) {
+  requestAnimationFrame(() => {
+    const id = `upload-section-${section}`;
+    const card = document.getElementById(id);
+    const body = card?.querySelector('[data-host-scroll]');
+    if (!body) return;
+    const target = body.querySelector(`[data-host-field~="${field}"]`) || body;
+    (document.getElementById(`${id}-anchor`) || card).scrollIntoView({ behavior: 'instant', block: 'start' });
+    const offset = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTo({ top: target === body ? 0 : body.scrollTop + offset - 80, behavior: 'instant' });
+    target.focus({ preventScroll: true });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      target.animate?.([{ boxShadow: 'inset 0 0 0 3px #f43f5e' }, { boxShadow: 'none' }], { duration: 1500 });
+    }
+  });
+}
 
 export function useHostUploadWizard({
   user,
@@ -368,6 +398,14 @@ export function useHostUploadWizard({
     });
   };
 
+  const reportError = ({ field, message, summary }) => {
+    const [step, section] = uploadSections.find(([, , fields]) => fields.includes(field)) || [1, 1];
+    setActiveStep(step);
+    setFieldErrors({ [field]: message });
+    toast.error(summary || message, 'host-upload');
+    revealHostField(section, field);
+  };
+
   const handleSelectStep = (targetStepId) => {
     if (targetStepId <= 5) {
       setFieldErrors({});
@@ -378,11 +416,9 @@ export function useHostUploadWizard({
 
     // Moving to Step 6 (UPI section): ensure Sections 1..5 are valid
     for (let s = 1; s <= 5; s++) {
-      const isValid = validateStep(s, true);
-      if (!isValid) {
-        scrollToUploadSection(s);
-        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
-        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
+      const error = getHostStepError(s, formData);
+      if (error) {
+        reportError(error);
         return;
       }
     }
@@ -441,37 +477,8 @@ export function useHostUploadWizard({
       saveDraftToStorage(workingData, activeStep, googleMapsUrl, user);
     }
 
-    // 1. Explicit check for Host details first (Host Name & Valid 10-digit Phone)
     const cleanHostPhone = (workingData.phone || '').trim().replace(/\D/g, '');
     const raw10Phone = cleanHostPhone.length === 12 && cleanHostPhone.startsWith('91') ? cleanHostPhone.slice(2) : cleanHostPhone;
-    const hasHostName = Boolean(workingData.name && workingData.name.trim().length >= 2);
-    const hasHostPhone = Boolean(raw10Phone && raw10Phone.length >= 10);
-
-    if (!hasHostName || !hasHostPhone) {
-      setActiveStep(1);
-      setFieldErrors((prev) => ({
-        ...prev,
-        ...(!hasHostName ? { name: 'Host name is required (min 2 characters).' } : {}),
-        ...(!hasHostPhone ? { phone: 'Host contact number must be at least 10 digits.' } : {}),
-      }));
-      scrollToUploadSection(1);
-      showToast('Fill host details first', 'error');
-      return;
-    }
-
-    // Verify all steps are completely filled before submitting
-    for (let s = 1; s <= WIZARD_STEPS.length; s++) {
-      if (!validateHostStep(s, workingData, setFieldErrors, true)) {
-        setActiveStep(s);
-        scrollToUploadSection(s);
-        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
-        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
-        return;
-      }
-    }
-
-    const formattedLocation = `${workingData.city.trim()}, ${workingData.state.trim()}`;
-    const fullAddress = `${workingData.roadArea.trim()}, ${workingData.city.trim()}, ${workingData.state.trim()} - ${workingData.pincode.trim()}`;
 
     const draftRateIds = new Set();
     const draftRateIndices = new Set();
@@ -499,7 +506,7 @@ export function useHostUploadWizard({
 
     const result = hostPropertySchema.safeParse({
       ...workingData,
-      name: workingData.name.trim(),
+      name: (workingData.name || '').trim(),
       email: (workingData.email || user?.email || '').trim().toLowerCase(),
       phone: formattedHostPhone,
       totalRooms: parsedTotalRooms,
@@ -508,35 +515,28 @@ export function useHostUploadWizard({
       longitude: Number(workingData.longitude),
     });
 
-    if (!result.success) {
-      const errors = {};
-      let hasHostDetailError = false;
-      result.error.issues.forEach((issue) => {
-        if (issue.path[0]) {
-          errors[issue.path[0]] = issue.message;
-          if (issue.path[0] === 'phone' || issue.path[0] === 'name') {
-            hasHostDetailError = true;
-          }
-        }
-      });
-      setFieldErrors(errors);
-      if (hasHostDetailError) {
-        setActiveStep(1);
-        scrollToUploadSection(1);
-        showToast('Please fill Host details first (Contact phone number is required).', 'error');
-      } else {
-        const firstField = result.error.issues[0]?.path?.[0];
-        const sectionForField = { description: 5, roomRates: 5, rooms: 5, upiId: 6, payeeName: 6 };
-        const errorSection = sectionForField[firstField];
-        if (errorSection) {
-          setActiveStep(errorSection);
-          scrollToUploadSection(errorSection);
-        }
-        showToast(result.error.issues[0]?.message || 'Please correct the highlighted fields.');
+    // Consider schema and wizard errors together so later steps never hide an earlier field.
+    const issues = result.success ? [] : result.error.issues;
+    const errors = new Map();
+    for (const issue of issues) {
+      const field = issue.path[0];
+      if (!errors.has(field)) errors.set(field, { field, message: issue.message });
+    }
+    for (let s = 1; s <= WIZARD_STEPS.length; s++) {
+      const error = getHostStepError(s, workingData);
+      if (error) {
+        errors.set(error.field, error);
+        break;
       }
+    }
+    if (errors.size) {
+      const first = uploadSections.flatMap(([, , fields]) => fields).find((field) => errors.has(field));
+      reportError(errors.get(first) || errors.values().next().value);
       return;
     }
 
+    const formattedLocation = `${workingData.city.trim()}, ${workingData.state.trim()}`;
+    const fullAddress = `${workingData.roadArea.trim()}, ${workingData.city.trim()}, ${workingData.state.trim()} - ${workingData.pincode.trim()}`;
     const validRates = (workingData.roomRates || [])
       .filter((r) => r && !r._isDraft)
       .map((r, i) => ({
@@ -602,7 +602,7 @@ export function useHostUploadWizard({
       delete submissionFormData.rating;
       const res = await adminAPI.createHost({
         ...submissionFormData,
-        name: workingData.name.trim(),
+        name: (workingData.name || '').trim(),
         email: (workingData.email || user?.email || '').trim().toLowerCase(),
         phone: formattedHostPhone,
         upiId: (workingData.upiId || '').trim(),

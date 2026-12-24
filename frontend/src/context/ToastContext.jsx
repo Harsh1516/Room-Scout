@@ -9,7 +9,7 @@ const toastListeners = new Set();
 
 export const toast = {
   success: (msg) => notify(msg, 'success'),
-  error: (msg) => notify(msg, 'error'),
+  error: (msg, group) => notify(msg, 'error', group),
   info: (msg) => notify(msg, 'info'),
   warn: (msg) => notify(msg, 'warn'),
   warning: (msg) => notify(msg, 'warn'),
@@ -104,7 +104,7 @@ function condenseToastMessage(raw) {
   return text;
 }
 
-function notify(message, type = 'info') {
+function notify(message, type = 'info', group) {
   const cleanMessage = condenseToastMessage(message);
   if (!cleanMessage) return;
 
@@ -115,24 +115,25 @@ function notify(message, type = 'info') {
   } else {
     haptic.tap();
   }
-  toastListeners.forEach((listener) => listener({ id: Date.now() + Math.random(), message: cleanMessage, type }));
+  toastListeners.forEach((listener) => listener({ id: Date.now() + Math.random(), message: cleanMessage, type, group }));
 }
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const toastContainerRef = useRef(null);
 
-  const addToast = useCallback(({ id, message, type }) => {
+  const addToast = useCallback(({ id, message, type, group }) => {
     const now = Date.now();
     setToasts((prev) => {
       // Deduplicate identical message within recent 1200ms window
-      const isDuplicate = prev.some(
+      const isDuplicate = !group && prev.some(
         (t) => t.message === message && (t.timestamp ? now - t.timestamp < 1200 : true)
       );
       if (isDuplicate) return prev;
 
       // Keep at most 2 active toasts to keep center neat and uncrowded
-      const next = [...prev, { id, message, type, timestamp: now }].slice(-2);
+      const retained = group ? prev.filter((item) => item.group !== group) : prev;
+      const next = [...retained, { id, message, type, group, timestamp: now }].slice(-2);
       return next;
     });
 
@@ -194,7 +195,7 @@ export function ToastProvider({ children }) {
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
-              key={t.id}
+              key={t.group || t.id}
               initial={{ opacity: 0, y: -16, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.95 }}
