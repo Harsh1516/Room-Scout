@@ -31,20 +31,54 @@ const uploadSections = [
 ];
 
 function revealHostField(section, field) {
-  requestAnimationFrame(() => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const stop = () => controller.abort();
+  // Let the host take over immediately, including on a second submission.
+  for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    window.addEventListener(event, stop, { passive: true, signal });
+  }
+
+  requestAnimationFrame((start) => {
+    if (signal.aborted) return;
     const id = `upload-section-${section}`;
     const card = document.getElementById(id);
     const body = card?.querySelector('[data-host-scroll]');
-    if (!body) return;
+    if (!body) return stop();
     const target = body.querySelector(`[data-host-field~="${field}"]`) || body;
-    (document.getElementById(`${id}-anchor`) || card).scrollIntoView({ behavior: 'instant', block: 'start' });
+    const anchor = document.getElementById(`${id}-anchor`) || card;
+    const pageStart = window.scrollY;
+    const bodyStart = body.scrollTop;
     const offset = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    body.scrollTo({ top: target === body ? 0 : body.scrollTop + offset - 80, behavior: 'instant' });
-    target.focus({ preventScroll: true });
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      target.animate?.([{ boxShadow: 'inset 0 0 0 3px #f43f5e' }, { boxShadow: 'none' }], { duration: 1500 });
-    }
+    const pageEnd = Math.max(0, Math.min(pageStart + anchor.getBoundingClientRect().top,
+      document.documentElement.scrollHeight - window.innerHeight));
+    const bodyEnd = target === body ? 0 : Math.max(0, Math.min(bodyStart + offset - 80,
+      body.scrollHeight - body.clientHeight));
+    const distance = Math.max(Math.abs(pageEnd - pageStart), Math.abs(bodyEnd - bodyStart));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduced || distance < 2 ? 0 : Math.min(950, 320 + 9 * Math.sqrt(distance));
+
+    // Drive the sticky page and its inner scroller together with one ease-in/out curve.
+    const frame = (now) => {
+      if (signal.aborted) return;
+      if (!target.isConnected) return stop();
+      const t = duration ? Math.min(1, (now - start) / duration) : 1;
+      const progress = t * t * (3 - 2 * t);
+      window.scrollTo({ top: pageStart + (pageEnd - pageStart) * progress, behavior: 'instant' });
+      body.scrollTo({ top: bodyStart + (bodyEnd - bodyStart) * progress, behavior: 'instant' });
+      if (t < 1) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      stop();
+      target.focus({ preventScroll: true });
+      if (!reduced) {
+        target.animate?.([{ boxShadow: 'inset 0 0 0 3px #f43f5e' }, { boxShadow: 'none' }], { duration: 1500 });
+      }
+    };
+    frame(start);
   });
+  return stop;
 }
 
 export function useHostUploadWizard({
@@ -77,6 +111,8 @@ export function useHostUploadWizard({
   showToast,
 }) {
   const loadedEmailRef = useRef(null);
+  const stopReveal = useRef(null);
+  useEffect(() => () => stopReveal.current?.(), []);
   // Real-time socket sync for host approval/rejection state
   useEffect(() => {
     const socket = getSocket();
@@ -403,7 +439,8 @@ export function useHostUploadWizard({
     setActiveStep(step);
     setFieldErrors({ [field]: message });
     toast.error(summary || message, 'host-upload');
-    revealHostField(section, field);
+    stopReveal.current?.();
+    stopReveal.current = revealHostField(section, field);
   };
 
   const handleSelectStep = (targetStepId) => {
@@ -431,6 +468,7 @@ export function useHostUploadWizard({
 
   // Submit Host Property Upload Request
   const handleSubmit = async (e) => {
+    stopReveal.current?.();
     if (e) e.preventDefault();
     setFieldErrors({});
 
