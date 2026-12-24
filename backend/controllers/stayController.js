@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
-import dns from 'node:dns/promises';
-import net from 'node:net';
+import { resolveSharedPin } from '../utils/mapLinkResolver.js';
 import { v2 as cloudinary } from 'cloudinary';
 import { Stay, computeLowestStartingPrice } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
@@ -26,51 +25,6 @@ import {
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function isPrivateOrLocalIp(ip) {
-  if (!ip) return true;
-  const clean = ip.replace(/^::ffff:/i, '').toLowerCase();
-  if (clean === '::1' || clean === '::' || clean === 'localhost') return true;
-  if (net.isIPv4(clean)) {
-    const parts = clean.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (net.isIPv6(clean)) {
-    if (clean.startsWith('fc') || clean.startsWith('fd') || clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb')) {
-      return true;
-    }
-    return false;
-  }
-  return true;
-}
-
-function isAllowedGoogleHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/\.$/, '');
-  if (!h) return false;
-  if (h === 'goo.gl' || h === 'maps.app.goo.gl' || h === 'g.page') return true;
-  return /^(?:[a-z0-9-]+\.)*google\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})$/i.test(h);
-}
-
-async function assertSafeGoogleUrl(rawUrl) {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('Disallowed URL protocol');
-  }
-  if (!isAllowedGoogleHost(parsed.hostname)) {
-    throw new Error('Only verified Google Maps URLs are permitted');
-  }
-  const records = await dns.lookup(parsed.hostname, { all: true });
-  if (!records || records.length === 0 || records.some((r) => isPrivateOrLocalIp(r.address))) {
-    throw new Error('Disallowed internal or private IP resolution');
-  }
-  return parsed;
 }
 
 /**
@@ -908,7 +862,7 @@ export const updateStayRooms = async (req, res, next) => {
   }
 };
 
-// @desc    Resolve Google Maps coordinates
+// @desc    Resolve shared map pins
 // @route   POST /api/stays/resolve-map
 // @access  Public
 function parseDMSString(str) {
@@ -920,13 +874,14 @@ function parseDMSString(str) {
 
   const dmsRegex = /(\d+(?:\.\d+)?)[°\s]+(?:(\d+(?:\.\d+)?)['′\s]+)?(?:(\d+(?:\.\d+)?)["″\s]+)?([NSEW])/gi;
   const matches = [...decoded.matchAll(dmsRegex)];
-  if (matches.length >= 2) {
+  if (matches.length === 2) {
     let lat = null;
     let lng = null;
     for (const m of matches) {
       const deg = parseFloat(m[1]) || 0;
       const min = parseFloat(m[2]) || 0;
       const sec = parseFloat(m[3]) || 0;
+      if (min >= 60 || sec >= 60) return null;
       const dir = m[4].toUpperCase();
       const val = (deg + min / 60 + sec / 3600) * (dir === 'S' || dir === 'W' ? -1 : 1);
       if (dir === 'N' || dir === 'S') lat = val;
@@ -940,494 +895,24 @@ function parseDMSString(str) {
 }
 
 export const resolveMapLink = async (req, res) => {
+  const input = req.body?.url;
+  if (typeof input !== 'string' || !input.trim() || input.length > 8192) {
+    return res.status(400).json({ success: false, message: 'Paste a map link or coordinates.' });
+  }
   try {
-    const { url } = req.body;
-    if (!url || typeof url !== 'string') {
-      return res.status(400).json({ success: false, message: 'Google Maps URL is required' });
-    }
-
-    const trimmed = url.trim();
-
-    // 0a. Check if input is directly DMS coordinates (e.g. "29°22'29.4\"N 79°31'39.9\"E")
-    const directDms = parseDMSString(trimmed);
-    if (directDms) {
-      return res.json({
-        success: true,
-        latitude: directDms.latitude,
-        longitude: directDms.longitude,
+    const dms = !input.includes('://') && parseDMSString(input);
+    const point = dms || await resolveSharedPin(input);
+    if (!point || Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180) {
+      return res.status(422).json({
+        success: false,
+        message: 'No exact pin found. Share a dropped pin or paste latitude and longitude.',
       });
     }
-
-    // 0b. Check if input is directly decimal coordinates (e.g. "29.374833, 79.52775")
-    const directCoord = trimmed.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
-    if (directCoord) {
-      return res.json({
-        success: true,
-        latitude: Number(directCoord[1]),
-        longitude: Number(directCoord[2]),
-      });
-    }
-
-    // Extract URL from input text (mobile apps may prepend place name before the link)
-    const urlExtractMatch = trimmed.match(/https?:\/\/[^\s"'<>]+/i);
-    const cleanUrl = urlExtractMatch ? urlExtractMatch[0].replace(/[.,;:)\]}>]+$/, '') : trimmed;
-    let parsedUrl;
-    try {
-      parsedUrl = await assertSafeGoogleUrl(cleanUrl);
-    } catch (urlErr) {
-      const msg = urlErr?.message?.includes('Only verified')
-        ? 'Only verified Google Maps URLs are permitted'
-        : urlErr?.message?.includes('Disallowed')
-        ? urlErr.message
-        : 'Please enter a valid Google Maps link or coordinates (e.g. 29°22\'29.4"N 79°31\'39.9"E)';
-      return res.status(400).json({ success: false, message: msg });
-    }
-
-    const hostname = parsedUrl.hostname.toLowerCase();
-    let targetUrl = cleanUrl;
-    let fetchedHtml = '';
-    const allSeenUrls = [cleanUrl];
-
-    let currentHopUrl = cleanUrl;
-    const MAX_HOPS = 6;
-
-    for (let hop = 0; hop < MAX_HOPS; hop++) {
-      try {
-        const curObj = new URL(currentHopUrl);
-        if (curObj.hostname.includes('consent.google.') || curObj.pathname === '/url') {
-          const cont =
-            curObj.searchParams.get('continue') ||
-            curObj.searchParams.get('q') ||
-            curObj.searchParams.get('url');
-          if (cont && cont.startsWith('http')) {
-            const decodedCont = decodeURIComponent(cont);
-            await assertSafeGoogleUrl(decodedCont);
-            currentHopUrl = decodedCont;
-            allSeenUrls.push(currentHopUrl);
-          }
-        }
-      } catch (hopErr) {
-        if (hopErr?.message?.includes('Disallowed') || hopErr?.message?.includes('Only verified')) break;
-      }
-
-      try {
-        await assertSafeGoogleUrl(currentHopUrl);
-        const redirectRes = await fetch(currentHopUrl, {
-          method: 'GET',
-          redirect: 'manual',
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept':
-              'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-          },
-          signal: AbortSignal.timeout(10000),
-        });
-
-        if (redirectRes.status >= 300 && redirectRes.status < 400) {
-          let loc = redirectRes.headers.get('location');
-          if (loc) {
-            if (loc.startsWith('/')) {
-              const curObj = new URL(currentHopUrl);
-              loc = `${curObj.protocol}//${curObj.host}${loc}`;
-            }
-            allSeenUrls.push(loc);
-            await assertSafeGoogleUrl(loc);
-            currentHopUrl = loc;
-            targetUrl = loc;
-            continue;
-          }
-        }
-
-        if (redirectRes.ok) {
-          targetUrl = redirectRes.url || currentHopUrl;
-          allSeenUrls.push(targetUrl);
-          fetchedHtml = await redirectRes.text();
-
-          const metaRefreshMatch = fetchedHtml.match(
-            /<meta[^>]*http-equiv=["']?refresh["']?[^>]*content=["']?[^"'>]*url=['"]?([^"'>\s]+)['"]?/i
-          );
-          if (metaRefreshMatch && metaRefreshMatch[1]) {
-            let nextUrl = metaRefreshMatch[1];
-            if (nextUrl.startsWith('/')) {
-              const curObj = new URL(currentHopUrl);
-              nextUrl = `${curObj.protocol}//${curObj.host}${nextUrl}`;
-            }
-            allSeenUrls.push(nextUrl);
-            await assertSafeGoogleUrl(nextUrl);
-            currentHopUrl = nextUrl;
-            targetUrl = nextUrl;
-            continue;
-          }
-          break;
-        } else {
-          break;
-        }
-      } catch (redirectErr) {
-        console.warn('Google Maps redirect error:', redirectErr.message);
-        break;
-      }
-    }
-
-    let lat = null;
-    let lng = null;
-    let placeName = '';
-    let addressHint = {};
-
-    // 0c. DMS coordinates in any of the seen URLs
-    for (const u of allSeenUrls) {
-      let dec = u;
-      try { dec = decodeURIComponent(u); } catch {}
-      const urlDms = parseDMSString(dec) || parseDMSString(u);
-      if (urlDms) {
-        lat = urlDms.latitude;
-        lng = urlDms.longitude;
-        break;
-      }
-    }
-
-    // 1. Authoritative: Exact POI Marker Protobuf Coordinates (!8m2!3d<lat>!4d<lng> or !3d<lat>!4d<lng>)
-    if (lat === null || lng === null) {
-      const candidateTextBlock = `${allSeenUrls.join('\n')}\n${fetchedHtml}`;
-      const poiMarkerMatch =
-        candidateTextBlock.match(/!8m2!3d(-?\d+(?:\.\d+)?)[^!]*?!4d(-?\d+(?:\.\d+)?)/) ||
-        candidateTextBlock.match(/!3d(-?\d+(?:\.\d+)?)[^!]*?!4d(-?\d+(?:\.\d+)?)/);
-      if (poiMarkerMatch) {
-        const pLat = parseFloat(poiMarkerMatch[1]);
-        const pLng = parseFloat(poiMarkerMatch[2]);
-        if (pLat >= -90 && pLat <= 90 && pLng >= -180 && pLng <= 180) {
-          lat = pLat;
-          lng = pLng;
-        }
-      }
-    }
-
-    // 2. Schema.org Place Metadata in HTML (<meta itemprop="latitude" content="...">)
-    if ((lat === null || lng === null) && fetchedHtml) {
-      const mLat =
-        fetchedHtml.match(/<meta[^>]*itemprop=["']latitude["'][^>]*content=["'](-?\d+(?:\.\d+)?)["']/i) ||
-        fetchedHtml.match(/<meta[^>]*content=["'](-?\d+(?:\.\d+)?)["'][^>]*itemprop=["']latitude["']/i);
-      const mLng =
-        fetchedHtml.match(/<meta[^>]*itemprop=["']longitude["'][^>]*content=["'](-?\d+(?:\.\d+)?)["']/i) ||
-        fetchedHtml.match(/<meta[^>]*content=["'](-?\d+(?:\.\d+)?)["'][^>]*itemprop=["']longitude["']/i);
-      if (mLat && mLng) {
-        const sLat = parseFloat(mLat[1]);
-        const sLng = parseFloat(mLng[1]);
-        if (sLat >= -90 && sLat <= 90 && sLng >= -180 && sLng <= 180) {
-          lat = sLat;
-          lng = sLng;
-        }
-      }
-    }
-
-    // 3. JSON-LD GeoCoordinates in HTML (<script type="application/ld+json">)
-    if ((lat === null || lng === null) && fetchedHtml) {
-      const jsonLd =
-        fetchedHtml.match(/"latitude":\s*(-?\d+(?:\.\d+)?)[,\s]+"longitude":\s*(-?\d+(?:\.\d+)?)/i) ||
-        fetchedHtml.match(/"geo":\s*\{[^}]*"latitude":\s*(-?\d+(?:\.\d+)?)[^}]*"longitude":\s*(-?\d+(?:\.\d+)?)/i);
-      if (jsonLd) {
-        const jLat = parseFloat(jsonLd[1]);
-        const jLng = parseFloat(jsonLd[2]);
-        if (jLat >= -90 && jLat <= 90 && jLng >= -180 && jLng <= 180) {
-          lat = jLat;
-          lng = jLng;
-        }
-      }
-    }
-
-    // 4. Google Maps APP_INITIALIZATION_STATE internal coordinate array: [null, null, lat, lng]
-    if ((lat === null || lng === null) && fetchedHtml) {
-      const appInit = fetchedHtml.match(/\[null,\s*null,\s*(-?\d+\.\d{4,}),\s*(-?\d+\.\d{4,})\]/);
-      if (appInit) {
-        const aLat = parseFloat(appInit[1]);
-        const aLng = parseFloat(appInit[2]);
-        if (aLat >= -90 && aLat <= 90 && aLng >= -180 && aLng <= 180) {
-          lat = aLat;
-          lng = aLng;
-        }
-      }
-    }
-
-    // 5. OpenGraph Staticmap Marker Coordinates (exact pin on Google's rendered card)
-    if ((lat === null || lng === null) && fetchedHtml) {
-      const staticMarker =
-        fetchedHtml.match(/staticmap[^"'>]*?markers=[^&"']*?(?:%7C|\|)(?:color:[^|%]*?(?:%7C|\|))?(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i) ||
-        fetchedHtml.match(/staticmap[^"'>]*?markers=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
-      if (staticMarker) {
-        const smLat = parseFloat(staticMarker[1]);
-        const smLng = parseFloat(staticMarker[2]);
-        if (smLat >= -90 && smLat <= 90 && smLng >= -180 && smLng <= 180) {
-          lat = smLat;
-          lng = smLng;
-        }
-      }
-    }
-
-    // 6. Query Parameters (?q=lat,lng or ?query=lat,lng or ?ll=lat,lng or ?daddr=lat,lng)
-    if (lat === null || lng === null) {
-      for (const u of allSeenUrls) {
-        let dec = u;
-        try { dec = decodeURIComponent(u); } catch {}
-        const qMatch =
-          dec.match(/[?&](?:q|query|ll|daddr|saddr|center)=(?:loc:)?(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/i) ||
-          u.match(/[?&](?:q|query|ll|daddr|saddr|center)=(?:loc:)?(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/i);
-        if (qMatch) {
-          const qLat = parseFloat(qMatch[1]);
-          const qLng = parseFloat(qMatch[2]);
-          if (qLat >= -90 && qLat <= 90 && qLng >= -180 && qLng <= 180) {
-            lat = qLat;
-            lng = qLng;
-            break;
-          }
-        }
-      }
-    }
-
-    // 7. Path Coordinates: /maps/place/lat,lng or /maps/search/lat,lng
-    if (lat === null || lng === null) {
-      for (const u of allSeenUrls) {
-        let dec = u;
-        try { dec = decodeURIComponent(u); } catch {}
-        const directCoordMatch =
-          dec.match(/\/maps\/(?:place|search)\/(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/) ||
-          u.match(/\/maps\/(?:place|search)\/(-?\d+(?:\.\d+)?)[,+\s%]+(?:2C)?(-?\d+(?:\.\d+)?)/);
-        if (directCoordMatch) {
-          const dcLat = parseFloat(directCoordMatch[1]);
-          const dcLng = parseFloat(directCoordMatch[2]);
-          if (dcLat >= -90 && dcLat <= 90 && dcLng >= -180 && dcLng <= 180) {
-            lat = dcLat;
-            lng = dcLng;
-            break;
-          }
-        }
-      }
-    }
-
-    // 8. OpenGraph staticmap center
-    if ((lat === null || lng === null) && fetchedHtml) {
-      const staticCenter = fetchedHtml.match(/staticmap[^"'>]*?center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
-      if (staticCenter) {
-        const smcLat = parseFloat(staticCenter[1]);
-        const smcLng = parseFloat(staticCenter[2]);
-        if (smcLat >= -90 && smcLat <= 90 && smcLng >= -180 && smcLng <= 180) {
-          lat = smcLat;
-          lng = smcLng;
-        }
-      }
-    }
-
-    // Viewport camera match (@lat,lng)
-    let atLat = null;
-    let atLng = null;
-    for (const u of allSeenUrls) {
-      const atMatch = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-      if (atMatch) {
-        atLat = parseFloat(atMatch[1]);
-        atLng = parseFloat(atMatch[2]);
-        break;
-      }
-    }
-
-    // 9. Place name extraction and Plus Code / Open Location Code decoding
-    for (const u of allSeenUrls) {
-      const placeMatch = u.match(/\/maps\/place\/([^/@?]+)/) || u.match(/[?&]q=([^&]+)/);
-      if (placeMatch && placeMatch[1]) {
-        try {
-          placeName = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
-        } catch {
-          placeName = placeMatch[1].replace(/\+/g, ' ');
-        }
-        break;
-      }
-    }
-    if (!placeName && fetchedHtml) {
-      const titleMatch = fetchedHtml.match(/<title>([^<]+)<\/title>/i);
-      if (titleMatch && titleMatch[1]) {
-        placeName = titleMatch[1].replace(/- Google Maps.*/i, '').trim();
-      }
-    }
-
-    if (placeName && (lat === null || lng === null)) {
-      const CODE_ALPHABET = '23456789CFGHJMPQRVWX';
-      const ENCODING_BASE = 20;
-      const plusMatch = placeName.match(/\b([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})\b/i);
-      if (plusMatch) {
-        const code = plusMatch[1];
-        const refLat = atLat !== null ? atLat : 0;
-        const refLng = atLng !== null ? atLng : 0;
-        if (refLat !== 0 || refLng !== 0) {
-          const parts = code.split('+');
-          let fullCode = code;
-          if (parts[0].length < 8) {
-            let adjLat = Math.min(90, Math.max(-90, refLat)) + 90;
-            let adjLng = Math.min(180, Math.max(-180, refLng)) + 180;
-            let pfx = '';
-            let lRes = 20, gRes = 20;
-            for (let i = 0; i < 2; i++) {
-              pfx += CODE_ALPHABET[Math.floor(adjLat / lRes)] + CODE_ALPHABET[Math.floor(adjLng / gRes)];
-              adjLat -= Math.floor(adjLat / lRes) * lRes;
-              adjLng -= Math.floor(adjLng / gRes) * gRes;
-              lRes /= ENCODING_BASE;
-              gRes /= ENCODING_BASE;
-            }
-            fullCode = pfx + code;
-          }
-          let dLat = -90, dLng = -180, latRes = 20, lngRes = 20;
-          const clean = fullCode.replace('+', '').toUpperCase();
-          for (let i = 0; i < Math.min(clean.length, 10); i += 2) {
-            const ld = CODE_ALPHABET.indexOf(clean[i]);
-            const gd = CODE_ALPHABET.indexOf(clean[i + 1]);
-            if (ld === -1 || gd === -1) break;
-            dLat += ld * latRes;
-            dLng += gd * lngRes;
-            latRes /= ENCODING_BASE;
-            lngRes /= ENCODING_BASE;
-          }
-          lat = dLat + (latRes * ENCODING_BASE) / 2;
-          lng = dLng + (lngRes * ENCODING_BASE) / 2;
-        }
-      }
-    }
-
-    // 10. Viewport camera center fallback (@lat,lng) if no specific pin, POI, or Plus Code
-    if (lat === null || lng === null) {
-      if (atLat !== null && atLng !== null) {
-        lat = atLat;
-        lng = atLng;
-      }
-    }
-
-    // 6. Progressive Geocoding for Place Name (mobile Google Maps share links)
-    //    Mobile share links resolve to /maps/place/<name> without embedded coordinates.
-    //    We geocode the extracted place name via Nominatim as a reliable fallback.
-    if ((lat === null || lng === null) && placeName) {
-      const nameParts = placeName.split(',').map((p) => p.trim()).filter(Boolean);
-
-      // Indian PIN codes are reliable Nominatim identifiers
-      const pinMatch = placeName.match(/\b([1-9][0-9]{5})\b/);
-
-      // Extract City and State from parts
-      let city = '';
-      let state = '';
-      if (nameParts.length >= 3) {
-        const lastPart = nameParts[nameParts.length - 1];
-        state = lastPart.replace(/\b[1-9][0-9]{5}\b/, '').trim();
-        city = nameParts[nameParts.length - 2].trim();
-      } else if (nameParts.length === 2) {
-        city = nameParts[1].replace(/\b[1-9][0-9]{5}\b/, '').trim();
-      }
-
-      // Build candidate queries — strictly from MOST SPECIFIC to LEAST SPECIFIC
-      const candidateQueries = [];
-
-      // 1. Full place name
-      candidateQueries.push(placeName);
-
-      // 2. Place name without PIN
-      if (pinMatch) {
-        candidateQueries.push(placeName.replace(/\b[1-9][0-9]{5}\b/, '').trim().replace(/,\s*,/g, ','));
-      }
-
-      // 3. Specific place name + City (e.g. "Zooby's Kitchen, Bhimtal")
-      if (nameParts.length > 2 && city) {
-        candidateQueries.push(`${nameParts[0]}, ${city}`);
-        if (nameParts.length > 3) {
-          candidateQueries.push(`${nameParts[0]}, ${nameParts[1]}, ${city}`);
-        }
-      }
-
-      // 4. Specific sub-locality and area parts + City (e.g. "Mehragaon, Bhimtal", "Mehra Gaon, Bhimtal")
-      for (let i = 1; i < nameParts.length - 2; i++) {
-        const part = nameParts[i];
-        if (part && part.toLowerCase() !== city.toLowerCase()) {
-          candidateQueries.push(`${part}, ${city}`);
-          // Common Indian / Kumaoni hill transliteration aliases (e.g. Mehra Gaon / Mehragaon -> Mahargaon)
-          if (/mehra\s*gaon/i.test(part)) {
-            candidateQueries.push(`Mahargaon, ${city}`);
-            candidateQueries.push(`Mahargaon, Uttarakhand`);
-          }
-        }
-      }
-
-      // 5. Locality + City + State (last 3 components)
-      if (nameParts.length >= 3) {
-        candidateQueries.push(nameParts.slice(-3).join(', '));
-      }
-
-      // 6. City + PIN code (broader area fallback)
-      if (pinMatch && city) {
-        candidateQueries.push(`${city}, ${pinMatch[1]}`);
-      }
-
-      // 7. City + State (last resort town center)
-      if (city && state) {
-        candidateQueries.push(`${city}, ${state}`);
-      } else if (city) {
-        candidateQueries.push(`${city}, India`);
-        candidateQueries.push(city);
-      } else if (nameParts.length >= 2) {
-        candidateQueries.push(nameParts.slice(-2).join(', '));
-      }
-
-      // Remove duplicate queries
-      const seenQueries = new Set();
-      const finalQueries = candidateQueries.filter((q) => {
-        const clean = q.replace(/\s+/g, ' ').trim();
-        if (!clean || seenQueries.has(clean.toLowerCase())) return false;
-        seenQueries.add(clean.toLowerCase());
-        return true;
-      });
-
-      for (const q of finalQueries) {
-        try {
-          const ccParam = pinMatch ? `&countrycodes=in` : ``;
-          const geoRes = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&addressdetails=1&limit=1${ccParam}`,
-            {
-              headers: { 'User-Agent': 'StayIn-Property-Locator/1.0 (contact@stayin.in)' },
-              signal: AbortSignal.timeout(8000),
-            }
-          );
-          if (geoRes.ok) {
-            const items = await geoRes.json();
-            if (Array.isArray(items) && items.length > 0) {
-              const first = items[0];
-              lat = Number(first.lat);
-              lng = Number(first.lon);
-              const addr = first.address || {};
-              addressHint = {
-                roadArea: nameParts.slice(0, Math.max(1, nameParts.length - 2)).join(', ') || nameParts[0] || addr.suburb || addr.neighbourhood || addr.road || ``,
-                city: city || addr.city || addr.town || addr.village || addr.county || ``,
-                state: state || addr.state || ``,
-                pincode: pinMatch?.[1] || addr.postcode || ``,
-              };
-              console.log(`[resolveMapLink] Geocoded "${q}" -> ${lat},${lng}`);
-              break;
-            }
-          }
-        } catch (geoErr) {
-          console.warn(`[resolveMapLink] Geocoding "${q}" failed:`, geoErr.message);
-        }
-      }
-    }
-
-    if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
-      return res.json({
-        success: true,
-        latitude: Number(lat),
-        longitude: Number(lng),
-        placeName: placeName ? placeName.trim() : undefined,
-        ...addressHint,
-      });
-    }
-
-    return res.status(404).json({
-      success: false,
-      message: 'Could not extract latitude and longitude coordinates.',
+    return res.json({ success: true, ...point });
+  } catch {
+    return res.status(502).json({
+      success: false, message: 'Could not open the map link. Retry or paste the coordinates directly.',
     });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

@@ -17,6 +17,9 @@ export function UploadLocationTab({
 }) {
  const [activePulseStep, setActivePulseStep] = useState(1);
  const [showMap, setShowMap] = useState(false);
+ const hasPin = [formData.latitude, formData.longitude].every(
+   value => value != null && String(value).trim() && Number.isFinite(Number(value))
+ );
 
  useEffect(() => {
    const timer = setInterval(() => {
@@ -101,7 +104,8 @@ export function UploadLocationTab({
  handleImportGoogleMaps?.();
  }
  }}
- placeholder="Paste google map link"
+ placeholder="Map link or coordinates"
+ aria-label="Paste a map link or coordinates"
  className={`w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
  md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
@@ -155,6 +159,9 @@ export function UploadLocationTab({
         );
       })()}
 
+ <p className="px-3 text-xs leading-5 text-slate-600">
+   Share a pin from Google Maps or Apple Maps, or paste latitude, longitude. Waze and OpenStreetMap links with pin coordinates also work.
+ </p>
  {/* ── CARD 2 & 3: Two-Column Map & Address Layout ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
  {/* LEFT: Satellite / Interactive Map (7 cols on lg) */}
@@ -187,7 +194,7 @@ export function UploadLocationTab({
  ) : (
  <div className="w-full flex-1 flex flex-col items-center justify-center gap-3 py-5 px-4 text-center">
    <p className="text-xs sm:text-sm text-slate-500 font-medium">
-     {formData.latitude && formData.longitude
+     {hasPin
        ? `Pinned: ${formatCoordinate(formData.latitude)}, ${formatCoordinate(formData.longitude)}`
        : 'Open interactive map to pin your exact property location'}
    </p>
@@ -346,7 +353,7 @@ export function UploadLocationTab({
  {[formData.roadArea, formData.city, formData.state].filter(Boolean).join(', ') || 'No address specified yet'}
  {formData.pincode ? ` - ${formData.pincode}` : ''}
  </span>
- {formData.latitude && formData.longitude && (
+ {hasPin && (
  <div className="mt-1 text-[11px] font-mono text-emerald-700 font-medium select-all">
  Coords: {formatCoordinate(formData.latitude)}, {formatCoordinate(formData.longitude)}
  </div>

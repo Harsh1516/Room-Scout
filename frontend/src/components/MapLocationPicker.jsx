@@ -4,6 +4,11 @@ import 'leaflet/dist/leaflet.css';
 import { Navigation, Plus, Minus, Layers, MapPin } from 'lucide-react';
 import { fetchAddressFromCoords } from '../utils/geoUtils';
 
+function coordinateOrDefault(value, fallback) {
+  const number = Number(value);
+  return value != null && String(value).trim() && Number.isFinite(number) ? number : fallback;
+}
+
 // Fix Leaflet's default icon path issues in bundlers (Client-only / SSR Safe)
 if (typeof window !== 'undefined' && L?.Icon?.Default) {
  delete L.Icon.Default.prototype._getIconUrl;
@@ -131,8 +136,8 @@ export function MapLocationPicker({
  let resizeObserver = null;
 
  if (!mapInstanceRef.current) {
- const initialLat = Number(latitude) || 29.3919;
- const initialLng = Number(longitude) || 79.4542;
+ const initialLat = coordinateOrDefault(latitude, 29.3919);
+ const initialLng = coordinateOrDefault(longitude, 79.4542);
 
  const map = L.map(mapContainerRef.current, {
  center: [initialLat, initialLng],
@@ -215,8 +220,8 @@ export function MapLocationPicker({
  // Update marker when coordinates change externally
  useEffect(() => {
  if (mapInstanceRef.current && markerRef.current) {
- const lat = Number(latitude) || 29.3919;
- const lng = Number(longitude) || 79.4542;
+ const lat = coordinateOrDefault(latitude, 29.3919);
+ const lng = coordinateOrDefault(longitude, 79.4542);
  markerRef.current.setLatLng([lat, lng]);
  mapInstanceRef.current.panTo([lat, lng]);
  }
