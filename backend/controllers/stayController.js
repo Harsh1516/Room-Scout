@@ -910,13 +910,16 @@ export const resolveMapLink = async (req, res) => {
     }
     return res.json({ success: true, ...point });
   } catch (error) {
-    const reason = error.cause?.code || error.code || error.name;
+    // AbortSignal.timeout() uses a DOMException with numeric code 23.
+    // Read its name first, including when HTTPS wraps it in an AbortError.
+    const deadlineExpired = error.name === 'TimeoutError' || error.cause?.name === 'TimeoutError';
+    const reason = deadlineExpired ? 'TimeoutError' : (error.cause?.code || error.code || error.name);
     const dnsFailure = ['ENOTFOUND', 'EAI_AGAIN'].includes(reason);
     const timeout = ['TimeoutError', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(reason);
     // Log the failure category without the share URL or property coordinates.
     console.warn('[Map import]', reason);
     const message = dnsFailure ? 'The backend could not resolve the map provider’s hostname. Check DNS or paste coordinates.' :
-      timeout ? 'The map provider took too long to respond. Retry or paste coordinates.' :
+      timeout ? 'Map import timed out. Open the link in a browser and paste the full pin URL or coordinates.' :
       'The backend could not open the map provider link. Paste the expanded URL or coordinates.';
     return res.status(timeout ? 504 : 502).json({ success: false, code: 'MAP_IMPORT', message });
   }
