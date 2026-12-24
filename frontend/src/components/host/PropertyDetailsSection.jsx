@@ -597,12 +597,12 @@ export function PropertyDetailsSection({
         {/* Analytics Content */}
         <div className="w-full max-w-4xl mx-auto space-y-4 sm:space-y-5">
           {/* Primary 3 KPI Cards: Total Rooms, Booked Rooms, Total Revenue */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
             {/* Total Rooms */}
-            <div className="rounded-3xl p-4 sm:p-5 bg-[#F7F9FC] border border-slate-200/80 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Rooms</span>
-                <span className="w-8 h-8 rounded-full bg-white border border-slate-200/70 flex items-center justify-center text-slate-700 shadow-2xs">
+            <div className="min-w-0 rounded-3xl p-3 sm:p-5 bg-[#F7F9FC] border border-slate-200/80 flex flex-col gap-2 sm:gap-3">
+              <div className="flex min-h-7 items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-normal sm:tracking-wider text-slate-500">Total Rooms</span>
+                <span className="size-7 sm:size-8 shrink-0 max-[380px]:hidden rounded-full bg-white border border-slate-200/70 flex items-center justify-center text-slate-700 shadow-2xs">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <rect x="3" y="3" width="18" height="18" rx="2" />
                     <path d="M9 3v18" />
@@ -613,17 +613,17 @@ export function PropertyDetailsSection({
                 <p className="text-2xl sm:text-3xl font-bold text-slate-900 font-mono tracking-tight leading-none">
                   {analytics.totalRooms}
                 </p>
-                <p className="text-xs text-slate-500 mt-1.5 font-medium">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 font-medium">
                   {analytics.totalBeds} total {analytics.totalBeds === 1 ? 'bed' : 'beds'} capacity
                 </p>
               </div>
             </div>
 
             {/* Booked Rooms */}
-            <div className="rounded-3xl p-4 sm:p-5 bg-[#F4FBF7] border border-emerald-200/80 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Booked Rooms</span>
-                <span className="w-8 h-8 rounded-full bg-white border border-emerald-200/70 flex items-center justify-center text-emerald-600 shadow-2xs">
+            <div className="min-w-0 rounded-3xl p-3 sm:p-5 bg-[#F4FBF7] border border-emerald-200/80 flex flex-col gap-2 sm:gap-3">
+              <div className="flex min-h-7 items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-normal sm:tracking-wider text-emerald-700">Booked Rooms</span>
+                <span className="size-7 sm:size-8 shrink-0 max-[380px]:hidden rounded-full bg-white border border-emerald-200/70 flex items-center justify-center text-emerald-600 shadow-2xs">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
@@ -638,14 +638,14 @@ export function PropertyDetailsSection({
                     / {analytics.totalRooms}
                   </span>
                 </div>
-                <p className="text-xs text-emerald-700/80 mt-1.5 font-medium">
+                <p className="text-[11px] sm:text-xs text-emerald-700/80 mt-1.5 font-medium">
                   {analytics.availableRooms} {analytics.availableRooms === 1 ? 'room' : 'rooms'} available
                 </p>
               </div>
             </div>
 
             {/* Total Revenue */}
-            <div className="rounded-3xl p-4 sm:p-5 bg-[#111827] text-white border border-slate-800 flex flex-col justify-between gap-3 shadow-md">
+            <div className="col-span-2 sm:col-span-1 rounded-3xl p-4 sm:p-5 bg-[#111827] text-white border border-slate-800 flex flex-col justify-between gap-3 shadow-md">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Total Revenue</span>
                 <span className="w-8 h-8 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-emerald-400">
