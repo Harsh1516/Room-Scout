@@ -72,10 +72,17 @@ export function useHostLocationImport({ formData, setFormData, googleMapsUrl, sh
       }).catch(() => { /* The user can still enter address details manually. */ });
     } catch (err) {
       if (revision !== pinRevision.current) return;
-      const message = err.status === 429 || err.status === 504 ? err.message :
-        err.status === 422 ? 'No exact pin found. Share a dropped pin or paste latitude and longitude.' :
-        'Could not open the map link. Check your connection or paste coordinates directly.';
-      toast.error(message);
+      const messages = {
+        400: 'The server rejected this link. Paste the full share link or coordinates.',
+        404: 'Map import endpoint missing. Check that the backend is up to date.',
+        422: 'No exact pin found. Share a dropped pin or paste latitude and longitude.',
+        429: 'Too many import requests. Please wait before retrying.',
+        502: 'The server could not reach the map provider. Paste coordinates or try again.',
+        503: 'Cannot reach the Stay In backend. Check that the server is running.',
+        504: 'Map import timed out. Retry or paste the coordinates directly.',
+      };
+      const detail = err.data?.code === 'MAP_IMPORT' ? err.data.message : messages[err.status];
+      toast.error(detail || 'Map import failed. Paste coordinates or try again.');
     } finally {
       setIsImportingGMap(false);
     }
