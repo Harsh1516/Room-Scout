@@ -11,15 +11,31 @@ function formatMonthLabel(monthObj) {
   );
 }
 
+function parsePriceAmount(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (val === undefined || val === null || val === '') return 0;
+  return Number(String(val).replace(/[^0-9]/g, '')) || 0;
+}
+
 function resolveNumericPrice(selectedRoom, stay, fallbackItem) {
-  if (typeof selectedRoom?.price === 'number') return selectedRoom.price;
-  if (typeof stay?.price === 'number') return stay.price;
-  if (typeof fallbackItem?.price === 'number') return fallbackItem.price;
-  return (
-    Number(
-      String(selectedRoom?.price || stay?.price || fallbackItem?.price || '0').replace(/[^0-9]/g, '')
-    ) || 0
-  );
+  const roomPrice = parsePriceAmount(selectedRoom?.price);
+  if (roomPrice > 0) return roomPrice;
+
+  if (Array.isArray(stay?.roomRates) && stay.roomRates.length > 0 && selectedRoom) {
+    const rmType = String(selectedRoom.type || '').trim().toLowerCase();
+    const matchedRate = stay.roomRates.find(
+      (rr) =>
+        (selectedRoom.rateId && rr._id && String(rr._id) === String(selectedRoom.rateId)) ||
+        (rmType && rr.type && String(rr.type).trim().toLowerCase() === rmType)
+    );
+    const ratePrice = parsePriceAmount(matchedRate?.price);
+    if (ratePrice > 0) return ratePrice;
+  }
+
+  const fallbackPrice = parsePriceAmount(fallbackItem?.price);
+  if (fallbackPrice > 0) return fallbackPrice;
+
+  return parsePriceAmount(stay?.price);
 }
 
 function resolvePendingDateRange({ isMonthly, pendingBooking, requestedSet, upcomingMonths, allDays }) {

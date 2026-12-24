@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { haptic } from '../utils/haptics';
 
@@ -120,6 +120,7 @@ function notify(message, type = 'info') {
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const toastContainerRef = useRef(null);
 
   const addToast = useCallback(({ id, message, type }) => {
     const now = Date.now();
@@ -151,12 +152,45 @@ export function ToastProvider({ children }) {
     };
   }, [addToast]);
 
+  useEffect(() => {
+    const el = toastContainerRef.current;
+    if (!el || typeof el.showPopover !== 'function') return;
+
+    if (toasts.length > 0) {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+        el.showPopover();
+      } catch {
+        // Ignore if popover cannot be shown in current DOM state
+      }
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+      } catch {
+        // Ignore if already hidden or detached
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [toasts]);
+
   return (
     <ToastContext.Provider value={{ showToast: (msg, type) => notify(msg, type) }}>
       {children}
 
       {/* Top Center Floating Toast Container - Compact 1-line on mobile */}
-      <div className="fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none flex flex-col items-center gap-1.5 w-max max-w-[90vw]">
+      <div
+        ref={toastContainerRef}
+        popover="manual"
+        className="fixed !inset-auto !top-4 sm:!top-6 !left-1/2 !-translate-x-1/2 !m-0 !p-0 !bg-transparent !border-0 overflow-visible z-[99999] pointer-events-none flex flex-col items-center gap-1.5 w-max max-w-[90vw]"
+      >
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div

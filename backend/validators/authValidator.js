@@ -116,6 +116,7 @@ export const updateProfileSchema = z
       ),
     bio: z.string().trim().optional().nullable(),
     avatar: avatarImageSchema.optional().nullable(),
+    aadharPhoto: z.string().trim().optional().nullable(),
   });
 
 // Change Password Schema

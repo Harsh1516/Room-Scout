@@ -38,8 +38,31 @@ function buildWavyCapsulePath(width, height, amp = 2.4, lobes = 8, phase = 0, st
 }
 
 function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planPurpleGrad', daysLeft = null }) {
+  const svgRef = useRef(null);
   const pathRef = useRef(null);
-  const initialPath = useMemo(() => buildWavyCapsulePath(width, height, 2.4, lobes, 0), [width, height, lobes]);
+  const [size, setSize] = useState({ w: width, h: height });
+
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return undefined;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const initialPath = useMemo(() => buildWavyCapsulePath(size.w, size.h, 2.4, lobes, 0), [size.w, size.h, lobes]);
 
   const theme = useMemo(() => {
     if (typeof daysLeft === 'number' && Number.isFinite(daysLeft)) {
@@ -68,14 +91,14 @@ function WavyPurplePillBg({ width = 190, height = 52, lobes = 8, gradId = 'planP
   useAnimationFrame((timeMs) => {
     if (!pathRef.current) return;
     const phase = (timeMs / 1000) * ((2 * Math.PI) / 1.8);
-    pathRef.current.setAttribute('d', buildWavyCapsulePath(width, height, 2.4, lobes, phase));
+    pathRef.current.setAttribute('d', buildWavyCapsulePath(size.w, size.h, 2.4, lobes, phase));
   });
 
   return (
     <svg
+      ref={svgRef}
       aria-hidden="true"
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
+      viewBox={`0 0 ${size.w} ${size.h}`}
       className={`pointer-events-none absolute inset-0 w-full h-full z-0 ${theme.shadowClass}`}
     >
       <defs>

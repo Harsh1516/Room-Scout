@@ -1,9 +1,9 @@
 import { getSocket } from '../services/socket';
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { ChevronLeft, ChevronRight, Check, X, ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { adminAPI, staysAPI, paymentsAPI } from '../services/api';
 import { Left } from '../components/navbar/Left';
@@ -43,6 +43,234 @@ import { useHostPhotoUpload } from '../hooks/useHostPhotoUpload';
 import { useHostLocationImport } from '../hooks/useHostLocationImport';
 import { validateHostStep, canAccessHostStep } from '../utils/hostUploadValidation';
 import { useHostUploadWizard } from '../hooks/useHostUploadWizard';
+
+const SCROLL_SECTION_THEMES = {
+  host: {
+    id: 'upload-section-1',
+    badge: '01',
+    title: 'Host Details',
+    subtitle: 'Host contact info & optional property manager',
+    shell: 'bg-white bg-gradient-to-b from-[#f0f9ff] via-white to-white border-sky-200',
+    badgeClass: 'bg-sky-600 text-white',
+    dotHex: '#0284c7',
+    headerBorder: 'border-sky-100',
+    zClass: 'z-[11]',
+    isLast: false,
+  },
+  property: {
+    id: 'upload-section-property',
+    badge: '02',
+    title: 'Property Overview',
+    subtitle: 'Property name, category & gender policy',
+    shell: 'bg-white bg-gradient-to-b from-[#eef2ff] via-white to-white border-indigo-200',
+    badgeClass: 'bg-indigo-600 text-white',
+    dotHex: '#4f46e5',
+    headerBorder: 'border-indigo-100',
+    zClass: 'z-[12] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  2: {
+    id: 'upload-section-2',
+    badge: '03',
+    title: 'Location & Address',
+    subtitle: 'Google Maps quick import, pin & address',
+    shell: 'bg-white bg-gradient-to-b from-[#ecfdf5] via-white to-white border-emerald-200',
+    badgeClass: 'bg-emerald-600 text-white',
+    dotHex: '#059669',
+    headerBorder: 'border-emerald-100',
+    zClass: 'z-[13] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  3: {
+    id: 'upload-section-3',
+    badge: '04',
+    title: 'Facilities & Amenities',
+    subtitle: 'Amenities & perks available at your stay',
+    shell: 'bg-white bg-gradient-to-b from-[#fffbeb] via-white to-white border-amber-200',
+    badgeClass: 'bg-amber-600 text-white',
+    dotHex: '#d97706',
+    headerBorder: 'border-amber-100',
+    zClass: 'z-[14] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  rules: {
+    id: 'upload-section-rules',
+    badge: '05',
+    title: 'House Rules & Policies',
+    subtitle: 'Guest guidelines & stay policies',
+    shell: 'bg-white bg-gradient-to-b from-[#fff1f2] via-white to-white border-rose-200',
+    badgeClass: 'bg-rose-600 text-white',
+    dotHex: '#e11d48',
+    headerBorder: 'border-rose-100',
+    zClass: 'z-[15] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  4: {
+    id: 'upload-section-4',
+    badge: '06',
+    title: 'Property Photos',
+    subtitle: 'Upload cover & gallery photos',
+    shell: 'bg-white bg-gradient-to-b from-[#f5f3ff] via-white to-white border-violet-200',
+    badgeClass: 'bg-violet-600 text-white',
+    dotHex: '#7c3aed',
+    headerBorder: 'border-violet-100',
+    zClass: 'z-[16] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  video: {
+    id: 'upload-section-video',
+    badge: '07',
+    title: 'Video Link',
+    subtitle: 'Optional video walkthrough link',
+    shell: 'bg-white bg-gradient-to-b from-[#ecfeff] via-white to-white border-cyan-200',
+    badgeClass: 'bg-cyan-600 text-white',
+    dotHex: '#0891b2',
+    headerBorder: 'border-cyan-100',
+    zClass: 'z-[17] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  5: {
+    id: 'upload-section-5',
+    badge: '08',
+    title: 'Rooms & Pricing',
+    subtitle: 'Categories, room numbers & rates',
+    shell: 'bg-white bg-gradient-to-b from-[#f0fdfa] via-white to-white border-teal-200',
+    badgeClass: 'bg-teal-600 text-white',
+    dotHex: '#0d9488',
+    headerBorder: 'border-teal-100',
+    zClass: 'z-[18] -mt-8 sm:-mt-10',
+    isLast: true,
+  },
+};
+
+const SCROLL_SECTION_ORDER = ['host', 'property', 2, 3, 'rules', 4, 'video', 5];
+
+// Fixed-size rail metrics so the shared active pill glides along pure transforms
+// without any layout reflow between dots.
+const DOT_SLOT_SIZE = 16; // px (touch-friendly, invisible)
+const DOT_RAIL_GAP = 2; // px
+const DOT_RAIL_STEP = DOT_SLOT_SIZE + DOT_RAIL_GAP;
+const DOT_PILL_WIDTH = 8; // px
+const DOT_PILL_LEFT = (DOT_SLOT_SIZE - DOT_PILL_WIDTH) / 2; // centered on the dot column
+const DOT_RAIL_HIDE_X = -56; // px: far enough left to pull the whole rail + shadow off-screen
+
+function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
+  const prefersReducedMotion = useReducedMotion();
+  const safeIndex = Math.max(0, Math.min(SCROLL_SECTION_ORDER.length - 1, activeIndex));
+
+  const pillSpring = prefersReducedMotion
+    ? { duration: 0.18, ease: 'easeOut' }
+    : { type: 'spring', stiffness: 300, damping: 28, mass: 0.85, restDelta: 0.001 };
+  const scaleSpring = prefersReducedMotion
+    ? { duration: 0.18, ease: 'easeOut' }
+    : { type: 'spring', stiffness: 380, damping: 24, mass: 0.7 };
+  const railVisibleSpring = prefersReducedMotion
+    ? { duration: 0.16, ease: 'easeOut' }
+    : { type: 'spring', stiffness: 300, damping: 30, mass: 0.85, restDelta: 0.001 };
+  const dotSpring = prefersReducedMotion
+    ? { duration: 0.16, ease: 'easeOut' }
+    : { type: 'spring', stiffness: 460, damping: 26, mass: 0.6 };
+
+  return (
+    <div className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-40 pointer-events-auto">
+      <motion.div
+        aria-label="Section progress"
+        aria-hidden={!isScrolling}
+        animate={{
+          x: isScrolling ? 0 : DOT_RAIL_HIDE_X,
+          scale: isScrolling ? 1.04 : 1,
+        }}
+        transition={{
+          x: railVisibleSpring,
+          scale: scaleSpring,
+        }}
+        style={{ transformOrigin: 'left center', willChange: 'transform' }}
+        className={`flex flex-col items-center pl-0 pr-1.5 py-2.5 rounded-l-none rounded-r-full border border-l-0 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 ${
+          isScrolling
+            ? 'bg-white/95 border-slate-300/90 shadow-[4px_10px_28px_-4px_rgba(15,23,42,0.22)]'
+            : 'bg-white/80 border-slate-200/80 shadow-[2px_6px_18px_-4px_rgba(15,23,42,0.12)]'
+        }`}
+      >
+        <div className="relative flex flex-col items-center" style={{ gap: DOT_RAIL_GAP }}>
+          {/* Single shared active pill: centered on the dot column so the vertical line stays straight */}
+          <motion.span
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              y: safeIndex * DOT_RAIL_STEP,
+              scale: isScrolling ? 1.12 : 1,
+            }}
+            transition={{
+              y: pillSpring,
+              scale: scaleSpring,
+            }}
+            style={{
+              left: DOT_PILL_LEFT,
+              transformOrigin: 'left center',
+              willChange: 'transform',
+            }}
+            className="pointer-events-none absolute top-[2px] z-10 w-2 h-3 rounded-full bg-black shadow-[0_1px_5px_rgba(15,23,42,0.22)]"
+          />
+
+          {SCROLL_SECTION_ORDER.map((key, idx) => {
+            const theme = SCROLL_SECTION_THEMES[key];
+            const isActive = idx === safeIndex;
+            return (
+              <motion.button
+                key={theme.id}
+                type="button"
+                onClick={() => onSelectSection(theme.id)}
+                aria-label={`Jump to Section ${theme.badge}: ${theme.title}`}
+                aria-current={isActive ? 'step' : undefined}
+                title={`Section ${theme.badge}: ${theme.title}`}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.82 }}
+                whileHover={prefersReducedMotion ? undefined : { scale: 1.1 }}
+                transition={dotSpring}
+                style={{ width: DOT_SLOT_SIZE, height: DOT_SLOT_SIZE }}
+                className="relative flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+              >
+                <motion.span
+                  aria-hidden="true"
+                  initial={false}
+                  animate={{
+                    scale: isActive && isScrolling ? 0 : 1,
+                    opacity: isActive && isScrolling ? 0 : 1,
+                  }}
+                  transition={dotSpring}
+                  className="w-1.5 h-1.5 rounded-full bg-slate-300"
+                />
+              </motion.button>
+            );
+          })}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function ScrollSectionCard({ sectionKey, children }) {
+  const theme = SCROLL_SECTION_THEMES[sectionKey] || SCROLL_SECTION_THEMES.host;
+  const isFirst = sectionKey === 'host';
+
+  return (
+    <section
+      id={theme.id}
+      className={`scroll-mt-24 sticky top-0 max-h-[100dvh] flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-hidden transition-colors ${theme.zClass} ${theme.shell}`}
+    >
+      <div className={`shrink-0 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isFirst ? 'pt-20 sm:pt-24' : 'pt-3.5'} pb-1 flex flex-col items-center justify-center gap-2.5`}>
+        <span aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300/90" />
+        <span className={`px-3 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase shadow-xs ${theme.badgeClass}`}>
+          Section {theme.badge}
+        </span>
+      </div>
+      <div className={`flex-1 min-h-0 overflow-y-auto w-full`}>
+        <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 ${theme.isLast ? 'pb-32 sm:pb-36' : 'pb-16 sm:pb-20'}`}>
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function HostUploadPage() {
   const navigate = useNavigate();
@@ -413,14 +641,69 @@ export function HostUploadPage() {
     showToast,
   });
 
+  const isUpiStep = activeStep === 6;
   const currentStepConfig = WIZARD_STEPS.find((s) => s.id === activeStep) || WIZARD_STEPS[0];
+  const [activeScrollDot, setActiveScrollDot] = useState(0);
+  const [isScrollingDots, setIsScrollingDots] = useState(false);
+  const scrollDotsTimerRef = useRef(null);
+
+  const triggerDotsScrollZoom = () => {
+    setIsScrollingDots(true);
+    if (scrollDotsTimerRef.current) {
+      clearTimeout(scrollDotsTimerRef.current);
+    }
+    scrollDotsTimerRef.current = setTimeout(() => {
+      setIsScrollingDots(false);
+    }, 650);
+  };
+
+  useEffect(() => {
+    if (isUpiStep) return undefined;
+
+    const updateActiveDot = () => {
+      const threshold = Math.min(180, (window.innerHeight || 800) * 0.3);
+      let currentIdx = 0;
+      for (let i = 0; i < SCROLL_SECTION_ORDER.length; i += 1) {
+        const theme = SCROLL_SECTION_THEMES[SCROLL_SECTION_ORDER[i]];
+        const el = document.getElementById(theme.id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= threshold) {
+          currentIdx = i;
+        }
+      }
+      setActiveScrollDot((prev) => (prev === currentIdx ? prev : currentIdx));
+    };
+
+    const handleScrollActivity = () => {
+      updateActiveDot();
+      triggerDotsScrollZoom();
+    };
+
+    updateActiveDot();
+    window.addEventListener('scroll', handleScrollActivity, { passive: true });
+    window.addEventListener('resize', updateActiveDot);
+    return () => {
+      window.removeEventListener('scroll', handleScrollActivity);
+      window.removeEventListener('resize', updateActiveDot);
+      if (scrollDotsTimerRef.current) {
+        clearTimeout(scrollDotsTimerRef.current);
+      }
+    };
+  }, [isUpiStep]);
+
+  const handleDotSelectSection = (sectionId) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
   
 
   return (
     <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-screen flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
 
       {/* ── Top Header Navigation Bar (Floating Liquid Glass Islands matching Host Dashboard / Pic 2) ── */}
-      <header className="relative w-full h-[70px] sm:h-[88px] pointer-events-none select-none z-50 font-body-md antialiased">
+      <header className={`relative w-full pointer-events-none select-none z-50 font-body-md antialiased ${isUpiStep ? 'h-[70px] sm:h-[88px]' : 'h-0 overflow-visible'}`}>
         {/* ── 1. LEFT FLOATING ISLAND: CIRCULAR BACK BUTTON ── */}
         {hasUploadedProperty && (
           <Left
@@ -442,20 +725,6 @@ export function HostUploadPage() {
             isStepCompleted={(stepId) => validateStep(stepId, false)}
             canAccessStep={canAccessStep}
           />
-        </div>
-
-        {/* Mobile Center Step Count Badge (Tappable to open step drawer) */}
-        <div className="md:hidden fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] flex items-center justify-center">
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            className="px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-xs text-slate-800 text-xs sm:text-sm font-extrabold tracking-wider uppercase leading-none flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-            title="Open Steps Navigation"
-            aria-label="Open Steps Navigation"
-          >
-            <span>Step {activeStep} of {WIZARD_STEPS.length}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-600 stroke-[2.5]" />
-          </button>
         </div>
 
         {/* ── 3. RIGHT FLOATING ISLAND: USER DASHBOARD BUTTON + PROFILE BUTTON ── */}
@@ -585,131 +854,161 @@ export function HostUploadPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Fixed Step Editorial Header (Airbnb-style bold & calm typography with smooth tab transition) ── */}
-      <section className="w-full shrink-0 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 md:pt-1 pb-3 sm:pb-4 md:pb-1.5 select-none">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`step-heading-${activeStep}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-4xl mx-auto text-center space-y-1 sm:space-y-2 md:space-y-0.5"
-          >
-            {/* Main Step Headline - Large & Balanced for Mobile */}
-            <h1 className="text-[26px] sm:text-3xl md:text-xl font-black text-slate-900 tracking-tight">
-              {currentStepConfig.sub || currentStepConfig.title}
-            </h1>
+      {/* ── Mobile Left-Wall 8-Dot Section Indicator ── */}
+      {!isUpiStep && (
+        <MobileSectionDots
+          activeIndex={activeScrollDot}
+          isScrolling={isScrollingDots}
+          onSelectSection={handleDotSelectSection}
+        />
+      )}
 
-            {/* Step Subtitle / Description - Easy to Read on Mobile */}
-            {/* Step Subtitle / Description - Kept on Mobile, Hidden on Desktop */}
-            <p className="md:hidden text-[14px] sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed font-medium">
-              {currentStepConfig.desc}
-            </p>
-          </motion.div>
-        </AnimatePresence>
-      </section>
-
-      {/* ── Main Viewport-Fitted Canvas (Natural Smooth Scroll, Generous Bottom Padding) ── */}
+      {/* ── Main Viewport-Fitted Canvas (Full-Width Stacked Rounded-Top Sections) ── */}
       <main
-        className="flex-1 w-full relative z-10 max-md:rounded-t-[2.5rem] sm:max-md:rounded-t-[3rem] max-md:bg-[#f4f6f9] max-md:border-t max-md:border-slate-200/80 max-md:shadow-[0_-12px_36px_rgba(0,0,0,0.06)] max-md:px-4 max-md:py-6 max-md:pb-32 md:max-w-6xl md:mx-auto md:px-4 md:sm:px-6 md:lg:px-8 md:py-1 md:pb-36"
+        onScrollCapture={() => {
+          if (!isUpiStep) triggerDotsScrollZoom();
+        }}
+        className={
+          isUpiStep
+            ? 'flex-1 w-full relative z-10 max-md:rounded-t-[2.5rem] sm:max-md:rounded-t-[3rem] max-md:bg-[#f4f6f9] max-md:border-t max-md:border-slate-200/80 max-md:shadow-[0_-12px_36px_rgba(0,0,0,0.06)] max-md:px-4 max-md:py-6 max-md:pb-32 md:max-w-6xl md:mx-auto md:px-4 md:sm:px-6 md:lg:px-8 md:py-1 md:pb-36'
+            : 'flex-1 w-full relative z-10'
+        }
       >
         <ErrorBoundary>
-          <AnimatePresence mode="wait">
-            {activeStep === 1 && (
-              <UploadBasicsTab
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
-            )}
-
-            {activeStep === 2 && (
-              <UploadLocationTab
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                onMapLocationChange={handleMapLocationChange}
-                onAddressDetected={handleAddressDetected}
-                googleMapsUrl={googleMapsUrl}
-                setGoogleMapsUrl={setGoogleMapsUrl}
-                handleImportGoogleMaps={handleImportGoogleMaps}
-                isImportingGMap={isImportingGMap}
-              />
-            )}
-
-            {activeStep === 3 && (
-              <UploadPerksRulesTab
-                formData={formData}
-                setFormData={setFormData}
-                newFacilityInput={newFacilityInput}
-                setNewFacilityInput={setNewFacilityInput}
-                onAddFacility={handleAddFacility}
-                onRemoveFacility={handleRemoveFacility}
-                onUpdateFacility={handleUpdateFacility}
-                newRuleInput={newRuleInput}
-                setNewRuleInput={setNewRuleInput}
-                onAddRule={handleAddRule}
-                onRemoveRule={handleRemoveRule}
-                onUpdateRule={handleUpdateRule}
-              />
-            )}
-
-            {activeStep === 4 && (
-              <UploadPhotosTab
-                formData={formData}
-                setFormData={setFormData}
-                fileInputRef={fileInputRef}
-                onFileUpload={handleFileUpload}
-                onRemovePhoto={handleRemovePhoto}
-                onSetCoverPhoto={handleSetCoverPhoto}
-                onReplacePhoto={handleReplacePhoto}
-                onSlotUpload={handleSlotUpload}
-                draggedPhotoIndex={draggedPhotoIndex}
-                dragOverIndex={dragOverIndex}
-                onPhotoDragStart={handlePhotoDragStart}
-                onPhotoDragOver={handlePhotoDragOver}
-                onPhotoDragLeave={handlePhotoDragLeave}
-                onPhotoDrop={handlePhotoDrop}
-                maxPhotos={MAX_PHOTOS}
-              />
-            )}
-
-            {activeStep === 5 && (
-              <div className="max-w-6xl mx-auto">
-                <UploadRoomsPricingTab
+          {!isUpiStep ? (
+            <div className="w-full">
+              <ScrollSectionCard sectionKey="host">
+                <UploadBasicsTab
                   formData={formData}
                   setFormData={setFormData}
                   fieldErrors={fieldErrors}
-                  maxDescriptionChars={MAX_DESCRIPTION_CHARS}
-                  selectedCategoryIndex={selectedCategoryIndex}
-                  onSelectCategoryIndex={setSelectedCategoryIndex}
-                  onAddCategory={handleAddNewCategory}
-                  onRemoveCategory={handleRemoveCategory}
-                  onUpdateCategory={handleUpdateCategory}
-                  collapsedCategories={collapsedCategories}
-                  onToggleCollapseCategory={toggleCollapseCategory}
-                  selectedRoomCardId={selectedRoomCardId}
-                  selectedRoomNumber={selectedRoomNumber}
-                  onSelectRoomCardId={setSelectedRoomCardId}
-                  onAddRoomCard={handleAddRoomCard}
-                  onRemoveRoomCard={handleRemoveRoomCard}
-                  onUpdateRoomNumber={handleUpdateRoomNumber}
-                  onUpdateRoomCapacity={handleUpdateRoomCapacity}
+                  setFieldErrors={setFieldErrors}
+                  section="host"
                 />
-              </div>
-            )}
+              </ScrollSectionCard>
 
-            {activeStep === 6 && (
-              <UploadUpiTab
-                formData={formData}
-                setFormData={setFormData}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-              />
-            )}
-          </AnimatePresence>
+              <ScrollSectionCard sectionKey="property">
+                <UploadBasicsTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                  section="property"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={2}>
+                <UploadLocationTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  onMapLocationChange={handleMapLocationChange}
+                  onAddressDetected={handleAddressDetected}
+                  googleMapsUrl={googleMapsUrl}
+                  setGoogleMapsUrl={setGoogleMapsUrl}
+                  handleImportGoogleMaps={handleImportGoogleMaps}
+                  isImportingGMap={isImportingGMap}
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={3}>
+                <UploadPerksRulesTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  newFacilityInput={newFacilityInput}
+                  setNewFacilityInput={setNewFacilityInput}
+                  onAddFacility={handleAddFacility}
+                  onRemoveFacility={handleRemoveFacility}
+                  onUpdateFacility={handleUpdateFacility}
+                  newRuleInput={newRuleInput}
+                  setNewRuleInput={setNewRuleInput}
+                  onAddRule={handleAddRule}
+                  onRemoveRule={handleRemoveRule}
+                  onUpdateRule={handleUpdateRule}
+                  section="facilities"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey="rules">
+                <UploadPerksRulesTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  newFacilityInput={newFacilityInput}
+                  setNewFacilityInput={setNewFacilityInput}
+                  onAddFacility={handleAddFacility}
+                  onRemoveFacility={handleRemoveFacility}
+                  onUpdateFacility={handleUpdateFacility}
+                  newRuleInput={newRuleInput}
+                  setNewRuleInput={setNewRuleInput}
+                  onAddRule={handleAddRule}
+                  onRemoveRule={handleRemoveRule}
+                  onUpdateRule={handleUpdateRule}
+                  section="rules"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={4}>
+                <UploadPhotosTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fileInputRef={fileInputRef}
+                  onFileUpload={handleFileUpload}
+                  onRemovePhoto={handleRemovePhoto}
+                  onSetCoverPhoto={handleSetCoverPhoto}
+                  onReplacePhoto={handleReplacePhoto}
+                  onSlotUpload={handleSlotUpload}
+                  draggedPhotoIndex={draggedPhotoIndex}
+                  dragOverIndex={dragOverIndex}
+                  onPhotoDragStart={handlePhotoDragStart}
+                  onPhotoDragOver={handlePhotoDragOver}
+                  onPhotoDragLeave={handlePhotoDragLeave}
+                  onPhotoDrop={handlePhotoDrop}
+                  maxPhotos={MAX_PHOTOS}
+                  section="gallery"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey="video">
+                <UploadPhotosTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  section="video"
+                />
+              </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={5}>
+                <div className="max-w-6xl mx-auto">
+                  <UploadRoomsPricingTab
+                    formData={formData}
+                    setFormData={setFormData}
+                    fieldErrors={fieldErrors}
+                    maxDescriptionChars={MAX_DESCRIPTION_CHARS}
+                    selectedCategoryIndex={selectedCategoryIndex}
+                    onSelectCategoryIndex={setSelectedCategoryIndex}
+                    onAddCategory={handleAddNewCategory}
+                    onRemoveCategory={handleRemoveCategory}
+                    onUpdateCategory={handleUpdateCategory}
+                    collapsedCategories={collapsedCategories}
+                    onToggleCollapseCategory={toggleCollapseCategory}
+                    selectedRoomCardId={selectedRoomCardId}
+                    selectedRoomNumber={selectedRoomNumber}
+                    onSelectRoomCardId={setSelectedRoomCardId}
+                    onAddRoomCard={handleAddRoomCard}
+                    onRemoveRoomCard={handleRemoveRoomCard}
+                    onUpdateRoomNumber={handleUpdateRoomNumber}
+                    onUpdateRoomCapacity={handleUpdateRoomCapacity}
+                  />
+                </div>
+              </ScrollSectionCard>
+            </div>
+          ) : (
+            <UploadUpiTab
+              formData={formData}
+              setFormData={setFormData}
+              fieldErrors={fieldErrors}
+              setFieldErrors={setFieldErrors}
+            />
+          )}
         </ErrorBoundary>
       </main>
 
@@ -721,19 +1020,19 @@ export function HostUploadPage() {
         <div className="w-full h-1 relative overflow-hidden max-md:bg-slate-200/60 md:bg-slate-100">
           <motion.div
             className="h-full bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] rounded-r-full transition-all duration-300 shadow-[0_0_8px_rgba(14,165,233,0.4)]"
-            style={{ width: `${(activeStep / WIZARD_STEPS.length) * 100}%` }}
+            style={{ width: `${isUpiStep ? 100 : 50}%` }}
           />
         </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 max-md:h-18 md:h-13.5 flex items-center justify-between">
           {/* Left Action: Back Button or Auto-save Draft Status */}
           <div className="flex items-center">
-            {activeStep > 1 ? (
+            {isUpiStep ? (
               <button
                 type="button"
                 onClick={() => {
                   setFieldErrors({});
-                  setActiveStep((prev) => Math.max(1, prev - 1));
+                  setActiveStep(1);
                 }}
                 className="flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl font-extrabold text-base underline underline-offset-4 cursor-pointer active:scale-95 transition-all max-md:text-sky-900 max-md:hover:text-sky-950 font-semibold md:text-slate-800 md:hover:text-black"
               >
@@ -752,13 +1051,13 @@ export function HostUploadPage() {
           {/* Center Info: Step overview badge (Desktop only) */}
           <div className="hidden md:flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500">
-              {currentStepConfig.title}
+              {isUpiStep ? currentStepConfig.title : 'Property Form (Sections 01–05)'}
             </span>
           </div>
 
           {/* Right Action: Next / Publish Button (Airbnb-inspired high-contrast pill button) */}
           <div className="flex items-center">
-            {activeStep < WIZARD_STEPS.length ? (
+            {!isUpiStep ? (
               <button
                 type="button"
                 onClick={handleNextStep}

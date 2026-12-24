@@ -606,7 +606,10 @@ export const createBooking = async (req, res, next) => {
     const taxes = 0;
 
     const rawAadharPhoto = String(body.aadharPhoto || body.guestAadharPhoto || '').trim();
-    if (!rawAadharPhoto) {
+    const shouldResolveSavedUserAadhar =
+      Boolean(req.user?._id) && (!rawAadharPhoto || rawAadharPhoto.includes('api.cloudinary.com/'));
+
+    if (!rawAadharPhoto && !shouldResolveSavedUserAadhar) {
       return res.status(400).json({
         success: false,
         message: 'Aadhar card photo is required.',
@@ -614,14 +617,19 @@ export const createBooking = async (req, res, next) => {
     }
 
     let finalRefId = body.bookingReferenceId;
-    const uploadAadharPromise = uploadSecureImage(rawAadharPhoto, 'stayin/aadhar').catch((imgErr) => ({
-      __uploadError: imgErr,
-    }));
+    const uploadAadharPromise = shouldResolveSavedUserAadhar
+      ? Promise.resolve(null)
+      : uploadSecureImage(rawAadharPhoto, 'stayin/aadhar').catch((imgErr) => ({
+          __uploadError: imgErr,
+        }));
 
-    // Run independent host lookup, reference uniqueness check, and image upload/validation in parallel
-    const [hostDoc, refExists, aadharResult] = await Promise.all([
+    // Run independent host lookup, reference uniqueness check, saved user Aadhar lookup, and image upload/validation in parallel
+    const [hostDoc, refExists, savedUserDoc, aadharResult] = await Promise.all([
       Host.findById(stay.hostId).select('name email upiSettings').lean(),
       finalRefId ? Booking.exists({ bookingReferenceId: finalRefId }) : Promise.resolve(false),
+      shouldResolveSavedUserAadhar
+        ? User.findById(req.user._id).select('aadharPhoto').lean()
+        : Promise.resolve(null),
       uploadAadharPromise,
     ]);
 
@@ -631,7 +639,17 @@ export const createBooking = async (req, res, next) => {
         message: aadharResult.__uploadError.message || 'Invalid Aadhar card photo format.',
       });
     }
-    const uploadedAadharPhoto = aadharResult;
+
+    const uploadedAadharPhoto = shouldResolveSavedUserAadhar
+      ? String(savedUserDoc?.aadharPhoto || '').trim()
+      : aadharResult;
+
+    if (!uploadedAadharPhoto) {
+      return res.status(400).json({
+        success: false,
+        message: 'Aadhar card photo is required.',
+      });
+    }
 
     const recipientUpi = stay.upiSettings?.upiId || hostDoc?.upiSettings?.upiId || '';
     const recipientPayee = stay.upiSettings?.payeeName || hostDoc?.upiSettings?.payeeName || hostDoc?.name || stay.title;

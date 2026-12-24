@@ -9,7 +9,10 @@ import { Wishlist } from '../models/Wishlist.js';
 import { generateToken } from '../middleware/authMiddleware.js';
 import { sendPasswordResetEmail, testEmailConnection, sendEmailVerificationOtp } from '../services/emailService.js';
 import { EmailOtp } from '../models/EmailOtp.js';
-import { uploadSecureImage } from '../utils/imageSecurity.js';
+import { uploadSecureImage, validateImageString, resolveAuthorizedAadharUrl } from '../utils/imageSecurity.js';
+
+const resolveUserAadharPreview = (rawAadhar) =>
+  rawAadhar ? resolveAuthorizedAadharUrl(rawAadhar, { ttlSeconds: 3600 }) : '';
 import { invalidateStayCache } from '../utils/stayCache.js';
 import { OAuth2Client } from 'google-auth-library';
 
@@ -328,6 +331,7 @@ async function buildLoginSessionPayload(account, resolvedRole) {
     email: account.email,
     phone: account.phone || '',
     avatar: account.avatar || (isHost ? 'HO' : 'US'),
+    ...(isHost ? {} : { aadharPhoto: resolveUserAadharPreview(account.aadharPhoto) }),
     role: isHost ? 'host' : (account.role || 'user'),
     ...(isHost ? { status: account.status, hasProperty } : {}),
     authProvider: account.authProvider || 'local',
@@ -489,6 +493,7 @@ export const verifyLoginOtp = async (req, res, next) => {
         email: user.email,
         phone: user.phone || '',
         avatar: user.avatar || 'US',
+        aadharPhoto: resolveUserAadharPreview(user.aadharPhoto),
         role: user.role || 'user',
         hasPassword: true,
         isEmailVerified: true,
@@ -514,6 +519,7 @@ export const verifyLoginOtp = async (req, res, next) => {
         email: account.email,
         phone: account.phone || '',
         avatar: account.avatar || (detectedRole === 'host' ? 'HO' : 'US'),
+        ...(detectedRole === 'user' ? { aadharPhoto: resolveUserAadharPreview(account.aadharPhoto) } : {}),
         role: account.role || detectedRole,
         status: account.status,
         authProvider: account.authProvider || 'local',
@@ -806,6 +812,7 @@ export const googleAuth = async (req, res, next) => {
         email: user.email,
         phone: user.phone || '',
         avatar: user.avatar || 'US',
+        aadharPhoto: resolveUserAadharPreview(user.aadharPhoto),
         role: user.role || 'user',
         isAdmin: user.role === 'admin',
         authProvider: user.authProvider || 'google',
@@ -822,6 +829,7 @@ export const googleAuth = async (req, res, next) => {
       email: authenticatedAccount.email,
       phone: authenticatedAccount.phone,
       avatar: authenticatedAccount.avatar,
+      aadharPhoto: authenticatedAccount.aadharPhoto || '',
       role: authenticatedAccount.role,
       status: authenticatedAccount.status,
       authProvider: authenticatedAccount.authProvider,
@@ -912,7 +920,7 @@ export const forgotPassword = async (req, res, next) => {
 export const updateUserProfile = async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const { name, phone, avatar } = req.body;
+    const { name, phone, avatar, aadharPhoto } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ message: 'Name is required' });
@@ -961,6 +969,18 @@ export const updateUserProfile = async (req, res, next) => {
         user.name = cleanName;
         user.phone = cleanPhone;
         user.avatar = cleanAvatar;
+        if (aadharPhoto !== undefined) {
+          const trimmedAadhar = typeof aadharPhoto === 'string' ? aadharPhoto.trim() : '';
+          if (!trimmedAadhar) {
+            user.aadharPhoto = '';
+          } else if (!trimmedAadhar.includes('api.cloudinary.com/')) {
+            const validation = validateImageString(trimmedAadhar, { fieldName: 'Aadhar card photo' });
+            if (!validation.valid) {
+              return res.status(400).json({ message: validation.error || 'Invalid Aadhar card photo format.' });
+            }
+            user.aadharPhoto = await uploadSecureImage(trimmedAadhar, 'stayin/aadhar');
+          }
+        }
         await user.save();
 
         updatedAccount = {
@@ -970,6 +990,7 @@ export const updateUserProfile = async (req, res, next) => {
           email: user.email,
           phone: user.phone,
           avatar: user.avatar,
+          aadharPhoto: resolveUserAadharPreview(user.aadharPhoto),
           role: 'user',
           authProvider: user.authProvider || 'local',
           hasPassword: Boolean(user.password),
@@ -1172,6 +1193,7 @@ export const getUserProfile = async (req, res, next) => {
       if (user) {
         const userObj = user.toObject();
         userObj.hasPassword = Boolean(user.password);
+        userObj.aadharPhoto = resolveUserAadharPreview(userObj.aadharPhoto);
         delete userObj.password;
         return res.json(userObj);
       }
@@ -1190,6 +1212,7 @@ export const getUserProfile = async (req, res, next) => {
     if (fallbackUser) {
       const userObj = fallbackUser.toObject();
       userObj.hasPassword = Boolean(fallbackUser.password);
+      userObj.aadharPhoto = resolveUserAadharPreview(userObj.aadharPhoto);
       delete userObj.password;
       return res.json(userObj);
     }

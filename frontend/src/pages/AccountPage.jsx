@@ -108,6 +108,7 @@ export function AccountPage({ onLoginClick }) {
  email: user?.email || '',
  phone: extractRawPhoneNumber(user?.phone || ''),
  avatar: user?.avatar || '',
+ aadharPhoto: user?.aadharPhoto || '',
  });
 
  // Validation errors state
@@ -136,6 +137,7 @@ export function AccountPage({ onLoginClick }) {
  email: user.email || '',
  phone: extractRawPhoneNumber(user.phone || ''),
  avatar: user.avatar || '',
+ aadharPhoto: user.aadharPhoto || '',
  });
  setPersonalErrors({});
  }
@@ -215,6 +217,7 @@ export function AccountPage({ onLoginClick }) {
  const res = await authAPI.updateProfile({
  name: personalForm.name.trim(),
  phone: formattedPhone,
+ ...(!isHost ? { aadharPhoto: personalForm.aadharPhoto || '' } : {}),
  });
 
  if (res.user) {

@@ -40,7 +40,10 @@ export function UploadPhotosTab({
   onPhotoDragLeave,
   onPhotoDrop,
   maxPhotos = 4,
+  section = 'all',
 }) {
+  const showGallery = section === 'all' || section === 'gallery';
+  const showVideo = section === 'all' || section === 'video';
   const replaceInputRefs = useRef({});
   const slotInputRefs = useRef({});
 
@@ -63,9 +66,14 @@ export function UploadPhotosTab({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full max-w-6xl mx-auto space-y-5 md:space-y-0 md:grid md:grid-cols-12 md:gap-5 lg:gap-6 md:items-start"
+      className={`w-full mx-auto ${
+        section === 'all'
+          ? 'max-w-6xl space-y-5 md:space-y-0 md:grid md:grid-cols-12 md:gap-5 lg:gap-6 md:items-start'
+          : 'max-w-3xl space-y-5'
+      }`}
     >
       {/* Master multi-file input */}
+      {showGallery && (
       <input
         type="file"
         ref={fileInputRef}
@@ -74,9 +82,11 @@ export function UploadPhotosTab({
         onChange={onFileUpload}
         className="hidden"
       />
+      )}
 
       {/* ── CARD 1: Gallery Manager Header & Grid (Left Side on Desktop) ── */}
-      <div className="md:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 min-w-0">
+      {showGallery && (
+      <div className={`${section === 'all' ? 'md:col-span-7' : ''} flex flex-col space-y-2.5 sm:space-y-3 min-w-0`}>
         {/* Mobile-Only Heading (Outside, Centered) */}
         <div className="md:hidden text-center px-1 mb-2">
           <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
@@ -119,8 +129,8 @@ export function UploadPhotosTab({
             </div>
           </div>
 
-          {/* ── PHOTO GRID: 4 Specific View Slots (Front View, Side View, Balcony, Parking) ── */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:gap-3">
+          {/* ── PHOTO GRID: 1 Full-Width Cover + 3 Specific View Slots in One Row ── */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {SHOWCASE_PHOTO_CONFIG.map((config, i) => {
               const imgUrl = imagesList[i];
               const hasPhoto = Boolean(imgUrl);
@@ -141,9 +151,7 @@ export function UploadPhotosTab({
                     onDrop={(e) => onPhotoDrop?.(e, i)}
                     className={`relative rounded-xl sm:rounded-2xl overflow-hidden w-full group/card bg-slate-900 shadow-xs cursor-grab active:cursor-grabbing transition-all select-none border-2 ${
                       i === 0
-                        ? 'col-span-2 aspect-[16/9] border-[#006C4A] ring-2 ring-[#006C4A]/20'
-                        : i === 3
-                        ? 'col-span-2 aspect-[16/9] sm:aspect-[16/8] border-slate-200 hover:border-slate-400'
+                        ? 'col-span-3 aspect-[16/9] border-[#006C4A] ring-2 ring-[#006C4A]/20'
                         : 'col-span-1 max-md:aspect-square md:aspect-[16/10] border-slate-200 hover:border-slate-400'
                     } ${
                       isDragTarget ? 'border-emerald-400 scale-[1.02] shadow-lg ring-2 ring-emerald-400/40' : ''
@@ -219,13 +227,7 @@ export function UploadPhotosTab({
               return (
                 <div
                   key={`empty-slot-${i}`}
-                  className={`flex flex-col ${
-                    i === 0
-                      ? 'col-span-2'
-                      : i === 3 && imagesList.length <= 3
-                      ? 'col-span-2'
-                      : 'col-span-1'
-                  }`}
+                  className={`flex flex-col ${i === 0 ? 'col-span-3' : 'col-span-1'}`}
                 >
                   <input
                     type="file"
@@ -264,28 +266,28 @@ export function UploadPhotosTab({
                         }
                       }
                     }}
-                    className={`rounded-xl sm:rounded-2xl border-2 border-dashed w-full flex flex-col items-center justify-center p-3 sm:p-5 text-center cursor-pointer transition-all duration-200 group
+                    className={`rounded-xl sm:rounded-2xl border-2 border-dashed w-full flex flex-col items-center justify-center ${
+                      i === 0 ? 'p-3 sm:p-5' : 'p-2 sm:p-4'
+                    } text-center cursor-pointer transition-all duration-200 group
                     max-md:bg-sky-50/50 max-md:border-sky-300 max-md:hover:bg-sky-50/80
                     md:bg-[#f7f4ee]/50 md:border-slate-300 md:hover:bg-emerald-50/30 md:hover:border-[#006C4A] ${
                       i === 0
                         ? 'aspect-[16/9]'
-                        : i === 3 && imagesList.length <= 3
-                        ? 'aspect-[16/9] sm:aspect-[16/8]'
                         : 'max-md:aspect-square md:aspect-[16/10]'
                     }`}
                   >
                     <div
-                      className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center transition-all mb-1 sm:mb-2 shadow-2xs group-hover:scale-110
+                      className={`${i === 0 ? 'w-9 h-9 sm:w-11 sm:h-11' : 'w-8 h-8 sm:w-10 sm:h-10'} rounded-xl sm:rounded-2xl flex items-center justify-center transition-all mb-1 sm:mb-2 shadow-2xs group-hover:scale-110
                       max-md:bg-white max-md:text-[#0284c7]
-                      md:bg-slate-100 md:group-hover:bg-[#006C4A] md:text-slate-500 md:group-hover:text-white"
+                      md:bg-slate-100 md:group-hover:bg-[#006C4A] md:text-slate-500 md:group-hover:text-white`}
                     >
-                      <Icon className="w-5 h-5" />
+                      <Icon className={i === 0 ? 'w-5 h-5' : 'w-4 h-4 sm:w-5 sm:h-5'} />
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                    <div className="flex items-center gap-1 flex-wrap justify-center">
                       <span
-                        className="text-xs sm:text-sm font-semibold transition-colors leading-tight
-                        max-md:text-slate-800 md:text-slate-800 md:group-hover:text-[#006C4A]"
+                        className={`${i === 0 ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs'} font-semibold transition-colors leading-tight
+                        max-md:text-slate-800 md:text-slate-800 md:group-hover:text-[#006C4A]`}
                       >
                         + Add {config.label}
                       </span>
@@ -302,13 +304,15 @@ export function UploadPhotosTab({
           </div>
         </section>
       </div>
+      )}
 
       {/* ── CARD 2: Video Walkthrough Tour (Optional - Right Side on Desktop) ── */}
-      <div className="md:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 min-w-0">
+      {showVideo && (
+      <div className={`${section === 'all' ? 'md:col-span-5' : ''} flex flex-col space-y-2.5 sm:space-y-3 min-w-0`}>
         {/* Mobile-Only Heading (Outside, Centered) */}
         <div className="md:hidden text-center px-1 mb-2 mt-4">
           <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
-            Virtual Tour / Video Link
+            Video Link
           </h2>
         </div>
 
@@ -344,7 +348,7 @@ export function UploadPhotosTab({
           {/* Desktop-Only Heading Inside Card */}
           <div className="hidden md:block pb-2.5 border-b border-slate-100 text-center relative">
             <h3 className="text-base font-medium text-[#1f1b16] tracking-tight">
-              Virtual Tour / Video Link
+              Video Link
             </h3>
             <span className="text-[11px] font-medium text-slate-400 block">
               Optional listing walkthrough
@@ -398,6 +402,7 @@ export function UploadPhotosTab({
           </div>
         </section>
       </div>
+      )}
     </motion.div>
   );
 }

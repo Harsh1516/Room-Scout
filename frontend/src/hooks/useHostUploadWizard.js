@@ -73,9 +73,15 @@ export function useHostUploadWizard({
     };
   }, []);
 
-  // Smoothly scroll to top when user changes tabs
+  // Smoothly scroll to top only when entering/leaving the final UPI step (Step 6)
+  const prevStepRef = useRef(activeStep);
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const wasUpi = prevStepRef.current === 6;
+    const isUpi = activeStep === 6;
+    prevStepRef.current = activeStep;
+    if (wasUpi !== isUpi) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [activeStep]);
 
   // Window unload listener to flush draft and prevent accidental loss on refresh
@@ -364,78 +370,90 @@ export function useHostUploadWizard({
     return canAccessHostStep(targetStepId, formData);
   };
 
+  const scrollToUploadSection = (sectionId) => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`upload-section-${sectionId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  };
+
   const handleNextStep = (e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
     setFieldErrors({});
 
-    // If on Step 3 and host typed a facility or rule without explicitly clicking + Add, auto-commit it
-    if (activeStep === 3) {
-      let updatedFacilities = [...(formData.facilities || formData.amenities || [])];
-      let updatedRules = [...(formData.rules || [])];
-      let hasChanges = false;
+    // Auto-commit any typed facility or rule that was not explicitly added with + Add
+    let workingData = formData;
+    const updatedFacilities = [...(formData.facilities || formData.amenities || [])];
+    const updatedRules = [...(formData.rules || [])];
+    let hasChanges = false;
 
-      const cleanFac = newFacilityInput.trim();
-      if (cleanFac && !updatedFacilities.some((f) => f.toLowerCase() === cleanFac.toLowerCase())) {
-        updatedFacilities.push(cleanFac);
-        setNewFacilityInput('');
-        hasChanges = true;
-      }
+    const cleanFac = newFacilityInput.trim();
+    if (cleanFac && !updatedFacilities.some((f) => f.toLowerCase() === cleanFac.toLowerCase())) {
+      updatedFacilities.push(cleanFac);
+      setNewFacilityInput('');
+      hasChanges = true;
+    }
 
-      const cleanRule = newRuleInput.trim();
-      if (cleanRule && !updatedRules.some((r) => r.toLowerCase() === cleanRule.toLowerCase())) {
-        updatedRules.push(cleanRule);
-        setNewRuleInput('');
-        hasChanges = true;
-      }
+    const cleanRule = newRuleInput.trim();
+    if (cleanRule && !updatedRules.some((r) => r.toLowerCase() === cleanRule.toLowerCase())) {
+      updatedRules.push(cleanRule);
+      setNewRuleInput('');
+      hasChanges = true;
+    }
 
-      if (hasChanges) {
-        const nextData = {
-          ...formData,
-          facilities: updatedFacilities,
-          amenities: updatedFacilities,
-          rules: updatedRules,
-        };
-        setFormData(nextData);
-        saveDraftToStorage(nextData, activeStep, googleMapsUrl, user);
+    if (hasChanges) {
+      workingData = {
+        ...formData,
+        facilities: updatedFacilities,
+        amenities: updatedFacilities,
+        rules: updatedRules,
+      };
+      setFormData(workingData);
+      saveDraftToStorage(workingData, activeStep, googleMapsUrl, user);
+    }
+
+    // Validate all scrollable sections (1 to 5) before advancing to final UPI step (6)
+    for (let s = 1; s <= 5; s++) {
+      const isValid = validateHostStep(s, workingData, setFieldErrors, true);
+      if (!isValid) {
+        scrollToUploadSection(s);
+        return;
       }
     }
 
-    const isValid = validateStep(activeStep, true);
-    if (!isValid) return;
-
-    if (activeStep === 5 && !formData.payeeName) {
+    if (!workingData.payeeName) {
       setFormData((prev) => ({
         ...prev,
         payeeName: prev.payeeName || prev.propertyName || prev.name || user?.name || '',
       }));
     }
 
-    if (activeStep < WIZARD_STEPS.length) {
-      setActiveStep((prev) => prev + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    setActiveStep(6);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectStep = (targetStepId) => {
-    if (targetStepId === activeStep) return;
-
-    // Moving backward is always allowed to view or edit previous steps
-    if (targetStepId < activeStep) {
+    if (targetStepId <= 5) {
       setFieldErrors({});
-      setActiveStep(targetStepId);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (activeStep === 6) {
+        setActiveStep(1);
+        setTimeout(() => scrollToUploadSection(targetStepId), 120);
+      } else {
+        scrollToUploadSection(targetStepId);
+      }
       return;
     }
 
-    // Moving forward: ensure all steps up to targetStepId - 1 are valid
-    for (let s = 1; s < targetStepId; s++) {
-      const isValid = validateStep(s, s === activeStep);
+    if (activeStep === 6) return;
+
+    // Moving to Step 6 (UPI): ensure Sections 1..5 are valid
+    for (let s = 1; s <= 5; s++) {
+      const isValid = validateStep(s, true);
       if (!isValid) {
-        if (s !== activeStep) {
-          setActiveStep(s);
-          validateStep(s, true);
-        }
+        scrollToUploadSection(s);
         const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
         toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
         return;
@@ -443,7 +461,7 @@ export function useHostUploadWizard({
     }
 
     setFieldErrors({});
-    setActiveStep(targetStepId);
+    setActiveStep(6);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

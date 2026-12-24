@@ -1,4 +1,8 @@
+import { useCallback, useId, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useAadharUpload } from '../../hooks/useAadharUpload';
+import { GuestAadharField } from '../booking/GuestAadharField';
+import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
 
 export function AccountDetailsTab({
   user,
@@ -13,7 +17,31 @@ export function AccountDetailsTab({
   handleUpdatePersonal,
   navigate,
 }) {
+  const aadharInputId = useId();
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState('');
+
+  const setAadharPhoto = useCallback(
+    (updater) => {
+      setPersonalForm((prev) => ({
+        ...prev,
+        aadharPhoto: typeof updater === 'function' ? updater(prev.aadharPhoto || '') : updater,
+      }));
+    },
+    [setPersonalForm]
+  );
+
+  const aadhar = useAadharUpload({
+    photo: personalForm.aadharPhoto || '',
+    setPhoto: setAadharPhoto,
+    isUserLoggedIn: Boolean(user?._id || user?.email),
+    isReadOnly: isHost,
+  });
+
+  const displayAadharPhoto = personalForm.aadharPhoto
+    ? aadhar.localPreview || personalForm.aadharPhoto
+    : '';
   return (
+          <>
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -144,10 +172,34 @@ export function AccountDetailsTab({
                   </div>
                 </div>
 
+                {/* Saved Aadhar Photo (Users only) */}
+                {!isHost && (
+                  <div>
+                    <label htmlFor={aadharInputId} className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Aadhar Photo <span className="font-normal text-slate-400">(Saved for future bookings)</span>
+                    </label>
+                    <GuestAadharField
+                      inputId={aadharInputId}
+                      inputRef={aadhar.inputRef}
+                      photoUrl={displayAadharPhoto}
+                      isHost={false}
+                      isReadOnly={false}
+                      isPendingBooking={false}
+                      isUserRequestSelection={false}
+                      compressing={aadhar.compressing}
+                      uploadStatus={aadhar.uploadStatus}
+                      isUploadedUrl={aadhar.isUploadedUrl}
+                      onFileChange={aadhar.handleFileChange}
+                      onRemove={aadhar.removePhoto}
+                      onPreview={setPreviewPhotoUrl}
+                    />
+                  </div>
+                )}
+
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={!canSaveProfile || loading}
+                    disabled={!canSaveProfile || loading || aadhar.awaitingUpload || aadhar.compressing}
                     className={`w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-2 ${
                       !canSaveProfile || loading
                         ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60'
@@ -161,5 +213,11 @@ export function AccountDetailsTab({
               </form>
             </section>
           </motion.div>
+          <AadharPhotoLightbox
+            previewUrl={previewPhotoUrl}
+            errorMessage=""
+            onClose={() => setPreviewPhotoUrl('')}
+          />
+          </>
   );
 }

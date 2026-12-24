@@ -47,6 +47,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: 'US',
     },
+    aadharPhoto: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     role: {
       type: String,
       enum: ['user', 'host', 'admin'],

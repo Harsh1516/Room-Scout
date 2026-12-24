@@ -113,8 +113,14 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  const [guestEmail, setGuestEmail] = useState(() => user?.email || '');
  const [guestGender, setGuestGender] = useState(() => user?.gender || 'Male');
  const [personCount, setPersonCount] = useState(1);
- const [guestAadharPhoto, setGuestAadharPhoto] = useState('');
+ const [guestAadharPhoto, setGuestAadharPhoto] = useState(() => user?.aadharPhoto || '');
  const [submitting, setSubmitting] = useState(false);
+
+ useEffect(() => {
+   if (user?.aadharPhoto) {
+     setGuestAadharPhoto((prev) => prev || user.aadharPhoto);
+   }
+ }, [user?.aadharPhoto]);
 
  const refreshStayData = useCallback(async (isInitial = false) => {
  if (!id) return;
@@ -299,25 +305,35 @@ export function RoomAvailabilityPage({ onLoginClick }) {
 
  const roomGrid = useMemo(() => {
  if (!stay) return [];
+ const roomRatesList = Array.isArray(stay.roomRates) && stay.roomRates.length > 0 ? stay.roomRates : [];
 
  if (Array.isArray(stay.rooms) && stay.rooms.length > 0) {
- return stay.rooms.map((rm, idx) => ({
+ return stay.rooms.map((rm, idx) => {
+ const rmType = String(rm.type || '').trim().toLowerCase();
+ const matchedRate = roomRatesList.find(
+ (rr) =>
+ (rm.rateId && rr._id && String(rr._id) === String(rm.rateId)) ||
+ (rmType && rr.type && String(rr.type).trim().toLowerCase() === rmType)
+ );
+ const rawRmNum = typeof rm.price === 'number' ? rm.price : Number(String(rm.price || '').replace(/[^0-9]/g, '')) || 0;
+ const resolvedPrice = rawRmNum > 0 ? rm.price : (matchedRate?.price || stay.price || '₹4,000');
+ return {
  _id: rm._id || rm.id || `room_${idx + 1}`,
  id: rm.id || rm._id || `room_${idx + 1}`,
  roomNumber: rm.roomNumber || `Room ${101 + idx}`,
  roomNumInt: parseInt(String(rm.roomNumber).replace(/[^0-9]/g, ''), 10) || (101 + idx),
  status: rm.status || 'Available',
- type: rm.type || 'Standard Room',
- price: rm.price || '₹4,000',
- rateUnit: rm.rateUnit || '/month',
+ type: rm.type || matchedRate?.type || 'Standard Room',
+ price: resolvedPrice,
+ rateUnit: rm.rateUnit || matchedRate?.rateUnit || stay.rateUnit || '/month',
  floor: rm.floor || `Floor ${Math.ceil((idx + 1) / 4)}`,
- capacity: Math.max(1, Math.min(10, Number(rm.capacity) || 1)),
- }));
+ capacity: Math.max(1, Math.min(10, Number(rm.capacity || matchedRate?.capacity) || 1)),
+ };
+ });
  }
 
  const total = Number(stay.totalRooms || stay.availableRooms || 6);
  const availableCount = Number(stay.availableRooms !== undefined ? stay.availableRooms : total);
- const roomRatesList = Array.isArray(stay.roomRates) && stay.roomRates.length > 0 ? stay.roomRates : [];
 
  const rooms = [];
  for (let i = 1; i <= total; i++) {

@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, CheckCircle2, X } from 'lucide-react';
+import { Download, CheckCircle2, X, MapPin } from 'lucide-react';
 import { MapLocationPicker } from '../../MapLocationPicker';
 import { formatCoordinate } from '../../../utils/geoUtils';
 
@@ -14,6 +15,16 @@ export function UploadLocationTab({
  handleImportGoogleMaps,
  isImportingGMap,
 }) {
+ const [activePulseStep, setActivePulseStep] = useState(1);
+ const [showMap, setShowMap] = useState(false);
+
+ useEffect(() => {
+   const timer = setInterval(() => {
+     setActivePulseStep((prev) => (prev >= 3 ? 1 : prev + 1));
+   }, 950);
+   return () => clearInterval(timer);
+ }, []);
+
  return (
  <motion.div
  key="step-2"
@@ -33,11 +44,24 @@ export function UploadLocationTab({
  >
  <div className="flex items-center gap-1.5 sm:gap-2 w-full">
  {/* Open Google Maps Button (Circular with authentic Google Maps original icon in center) */}
+ <div className="relative shrink-0">
+ <span
+   aria-hidden="true"
+   className={`pointer-events-none absolute -top-1 -left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
+     activePulseStep === 1
+       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
+       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
+   }`}
+ >
+   1
+ </span>
  <a
  href="https://www.google.com/maps"
  target="_blank"
  rel="noopener noreferrer"
- className={`${circleActionSizeClass} bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs`}
+ className={`${circleActionSizeClass} bg-white hover:bg-slate-50 border border-slate-200/90 shadow-xs ${
+   activePulseStep === 1 ? 'ring-2 ring-emerald-500/60' : ''
+ }`}
  title="Open Google Maps to find your location"
  aria-label="Open Google Maps"
  >
@@ -53,9 +77,20 @@ export function UploadLocationTab({
  <path fill="#34a853" d="M59.1 109.2c15.4-24.1 33.3-35 33.3-63 0-7.7-1.9-14.9-5.2-21.3L25.6 98c2.6 3.4 5.3 7.3 7.9 11.3 9.4 14.5 6.8 23.1 12.8 23.1s3.4-8.7 12.8-23.2"/>
  </svg>
  </a>
+ </div>
 
  {/* Seamless URL Input Inside the Pill */}
  <div className="flex-1 relative flex items-center min-w-0">
+ <span
+   aria-hidden="true"
+   className={`pointer-events-none absolute -top-1 left-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
+     activePulseStep === 2
+       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
+       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
+   }`}
+ >
+   2
+ </span>
  <input
  type="text"
  value={googleMapsUrl || ''}
@@ -67,9 +102,11 @@ export function UploadLocationTab({
  }
  }}
  placeholder={'Paste Google Maps link or coordinates (e.g. 29°22\'29.4"N 79°31\'39.9"E)...'}
- className="w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
- max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20 max-md:shadow-xs
- md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A]"
+ className={`w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
+ max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
+ md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
+   activePulseStep === 2 ? 'ring-2 ring-emerald-500/45' : ''
+ }`}
  />
  {googleMapsUrl && (
  <button
@@ -85,11 +122,24 @@ export function UploadLocationTab({
  </div>
 
  {/* Import Button (Circular with icon in center) */}
+ <div className="relative shrink-0">
+ <span
+   aria-hidden="true"
+   className={`pointer-events-none absolute -top-1 -right-1 z-20 w-4.5 h-4.5 rounded-full text-[10px] font-bold flex items-center justify-center transition-all duration-300 shadow-xs ${
+     activePulseStep === 3
+       ? 'bg-emerald-600 text-white scale-115 ring-4 ring-emerald-400/35'
+       : 'bg-slate-200 text-slate-600 scale-95 opacity-70'
+   }`}
+ >
+   3
+ </span>
  <button
  type="button"
  onClick={handleImportGoogleMaps}
  disabled={isImportingGMap || !googleMapsUrl?.trim()}
- className={`${circleActionSizeClass} max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed`}
+ className={`${circleActionSizeClass} max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:text-white md:bg-[#006C4A] md:hover:bg-[#005a3e] md:text-white shadow-xs disabled:opacity-40 disabled:cursor-not-allowed ${
+   activePulseStep === 3 ? 'ring-2 ring-emerald-500/60' : ''
+ }`}
  title="Import location coordinates and address"
  aria-label="Import location"
  >
@@ -99,6 +149,7 @@ export function UploadLocationTab({
  <Download className="w-5 h-5 sm:w-5.5 sm:h-5.5 shrink-0 stroke-[2.2]" />
  )}
  </button>
+ </div>
  </div>
  </section>
         );
@@ -115,9 +166,10 @@ export function UploadLocationTab({
  </h2>
  </div>
 
- <section className="flex-1 rounded-2xl sm:rounded-3xl border shadow-lg overflow-hidden flex flex-col min-h-[340px] sm:min-h-[400px] md:min-h-[280px] transition-colors
- max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-2 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
- md:bg-white md:border-slate-200/90 md:shadow-black/5"
+ <section className={`flex-1 rounded-2xl sm:rounded-3xl border shadow-lg overflow-hidden flex flex-col transition-colors ${
+   showMap ? 'min-h-[340px] sm:min-h-[400px] md:min-h-[280px]' : 'min-h-[140px]'
+ } max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-3 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
+ md:bg-white md:border-slate-200/90 md:shadow-black/5`}
  >
  {/* Desktop-Only Heading Inside Card */}
  <div className="hidden md:block px-4 py-3 sm:py-3.5 border-b border-slate-100 text-center">
@@ -126,7 +178,17 @@ export function UploadLocationTab({
  </h3>
  </div>
 
+ {showMap ? (
  <div className="w-full flex-1 relative min-h-[300px] sm:min-h-[360px] md:min-h-[250px] rounded-xl overflow-hidden">
+ <button
+   type="button"
+   onClick={() => setShowMap(false)}
+   className="absolute top-2.5 right-2.5 z-[1000] w-9 h-9 rounded-full bg-white/95 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-md flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+   title="Close Map"
+   aria-label="Close Map"
+ >
+   <X className="w-4.5 h-4.5 stroke-[2.4]" />
+ </button>
  <MapLocationPicker
  latitude={formData.latitude}
  longitude={formData.longitude}
@@ -136,6 +198,23 @@ export function UploadLocationTab({
  defaultState={formData.state}
  />
  </div>
+ ) : (
+ <div className="w-full flex-1 flex flex-col items-center justify-center gap-3 py-5 px-4 text-center">
+   <p className="text-xs sm:text-sm text-slate-500 font-medium">
+     {formData.latitude && formData.longitude
+       ? `Pinned: ${formatCoordinate(formData.latitude)}, ${formatCoordinate(formData.longitude)}`
+       : 'Open interactive map to pin your exact property location'}
+   </p>
+   <button
+     type="button"
+     onClick={() => setShowMap(true)}
+     className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm cursor-pointer active:scale-95 transition-all"
+   >
+     <MapPin className="w-4 h-4 stroke-[2.2]" />
+     <span>Show Map</span>
+   </button>
+ </div>
+ )}
  </section>
  </div>
 

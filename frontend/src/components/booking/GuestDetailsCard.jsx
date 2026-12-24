@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { Cloud, Minus, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 import { computeReservationDetails } from '../../utils/reservationPricing';
@@ -82,6 +82,12 @@ export function GuestDetailsCard({
     onClose,
     pauseOutsideDismiss: Boolean(previewPhotoUrl),
   });
+
+  useEffect(() => {
+    if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
+      setGuestAadharPhoto(user.aadharPhoto);
+    }
+  }, [isHost, isOpen, isPendingBooking, user?.aadharPhoto]);
 
   const allDays = upcomingDays.length > 0 ? upcomingDays : upcomingWeek;
   const sortedSelected = useMemo(
@@ -263,11 +269,44 @@ export function GuestDetailsCard({
 
   const HeadingTag = isModal ? 'h1' : 'h2';
 
+  const showAccountAadharCloudHint =
+    !isHost && !isPendingBooking && !String(user?.aadharPhoto || '').trim();
+
+  const aadharCloudHint = showAccountAadharCloudHint ? (
+    <div className="w-full flex flex-col items-center mb-2.5 px-1 select-none">
+      <div className="relative w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-sky-200/90 px-4 py-2.5 shadow-[0_12px_28px_-8px_rgba(14,116,144,0.22)] text-center">
+        <span
+          aria-hidden="true"
+          className="absolute -top-2 left-8 w-6 h-4 rounded-full bg-white/95 border-t border-l border-r border-sky-200/90"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute -top-2.5 left-12 w-8 h-5 rounded-full bg-white/95 border-t border-l border-r border-sky-200/90"
+        />
+        <p className="relative z-10 text-[12.5px] sm:text-[13px] leading-snug text-slate-700 font-medium">
+          <span className="inline-flex items-center gap-1 font-semibold text-sky-700 mr-1">
+            <Cloud className="w-3.5 h-3.5 fill-sky-100 text-sky-600 shrink-0" aria-hidden="true" />
+            Tip:
+          </span>
+          Add your Aadhar photo to{' '}
+          <span className="font-semibold text-[#1f1b16]">Menu &gt; Profile &gt; Account</span>{' '}
+          so you don&apos;t need to add Aadhar photo again for future bookings.
+        </p>
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-white border-r border-b border-sky-200/90"
+        />
+      </div>
+    </div>
+  ) : null;
+
   const cardContent = (
     <section
       className={`w-full flex flex-col overflow-hidden transition-all select-none relative rounded-[28px] bg-white text-[#1f1b16] ${
         isModal
-          ? 'border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] max-h-[90dvh]'
+          ? `border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] ${
+              showAccountAadharCloudHint ? 'max-h-[78dvh]' : 'max-h-[90dvh]'
+            }`
           : 'border border-slate-200/80 shadow-xl'
       }`}
     >
@@ -532,14 +571,24 @@ export function GuestDetailsCard({
         ref={dialogRef}
         closedby="any"
         aria-labelledby={headingId}
-        className="guest-details-dialog m-auto w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[90dvh] p-0 bg-transparent border-0 rounded-[28px] overflow-visible shadow-none"
+        className="guest-details-dialog m-auto w-[calc(100%-1.5rem)] max-w-[390px] sm:max-w-[405px] max-h-[94dvh] p-0 bg-transparent border-0 rounded-[28px] overflow-visible shadow-none"
       >
-        {isOpen && cardContent}
+        {isOpen && (
+          <div className="w-full flex flex-col items-center">
+            {aadharCloudHint}
+            {cardContent}
+          </div>
+        )}
       </dialog>
     );
   }
 
-  return <div className="w-full flex flex-col justify-center my-auto min-h-0">{cardContent}</div>;
+  return (
+    <div className="w-full flex flex-col justify-center my-auto min-h-0">
+      {aadharCloudHint}
+      {cardContent}
+    </div>
+  );
 }
 
 export default GuestDetailsCard;

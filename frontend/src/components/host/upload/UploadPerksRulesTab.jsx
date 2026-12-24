@@ -46,7 +46,10 @@ export function UploadPerksRulesTab({
   onAddRule,
   onRemoveRule,
   onUpdateRule,
+  section = 'all',
 }) {
+  const showFacilities = section === 'all' || section === 'facilities';
+  const showRules = section === 'all' || section === 'rules';
   const [showAllFacilities, setShowAllFacilities] = useState(false);
   const [showAllRules, setShowAllRules] = useState(false);
 
@@ -213,6 +216,7 @@ export function UploadPerksRulesTab({
       className="max-w-5xl md:max-w-3xl w-full mx-auto space-y-5 sm:space-y-6"
     >
       {/* ── CARD 1: What this place offers (Facilities & Amenities) ── */}
+      {showFacilities && (
       <div className="space-y-2.5 sm:space-y-3">
         {/* Mobile-Only Heading (Outside, Centered) */}
         <div className="md:hidden flex flex-col items-center justify-center text-center gap-1.5 px-1 mb-2">
@@ -417,8 +421,10 @@ export function UploadPerksRulesTab({
         </div>
       </section>
       </div>
+      )}
 
       {/* ── CARD 2: House Rules & Policies ── */}
+      {showRules && (
       <div className="space-y-2.5 sm:space-y-3">
         {/* Mobile-Only Heading (Outside, Centered) */}
         <div className="md:hidden flex flex-col items-center justify-center text-center gap-1.5 px-1 mb-2 mt-4">
@@ -625,6 +631,7 @@ export function UploadPerksRulesTab({
         </div>
       </section>
       </div>
+      )}
     </motion.div>
   );
 }
