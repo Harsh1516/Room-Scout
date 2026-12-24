@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
  * - Status Tag with clean glowing micro-dot indicator ('OPEN' / 'BOOKED', 'THIS MONTH' / 'TODAY')
  * - Subtle, sleek frosted glass remove button positioned near the chamfer
  * - ROOM label + bold editable room number input
- * - Signature vibrant blue CAP button matching 'LEARN MORE' in Image 1
+ * - Signature vibrant blue Bed capacity pill matching 'LEARN MORE' in Image 1
  */
 export const HostRoomCardItem = memo(function HostRoomCardItem({
   card,
@@ -295,13 +295,10 @@ export const HostRoomCardItem = memo(function HostRoomCardItem({
             <div
               className="w-fit inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-[#0066ff] hover:bg-[#0057e0] shadow-md shadow-blue-950/40 select-none cursor-default transition-transform duration-100 active:scale-95 touch-manipulation"
               onClick={(e) => e.stopPropagation()}
-              title={`Room capacity: ${capacity} ${capacity === 1 ? 'person' : 'people'}`}
+              title={`Room capacity: ${capacity} ${capacity === 1 ? 'bed' : 'beds'}`}
             >
-              <span className="text-[9px] sm:text-[9.5px] font-black text-white tracking-widest leading-none uppercase">
-                CAP
-              </span>
-              <span className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-none">
-                {capacity}
+              <span className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-none whitespace-nowrap">
+                {capacity} {capacity === 1 ? 'Bed' : 'Beds'}
               </span>
             </div>
           </div>

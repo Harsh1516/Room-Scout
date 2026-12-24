@@ -150,8 +150,8 @@ export default function HostCategoryMediaFeatures({
           </div>
         </div>
 
-        {/* 3 Labeled Photo Slots: Room, Bathroom, Kitchen (Bigger & Scrollable Left to Right) */}
-        <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pb-1.5 pt-0.5 scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain -mx-0.5 px-0.5">
+        {/* 3 Labeled Photo Slots: Room, Bathroom, Kitchen (All 3 visible in one row) */}
+        <div className="grid grid-cols-3 items-stretch gap-1.5 sm:gap-2.5 w-full pb-0.5 pt-0.5">
           {PHOTO_SLOTS.map((slot) => {
             const photoItem = getPhotoForSlot(slot.label);
             const hasPhoto = Boolean(photoItem?.url);
@@ -162,7 +162,7 @@ export default function HostCategoryMediaFeatures({
             return (
               <div
                 key={slot.key}
-                className="w-[215px] sm:w-[245px] shrink-0 snap-start flex flex-col gap-1"
+                className="w-full min-w-0 flex flex-col gap-1"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Hidden File Input */}
@@ -201,9 +201,9 @@ export default function HostCategoryMediaFeatures({
                   }`}
                 >
                   {isProcessing ? (
-                    <div className="flex flex-col items-center justify-center gap-1.5 p-2 text-center">
-                      <div className="w-5 h-5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
-                      <span className="text-[11px] font-medium text-slate-600">Compressing...</span>
+                    <div className="flex flex-col items-center justify-center gap-1 p-1 text-center">
+                      <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+                      <span className="text-[9px] sm:text-[11px] font-medium text-slate-600">Compressing...</span>
                     </div>
                   ) : hasPhoto ? (
                     <>
@@ -219,32 +219,32 @@ export default function HostCategoryMediaFeatures({
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
 
                       {/* Memory Size Tag (Bottom-Left) */}
-                      <div className="absolute bottom-2 left-2 pointer-events-none">
-                        <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-medium bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
+                      <div className="absolute bottom-1 left-1 sm:bottom-2 sm:left-2 pointer-events-none">
+                        <span className="px-1 sm:px-1.5 py-0.5 rounded text-[8px] sm:text-[9.5px] font-mono font-medium bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
                           {formatMemorySize(photoSize)}
                         </span>
                       </div>
 
-                      {/* Red Cross Remove Button (Top-Right) matching room card cross button size */}
+                      {/* Red Cross Remove Button (Top-Right) */}
                       <button
                         type="button"
                         onClick={(e) => handleRemovePhoto(slot.label, e)}
-                        className="absolute z-20 right-2 top-2 w-[27px] h-[27px] sm:w-[29px] sm:h-[29px] rounded-full flex items-center justify-center bg-rose-500 hover:bg-rose-600 active:bg-rose-700 text-white border border-white/40 shadow-md shadow-rose-950/30 transition-all duration-150 active:scale-90 cursor-pointer"
+                        className="absolute z-20 right-1 top-1 sm:right-2 sm:top-2 w-6 h-6 sm:w-[29px] sm:h-[29px] rounded-full flex items-center justify-center bg-rose-500 hover:bg-rose-600 active:bg-rose-700 text-white border border-white/40 shadow-md shadow-rose-950/30 transition-all duration-150 active:scale-90 cursor-pointer"
                         title={`Remove ${slot.label} photo`}
                       >
-                        <span className="material-symbols-outlined text-[15px] sm:text-[16px] font-bold leading-none">close</span>
+                        <span className="material-symbols-outlined text-[13px] sm:text-[16px] font-bold leading-none">close</span>
                       </button>
                     </>
                   ) : (
                     /* Empty Slot Upload Placeholder */
-                    <div className="flex flex-col items-center justify-center gap-1 text-center p-2">
-                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-slate-200 group-hover:bg-emerald-50 text-slate-600 group-hover:text-emerald-600 flex items-center justify-center transition-colors shadow-2xs">
-                        <Icon className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+                    <div className="flex flex-col items-center justify-center gap-0.5 sm:gap-1 text-center p-1 sm:p-2 w-full min-w-0">
+                      <div className="w-6 h-6 sm:w-9 sm:h-9 rounded-full bg-white border border-slate-200 group-hover:bg-emerald-50 text-slate-600 group-hover:text-emerald-600 flex items-center justify-center transition-colors shadow-2xs shrink-0">
+                        <Icon className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5" />
                       </div>
-                      <span className="text-[13px] sm:text-[14px] font-bold text-slate-800 group-hover:text-emerald-700 truncate">
+                      <span className="w-full text-[10.5px] sm:text-[13px] font-bold text-slate-800 group-hover:text-emerald-700 truncate leading-tight">
                         {slot.label}
                       </span>
-                      <span className="text-[10.5px] sm:text-[11px] text-slate-500 group-hover:text-slate-700 flex items-center gap-1.5">
+                      <span className="hidden sm:flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 group-hover:text-slate-700 leading-none">
                         <Camera className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 shrink-0" />
                         <span>Click to add</span>
                       </span>

@@ -73,17 +73,6 @@ export function useHostUploadWizard({
     };
   }, []);
 
-  // Smoothly scroll to top only when entering/leaving the final UPI step (Step 6)
-  const prevStepRef = useRef(activeStep);
-  useEffect(() => {
-    const wasUpi = prevStepRef.current === 6;
-    const isUpi = activeStep === 6;
-    prevStepRef.current = activeStep;
-    if (wasUpi !== isUpi) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [activeStep]);
-
   // Window unload listener to flush draft and prevent accidental loss on refresh
   useEffect(() => {
     const handleBeforeUnload = (e) => {
@@ -379,9 +368,34 @@ export function useHostUploadWizard({
     });
   };
 
-  const handleNextStep = (e) => {
-    e?.preventDefault?.();
-    e?.stopPropagation?.();
+  const handleSelectStep = (targetStepId) => {
+    if (targetStepId <= 5) {
+      setFieldErrors({});
+      setActiveStep(targetStepId);
+      scrollToUploadSection(targetStepId);
+      return;
+    }
+
+    // Moving to Step 6 (UPI section): ensure Sections 1..5 are valid
+    for (let s = 1; s <= 5; s++) {
+      const isValid = validateStep(s, true);
+      if (!isValid) {
+        scrollToUploadSection(s);
+        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
+        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
+        return;
+      }
+    }
+
+    setFieldErrors({});
+    setActiveStep(6);
+    scrollToUploadSection(6);
+  };
+
+
+  // Submit Host Property Upload Request
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
     setFieldErrors({});
 
     // Auto-commit any typed facility or rule that was not explicitly added with + Add
@@ -390,14 +404,14 @@ export function useHostUploadWizard({
     const updatedRules = [...(formData.rules || [])];
     let hasChanges = false;
 
-    const cleanFac = newFacilityInput.trim();
+    const cleanFac = (newFacilityInput || '').trim();
     if (cleanFac && !updatedFacilities.some((f) => f.toLowerCase() === cleanFac.toLowerCase())) {
       updatedFacilities.push(cleanFac);
       setNewFacilityInput('');
       hasChanges = true;
     }
 
-    const cleanRule = newRuleInput.trim();
+    const cleanRule = (newRuleInput || '').trim();
     if (cleanRule && !updatedRules.some((r) => r.toLowerCase() === cleanRule.toLowerCase())) {
       updatedRules.push(cleanRule);
       setNewRuleInput('');
@@ -411,70 +425,26 @@ export function useHostUploadWizard({
         amenities: updatedFacilities,
         rules: updatedRules,
       };
+    }
+
+    // Default payee display name from property/host name when left blank
+    if (!workingData.payeeName) {
+      const fallbackPayeeName = workingData.propertyName || workingData.name || user?.name || '';
+      if (fallbackPayeeName) {
+        workingData = { ...workingData, payeeName: fallbackPayeeName };
+        hasChanges = true;
+      }
+    }
+
+    if (hasChanges) {
       setFormData(workingData);
       saveDraftToStorage(workingData, activeStep, googleMapsUrl, user);
     }
 
-    // Validate all scrollable sections (1 to 5) before advancing to final UPI step (6)
-    for (let s = 1; s <= 5; s++) {
-      const isValid = validateHostStep(s, workingData, setFieldErrors, true);
-      if (!isValid) {
-        scrollToUploadSection(s);
-        return;
-      }
-    }
-
-    if (!workingData.payeeName) {
-      setFormData((prev) => ({
-        ...prev,
-        payeeName: prev.payeeName || prev.propertyName || prev.name || user?.name || '',
-      }));
-    }
-
-    setActiveStep(6);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSelectStep = (targetStepId) => {
-    if (targetStepId <= 5) {
-      setFieldErrors({});
-      if (activeStep === 6) {
-        setActiveStep(1);
-        setTimeout(() => scrollToUploadSection(targetStepId), 120);
-      } else {
-        scrollToUploadSection(targetStepId);
-      }
-      return;
-    }
-
-    if (activeStep === 6) return;
-
-    // Moving to Step 6 (UPI): ensure Sections 1..5 are valid
-    for (let s = 1; s <= 5; s++) {
-      const isValid = validateStep(s, true);
-      if (!isValid) {
-        scrollToUploadSection(s);
-        const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
-        toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
-        return;
-      }
-    }
-
-    setFieldErrors({});
-    setActiveStep(6);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-
-  // Submit Host Property Upload Request
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
-    setFieldErrors({});
-
     // 1. Explicit check for Host details first (Host Name & Valid 10-digit Phone)
-    const cleanHostPhone = (formData.phone || '').trim().replace(/\D/g, '');
+    const cleanHostPhone = (workingData.phone || '').trim().replace(/\D/g, '');
     const raw10Phone = cleanHostPhone.length === 12 && cleanHostPhone.startsWith('91') ? cleanHostPhone.slice(2) : cleanHostPhone;
-    const hasHostName = Boolean(formData.name && formData.name.trim().length >= 2);
+    const hasHostName = Boolean(workingData.name && workingData.name.trim().length >= 2);
     const hasHostPhone = Boolean(raw10Phone && raw10Phone.length >= 10);
 
     if (!hasHostName || !hasHostPhone) {
@@ -484,41 +454,58 @@ export function useHostUploadWizard({
         ...(!hasHostName ? { name: 'Host name is required (min 2 characters).' } : {}),
         ...(!hasHostPhone ? { phone: 'Host contact number must be at least 10 digits.' } : {}),
       }));
+      scrollToUploadSection(1);
       showToast('Fill host details first', 'error');
       return;
     }
 
     // Verify all steps are completely filled before submitting
     for (let s = 1; s <= WIZARD_STEPS.length; s++) {
-      if (!validateStep(s, true)) {
+      if (!validateHostStep(s, workingData, setFieldErrors, true)) {
         setActiveStep(s);
+        scrollToUploadSection(s);
         const stepMeta = WIZARD_STEPS.find((st) => st.id === s);
         toast.error(`Complete ${stepMeta?.shortTitle || `Step ${s}`} first`);
         return;
       }
     }
 
-    const formattedLocation = `${formData.city.trim()}, ${formData.state.trim()}`;
-    const fullAddress = `${formData.roadArea.trim()}, ${formData.city.trim()}, ${formData.state.trim()} - ${formData.pincode.trim()}`;
+    const formattedLocation = `${workingData.city.trim()}, ${workingData.state.trim()}`;
+    const fullAddress = `${workingData.roadArea.trim()}, ${workingData.city.trim()}, ${workingData.state.trim()} - ${workingData.pincode.trim()}`;
 
-    const parsedTotalRooms = Array.isArray(formData.rooms) && formData.rooms.length > 0
-      ? formData.rooms.length
-      : (Number(formData.totalRooms) || 0);
-    const parsedAvailableRooms = Array.isArray(formData.rooms) && formData.rooms.length > 0
-      ? formData.rooms.filter((r) => r.status === 'Available').length
-      : (Number(formData.availableRooms) || 0);
+    const draftRateIds = new Set();
+    const draftRateIndices = new Set();
+    (workingData.roomRates || []).forEach((r, idx) => {
+      if (r?._isDraft) {
+        draftRateIndices.add(idx);
+        if (r._id) draftRateIds.add(String(r._id));
+      }
+    });
+    const cleanRooms = (workingData.rooms || []).filter((rm) => {
+      if (!rm) return false;
+      if (rm.rateId && draftRateIds.has(String(rm.rateId))) return false;
+      if (typeof rm.categoryIndex === 'number' && draftRateIndices.has(rm.categoryIndex)) return false;
+      return true;
+    });
 
-    const formattedHostPhone = raw10Phone ? `+91 ${raw10Phone}` : formData.phone;
+    const parsedTotalRooms = cleanRooms.length > 0
+      ? cleanRooms.length
+      : (Number(workingData.totalRooms) || 0);
+    const parsedAvailableRooms = cleanRooms.length > 0
+      ? cleanRooms.filter((r) => r.status === 'Available').length
+      : (Number(workingData.availableRooms) || 0);
+
+    const formattedHostPhone = raw10Phone ? `+91 ${raw10Phone}` : workingData.phone;
 
     const result = hostPropertySchema.safeParse({
-      ...formData,
-      name: formData.name.trim(),
-      email: (formData.email || user?.email || '').trim().toLowerCase(),
+      ...workingData,
+      name: workingData.name.trim(),
+      email: (workingData.email || user?.email || '').trim().toLowerCase(),
       phone: formattedHostPhone,
       totalRooms: parsedTotalRooms,
       availableRooms: parsedAvailableRooms,
-      latitude: Number(formData.latitude),
-      longitude: Number(formData.longitude),
+      latitude: Number(workingData.latitude),
+      longitude: Number(workingData.longitude),
     });
 
     if (!result.success) {
@@ -535,14 +522,23 @@ export function useHostUploadWizard({
       setFieldErrors(errors);
       if (hasHostDetailError) {
         setActiveStep(1);
+        scrollToUploadSection(1);
         showToast('Please fill Host details first (Contact phone number is required).', 'error');
       } else {
+        const firstField = result.error.issues[0]?.path?.[0];
+        const sectionForField = { description: 5, roomRates: 5, rooms: 5, upiId: 6, payeeName: 6 };
+        const errorSection = sectionForField[firstField];
+        if (errorSection) {
+          setActiveStep(errorSection);
+          scrollToUploadSection(errorSection);
+        }
         showToast(result.error.issues[0]?.message || 'Please correct the highlighted fields.');
       }
       return;
     }
 
-    const validRates = (formData.roomRates || [])
+    const validRates = (workingData.roomRates || [])
+      .filter((r) => r && !r._isDraft)
       .map((r, i) => ({
         _id: r._id || `rate_${Date.now()}_${i}`,
         type: (r.type || '').trim(),
@@ -554,22 +550,22 @@ export function useHostUploadWizard({
       }))
       .filter((r) => r.type !== '');
 
-    const validRooms = (formData.rooms || [])
+    const validRooms = cleanRooms
       .map((rm) => ({
         ...rm,
         roomNumber: (rm.roomNumber || '').trim(),
       }))
       .filter((rm) => rm.roomNumber !== '');
 
-    const finalTotalRooms = validRooms.length > 0 ? validRooms.length : (Number(formData.totalRooms) || 0);
+    const finalTotalRooms = validRooms.length > 0 ? validRooms.length : (Number(workingData.totalRooms) || 0);
     const finalAvailableRooms = validRooms.length > 0
       ? validRooms.filter((r) => r.status === 'Available').length
-      : (Number(formData.availableRooms) || 0);
+      : (Number(workingData.availableRooms) || 0);
 
-    const primaryPrice = validRates[0]?.price ? String(validRates[0].price).replace(/[^0-9]/g, '') : formData.price;
-    const primaryUnit = validRates[0]?.rateUnit || formData.rateUnit || '/month';
+    const primaryPrice = validRates[0]?.price ? String(validRates[0].price).replace(/[^0-9]/g, '') : workingData.price;
+    const primaryUnit = validRates[0]?.rateUnit || workingData.rateUnit || '/month';
 
-    const finalImages = (formData.images || [])
+    const finalImages = (workingData.images || [])
       .map((img) => {
         const str = String(img || '').trim();
         if (!str.startsWith('http') && !str.startsWith('data:') && str.startsWith('image/')) {
@@ -581,7 +577,7 @@ export function useHostUploadWizard({
       .slice(0, MAX_PHOTOS);
     const finalPrimaryImage = finalImages[0] || '';
 
-    const isAlreadyApproved = formData.status === 'Approved';
+    const isAlreadyApproved = workingData.status === 'Approved';
     const targetStatus = isAlreadyApproved ? 'Approved' : 'Pending Approval';
 
     try {
@@ -591,35 +587,35 @@ export function useHostUploadWizard({
       setUploadError(null);
 
       // Persist host UPI settings via dedicated payment settings endpoint
-      if (formData.upiId && formData.payeeName) {
+      if (workingData.upiId && workingData.payeeName) {
         try {
           await paymentsAPI.updateHostPaymentSettings({
-            upiId: formData.upiId.trim(),
-            payeeName: formData.payeeName.trim(),
+            upiId: workingData.upiId.trim(),
+            payeeName: workingData.payeeName.trim(),
           });
         } catch (upiErr) {
           console.warn('Could not update host payment settings via paymentsAPI:', upiErr);
         }
       }
 
-      const submissionFormData = { ...formData };
+      const submissionFormData = { ...workingData };
       delete submissionFormData.rating;
       const res = await adminAPI.createHost({
         ...submissionFormData,
-        name: formData.name.trim(),
-        email: (formData.email || user?.email || '').trim().toLowerCase(),
+        name: workingData.name.trim(),
+        email: (workingData.email || user?.email || '').trim().toLowerCase(),
         phone: formattedHostPhone,
-        upiId: (formData.upiId || '').trim(),
-        payeeName: (formData.payeeName || '').trim(),
+        upiId: (workingData.upiId || '').trim(),
+        payeeName: (workingData.payeeName || '').trim(),
         upiSettings: {
-          upiId: (formData.upiId || '').trim(),
-          payeeName: (formData.payeeName || '').trim(),
+          upiId: (workingData.upiId || '').trim(),
+          payeeName: (workingData.payeeName || '').trim(),
           isConfigured: true,
         },
-        facilities: (formData.facilities?.length > 0 ? formData.facilities : formData.amenities) || [],
-        amenities: (formData.facilities?.length > 0 ? formData.facilities : formData.amenities) || [],
-        rules: formData.rules || [],
-        description: formData.description?.trim() || '',
+        facilities: (workingData.facilities?.length > 0 ? workingData.facilities : workingData.amenities) || [],
+        amenities: (workingData.facilities?.length > 0 ? workingData.facilities : workingData.amenities) || [],
+        rules: workingData.rules || [],
+        description: workingData.description?.trim() || '',
         price: String(primaryPrice || '').trim(),
         rateUnit: primaryUnit,
         roomRates: validRates,
@@ -664,7 +660,7 @@ export function useHostUploadWizard({
           });
         }
         // Signal the showcase progress modal that backend upload succeeded
-        setPendingNavigateHost(res.host || formData);
+        setPendingNavigateHost(res.host || workingData);
         setIsUploadComplete(true);
       } else {
         const errMsg = res?.message || 'Error submitting property request.';
@@ -700,7 +696,6 @@ export function useHostUploadWizard({
   return {
     validateStep,
     canAccessStep,
-    handleNextStep,
     handleSelectStep,
     handleSubmit,
     handleUploadModalComplete,

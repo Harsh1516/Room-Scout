@@ -153,9 +153,10 @@ export function HostRoomCategoryViewer({
           : rawCategoryRooms
         : rawCategoryRooms;
     const rawPrice = String(activeRate?.price || '').replace(/\D/g, '');
+    const formattedRawPrice = rawPrice ? Number(rawPrice).toLocaleString('en-IN') : '';
     const priceDisplay = activeRate?.price ? (
       <span className="text-[13px] sm:text-[14px] text-blue-200 font-semibold shrink-0">
-        ₹{rawPrice}
+        ₹{formattedRawPrice}
         {activeRate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : activeRate.rateUnit || '/night'}
       </span>
     ) : null;
@@ -183,7 +184,7 @@ export function HostRoomCategoryViewer({
             </h2>
             {activeRate?.price && (
               <span className="text-[12px] sm:text-[13px] text-sky-100 font-semibold tracking-tight leading-tight drop-shadow-xs mt-0.5">
-                ₹{rawPrice}
+                ₹{formattedRawPrice}
                 {activeRate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : activeRate.rateUnit || '/night'}
               </span>
             )}

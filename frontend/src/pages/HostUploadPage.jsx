@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
+import { ChevronLeft, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { adminAPI, staysAPI, paymentsAPI } from '../services/api';
 import { Left } from '../components/navbar/Left';
@@ -50,7 +50,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '01',
     title: 'Host Details',
     subtitle: 'Host contact info & optional property manager',
-    shell: 'bg-white bg-gradient-to-b from-[#f0f9ff] via-white to-white border-sky-200',
+    shell: 'bg-white bg-gradient-to-b from-[#f0f9ff] via-white to-white border-sky-500',
     badgeClass: 'bg-sky-600 text-white',
     dotHex: '#0284c7',
     headerBorder: 'border-sky-100',
@@ -62,7 +62,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '02',
     title: 'Property Overview',
     subtitle: 'Property name, category & gender policy',
-    shell: 'bg-white bg-gradient-to-b from-[#eef2ff] via-white to-white border-indigo-200',
+    shell: 'bg-white bg-gradient-to-b from-[#eef2ff] via-white to-white border-indigo-500',
     badgeClass: 'bg-indigo-600 text-white',
     dotHex: '#4f46e5',
     headerBorder: 'border-indigo-100',
@@ -74,7 +74,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '03',
     title: 'Location & Address',
     subtitle: 'Google Maps quick import, pin & address',
-    shell: 'bg-white bg-gradient-to-b from-[#ecfdf5] via-white to-white border-emerald-200',
+    shell: 'bg-white bg-gradient-to-b from-[#ecfdf5] via-white to-white border-emerald-500',
     badgeClass: 'bg-emerald-600 text-white',
     dotHex: '#059669',
     headerBorder: 'border-emerald-100',
@@ -86,7 +86,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '04',
     title: 'Facilities & Amenities',
     subtitle: 'Amenities & perks available at your stay',
-    shell: 'bg-white bg-gradient-to-b from-[#fffbeb] via-white to-white border-amber-200',
+    shell: 'bg-white bg-gradient-to-b from-[#fffbeb] via-white to-white border-amber-500',
     badgeClass: 'bg-amber-600 text-white',
     dotHex: '#d97706',
     headerBorder: 'border-amber-100',
@@ -98,7 +98,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '05',
     title: 'House Rules & Policies',
     subtitle: 'Guest guidelines & stay policies',
-    shell: 'bg-white bg-gradient-to-b from-[#fff1f2] via-white to-white border-rose-200',
+    shell: 'bg-white bg-gradient-to-b from-[#fff1f2] via-white to-white border-rose-500',
     badgeClass: 'bg-rose-600 text-white',
     dotHex: '#e11d48',
     headerBorder: 'border-rose-100',
@@ -110,7 +110,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '06',
     title: 'Property Photos',
     subtitle: 'Upload cover & gallery photos',
-    shell: 'bg-white bg-gradient-to-b from-[#f5f3ff] via-white to-white border-violet-200',
+    shell: 'bg-white bg-gradient-to-b from-[#f5f3ff] via-white to-white border-violet-500',
     badgeClass: 'bg-violet-600 text-white',
     dotHex: '#7c3aed',
     headerBorder: 'border-violet-100',
@@ -122,7 +122,7 @@ const SCROLL_SECTION_THEMES = {
     badge: '07',
     title: 'Video Link',
     subtitle: 'Optional video walkthrough link',
-    shell: 'bg-white bg-gradient-to-b from-[#ecfeff] via-white to-white border-cyan-200',
+    shell: 'bg-white bg-gradient-to-b from-[#ecfeff] via-white to-white border-cyan-500',
     badgeClass: 'bg-cyan-600 text-white',
     dotHex: '#0891b2',
     headerBorder: 'border-cyan-100',
@@ -134,16 +134,41 @@ const SCROLL_SECTION_THEMES = {
     badge: '08',
     title: 'Rooms & Pricing',
     subtitle: 'Categories, room numbers & rates',
-    shell: 'bg-white bg-gradient-to-b from-[#f0fdfa] via-white to-white border-teal-200',
+    shell: 'bg-white bg-gradient-to-b from-[#f0fdfa] via-white to-white border-teal-500',
     badgeClass: 'bg-teal-600 text-white',
     dotHex: '#0d9488',
     headerBorder: 'border-teal-100',
     zClass: 'z-[18] -mt-8 sm:-mt-10',
+    isLast: false,
+  },
+  6: {
+    id: 'upload-section-6',
+    badge: '09',
+    title: 'UPI & Payment Setup',
+    subtitle: 'Direct UPI payment setup',
+    shell: 'bg-white bg-gradient-to-b from-[#fdf4ff] via-white to-white border-fuchsia-500',
+    badgeClass: 'bg-fuchsia-600 text-white',
+    dotHex: '#c026d3',
+    headerBorder: 'border-fuchsia-100',
+    zClass: 'z-[19] -mt-8 sm:-mt-10',
     isLast: true,
   },
 };
 
-const SCROLL_SECTION_ORDER = ['host', 'property', 2, 3, 'rules', 4, 'video', 5];
+const SCROLL_SECTION_ORDER = ['host', 'property', 2, 3, 'rules', 4, 'video', 5, 6];
+
+// Maps each scroll section to the wizard step it belongs to (1..6)
+const SCROLL_SECTION_TO_STEP = {
+  host: 1,
+  property: 1,
+  2: 2,
+  3: 3,
+  rules: 3,
+  4: 4,
+  video: 4,
+  5: 5,
+  6: 6,
+};
 
 // Fixed-size rail metrics so the shared active pill glides along pure transforms
 // without any layout reflow between dots.
@@ -187,8 +212,8 @@ function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
         style={{ transformOrigin: 'left center', willChange: 'transform' }}
         className={`flex flex-col items-center pl-0 pr-1.5 py-2.5 rounded-l-none rounded-r-full border border-l-0 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 ${
           isScrolling
-            ? 'bg-white/95 border-slate-300/90 shadow-[4px_10px_28px_-4px_rgba(15,23,42,0.22)]'
-            : 'bg-white/80 border-slate-200/80 shadow-[2px_6px_18px_-4px_rgba(15,23,42,0.12)]'
+            ? 'bg-black border-white/20 shadow-[4px_10px_28px_-4px_rgba(0,0,0,0.45)]'
+            : 'bg-black/90 border-white/10 shadow-[2px_6px_18px_-4px_rgba(0,0,0,0.35)]'
         }`}
       >
         <div className="relative flex flex-col items-center" style={{ gap: DOT_RAIL_GAP }}>
@@ -209,7 +234,7 @@ function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
               transformOrigin: 'left center',
               willChange: 'transform',
             }}
-            className="pointer-events-none absolute top-[2px] z-10 w-2 h-3 rounded-full bg-black shadow-[0_1px_5px_rgba(15,23,42,0.22)]"
+            className="pointer-events-none absolute top-[2px] z-10 w-2 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.55)]"
           />
 
           {SCROLL_SECTION_ORDER.map((key, idx) => {
@@ -227,7 +252,7 @@ function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
                 whileHover={prefersReducedMotion ? undefined : { scale: 1.1 }}
                 transition={dotSpring}
                 style={{ width: DOT_SLOT_SIZE, height: DOT_SLOT_SIZE }}
-                className="relative flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className="relative flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <motion.span
                   aria-hidden="true"
@@ -237,7 +262,7 @@ function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
                     opacity: isActive && isScrolling ? 0 : 1,
                   }}
                   transition={dotSpring}
-                  className="w-1.5 h-1.5 rounded-full bg-slate-300"
+                  className="w-1.5 h-1.5 rounded-full bg-white"
                 />
               </motion.button>
             );
@@ -248,23 +273,29 @@ function MobileSectionDots({ activeIndex, isScrolling, onSelectSection }) {
   );
 }
 
-function ScrollSectionCard({ sectionKey, children }) {
+function ScrollSectionCard({ sectionKey, children, title }) {
   const theme = SCROLL_SECTION_THEMES[sectionKey] || SCROLL_SECTION_THEMES.host;
   const isFirst = sectionKey === 'host';
+  const isLast = Boolean(theme.isLast);
 
   return (
     <section
       id={theme.id}
-      className={`scroll-mt-24 sticky top-0 max-h-[100dvh] flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-hidden transition-colors ${theme.zClass} ${theme.shell}`}
+      className={`scroll-mt-24 sticky top-0 ${isLast ? 'min-h-[100dvh]' : ''} max-h-[100dvh] flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-hidden transition-colors ${theme.zClass} ${theme.shell}`}
     >
       <div className={`shrink-0 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isFirst ? 'pt-20 sm:pt-24' : 'pt-3.5'} pb-1 flex flex-col items-center justify-center gap-2.5`}>
         <span aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300/90" />
         <span className={`px-3 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase shadow-xs ${theme.badgeClass}`}>
           Section {theme.badge}
         </span>
+        {title && (
+          <h2 className="text-[22px] sm:text-2xl md:text-base font-bold md:font-black tracking-tight text-slate-900 leading-tight text-center pt-0.5">
+            {title}
+          </h2>
+        )}
       </div>
       <div className={`flex-1 min-h-0 overflow-y-auto w-full`}>
-        <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 ${theme.isLast ? 'pb-32 sm:pb-36' : 'pb-16 sm:pb-20'}`}>
+        <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 ${theme.isLast ? 'pb-64 sm:pb-80' : 'pb-48 sm:pb-64'}`}>
           {children}
         </div>
       </div>
@@ -591,6 +622,8 @@ export function HostUploadPage() {
     setCollapsedCategories,
     handleAddNewCategory,
     handleRemoveCategory,
+    handleCommitCategory,
+    handleApplyCategoryEdit,
     handleUpdateCategory,
     handleAddRoomCard,
     handleRemoveRoomCard,
@@ -606,7 +639,6 @@ export function HostUploadPage() {
   const {
     validateStep,
     canAccessStep,
-    handleNextStep,
     handleSelectStep,
     handleSubmit,
     handleUploadModalComplete,
@@ -641,11 +673,10 @@ export function HostUploadPage() {
     showToast,
   });
 
-  const isUpiStep = activeStep === 6;
-  const currentStepConfig = WIZARD_STEPS.find((s) => s.id === activeStep) || WIZARD_STEPS[0];
   const [activeScrollDot, setActiveScrollDot] = useState(0);
   const [isScrollingDots, setIsScrollingDots] = useState(false);
   const scrollDotsTimerRef = useRef(null);
+  const isUpiSectionActive = activeScrollDot === SCROLL_SECTION_ORDER.length - 1;
 
   const triggerDotsScrollZoom = () => {
     setIsScrollingDots(true);
@@ -658,8 +689,6 @@ export function HostUploadPage() {
   };
 
   useEffect(() => {
-    if (isUpiStep) return undefined;
-
     const updateActiveDot = () => {
       const threshold = Math.min(180, (window.innerHeight || 800) * 0.3);
       let currentIdx = 0;
@@ -672,6 +701,8 @@ export function HostUploadPage() {
         }
       }
       setActiveScrollDot((prev) => (prev === currentIdx ? prev : currentIdx));
+      const nextStep = SCROLL_SECTION_TO_STEP[SCROLL_SECTION_ORDER[currentIdx]] || 1;
+      setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
     };
 
     const handleScrollActivity = () => {
@@ -689,7 +720,7 @@ export function HostUploadPage() {
         clearTimeout(scrollDotsTimerRef.current);
       }
     };
-  }, [isUpiStep]);
+  }, []);
 
   const handleDotSelectSection = (sectionId) => {
     const el = document.getElementById(sectionId);
@@ -703,7 +734,7 @@ export function HostUploadPage() {
     <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-screen flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
 
       {/* ── Top Header Navigation Bar (Floating Liquid Glass Islands matching Host Dashboard / Pic 2) ── */}
-      <header className={`relative w-full pointer-events-none select-none z-50 font-body-md antialiased ${isUpiStep ? 'h-[70px] sm:h-[88px]' : 'h-0 overflow-visible'}`}>
+      <header className="relative w-full pointer-events-none select-none z-50 font-body-md antialiased h-0 overflow-visible">
         {/* ── 1. LEFT FLOATING ISLAND: CIRCULAR BACK BUTTON ── */}
         {hasUploadedProperty && (
           <Left
@@ -854,30 +885,23 @@ export function HostUploadPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Mobile Left-Wall 8-Dot Section Indicator ── */}
-      {!isUpiStep && (
-        <MobileSectionDots
-          activeIndex={activeScrollDot}
-          isScrolling={isScrollingDots}
-          onSelectSection={handleDotSelectSection}
-        />
-      )}
+      {/* ── Mobile Left-Wall Section Dot Indicator ── */}
+      <MobileSectionDots
+        activeIndex={activeScrollDot}
+        isScrolling={isScrollingDots}
+        onSelectSection={handleDotSelectSection}
+      />
 
       {/* ── Main Viewport-Fitted Canvas (Full-Width Stacked Rounded-Top Sections) ── */}
       <main
         onScrollCapture={() => {
-          if (!isUpiStep) triggerDotsScrollZoom();
+          triggerDotsScrollZoom();
         }}
-        className={
-          isUpiStep
-            ? 'flex-1 w-full relative z-10 max-md:rounded-t-[2.5rem] sm:max-md:rounded-t-[3rem] max-md:bg-[#f4f6f9] max-md:border-t max-md:border-slate-200/80 max-md:shadow-[0_-12px_36px_rgba(0,0,0,0.06)] max-md:px-4 max-md:py-6 max-md:pb-32 md:max-w-6xl md:mx-auto md:px-4 md:sm:px-6 md:lg:px-8 md:py-1 md:pb-36'
-            : 'flex-1 w-full relative z-10'
-        }
+        className="flex-1 w-full relative z-10"
       >
         <ErrorBoundary>
-          {!isUpiStep ? (
-            <div className="w-full">
-              <ScrollSectionCard sectionKey="host">
+          <div className="w-full">
+            <ScrollSectionCard sectionKey="host">
                 <UploadBasicsTab
                   formData={formData}
                   setFormData={setFormData}
@@ -897,7 +921,7 @@ export function HostUploadPage() {
                 />
               </ScrollSectionCard>
 
-              <ScrollSectionCard sectionKey={2}>
+              <ScrollSectionCard sectionKey={2} title="Location">
                 <UploadLocationTab
                   formData={formData}
                   setFormData={setFormData}
@@ -987,6 +1011,8 @@ export function HostUploadPage() {
                     onSelectCategoryIndex={setSelectedCategoryIndex}
                     onAddCategory={handleAddNewCategory}
                     onRemoveCategory={handleRemoveCategory}
+                    onCommitCategory={handleCommitCategory}
+                    onApplyCategoryEdit={handleApplyCategoryEdit}
                     onUpdateCategory={handleUpdateCategory}
                     collapsedCategories={collapsedCategories}
                     onToggleCollapseCategory={toggleCollapseCategory}
@@ -1000,48 +1026,50 @@ export function HostUploadPage() {
                   />
                 </div>
               </ScrollSectionCard>
+
+              <ScrollSectionCard sectionKey={6}>
+                <UploadUpiTab
+                  formData={formData}
+                  setFormData={setFormData}
+                  fieldErrors={fieldErrors}
+                  setFieldErrors={setFieldErrors}
+                />
+              </ScrollSectionCard>
             </div>
-          ) : (
-            <UploadUpiTab
-              formData={formData}
-              setFormData={setFormData}
-              fieldErrors={fieldErrors}
-              setFieldErrors={setFieldErrors}
-            />
-          )}
         </ErrorBoundary>
       </main>
 
       {/* ── Fixed Bottom Progression Bar (Airbnb visual reference: screenshots 1 & 2) ── */}
       <footer
-        className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_25px_rgba(0,0,0,0.08)]"
+        className="fixed bottom-0 inset-x-0 z-40 bg-black border-t border-white/10 shadow-[0_-4px_25px_rgba(0,0,0,0.35)]"
       >
         {/* Hairline Continuous Progress Indicator Line */}
-        <div className="w-full h-1 relative overflow-hidden max-md:bg-slate-200/60 md:bg-slate-100">
+        <div className="w-full h-1 relative overflow-hidden max-md:bg-white/15 md:bg-white/10">
           <motion.div
             className="h-full bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] rounded-r-full transition-all duration-300 shadow-[0_0_8px_rgba(14,165,233,0.4)]"
-            style={{ width: `${isUpiStep ? 100 : 50}%` }}
+            style={{ width: `${Math.round(((activeScrollDot + 1) / SCROLL_SECTION_ORDER.length) * 100)}%` }}
           />
         </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 max-md:h-18 md:h-13.5 flex items-center justify-between">
           {/* Left Action: Back Button or Auto-save Draft Status */}
           <div className="flex items-center">
-            {isUpiStep ? (
+            {isUpiSectionActive ? (
               <button
                 type="button"
                 onClick={() => {
                   setFieldErrors({});
-                  setActiveStep(1);
+                  setActiveStep(5);
+                  handleDotSelectSection(SCROLL_SECTION_THEMES[5].id);
                 }}
-                className="flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl font-extrabold text-base underline underline-offset-4 cursor-pointer active:scale-95 transition-all max-md:text-sky-900 max-md:hover:text-sky-950 font-semibold md:text-slate-800 md:hover:text-black"
+                className="flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl font-extrabold text-base underline underline-offset-4 cursor-pointer active:scale-95 transition-all font-semibold text-white hover:text-slate-200"
               >
                 <ChevronLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
                 <span>Back</span>
               </button>
             ) : (
-              <div className="flex items-center gap-2 text-xs sm:text-sm md:text-xs text-slate-500 font-medium pl-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <div className="flex items-center gap-2 text-xs sm:text-sm md:text-xs text-slate-300 font-medium pl-1">
+                <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
                 <span className="hidden sm:inline">Draft auto-saved securely</span>
                 <span className="sm:hidden">Draft saved</span>
               </div>
@@ -1050,47 +1078,37 @@ export function HostUploadPage() {
 
           {/* Center Info: Step overview badge (Desktop only) */}
           <div className="hidden md:flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500">
-              {isUpiStep ? currentStepConfig.title : 'Property Form (Sections 01–05)'}
+            <span className="text-xs font-bold text-slate-300">
+              {isUpiSectionActive ? 'UPI & Payment Setup' : 'Property Form (Sections 01–08)'}
             </span>
           </div>
 
-          {/* Right Action: Next / Publish Button (Airbnb-inspired high-contrast pill button) */}
+          {/* Right Action: Publish / Submit Button (validates all sections before saving) */}
           <div className="flex items-center">
-            {!isUpiStep ? (
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="min-h-[48px] sm:min-h-[52px] px-7 sm:px-8 rounded-full max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:hover:from-[#0284c7] max-md:hover:to-[#0369a1] max-md:shadow-[0_4px_16px_rgba(14,165,233,0.32)] md:bg-[#006C4A] md:hover:bg-[#005a3e] md:active:bg-[#004d35] text-white font-bold text-sm md:text-xs shadow-sm md:shadow-[#006C4A]/30 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-              >
-                <span>Continue</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleSubmit}
-                className="min-h-[48px] sm:min-h-[52px] px-7 sm:px-8 rounded-full max-md:bg-gradient-to-r max-md:from-[#0ea5e9] max-md:to-[#0284c7] max-md:hover:from-[#0284c7] max-md:hover:to-[#0369a1] max-md:shadow-[0_4px_16px_rgba(14,165,233,0.32)] md:bg-[#006C4A] md:hover:bg-[#005a3e] md:active:bg-[#004d35] text-white font-bold text-sm md:text-xs shadow-md md:shadow-[#006C4A]/30 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
-              >
-                {isSubmitting ? (
-                  <>
-                    <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : isEditing ? (
-                  <>
-                    <Check className="w-4 h-4 stroke-[3]" />
-                    <span>Update Listing</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4 stroke-[3]" />
-                    <span>Request Upload</span>
-                  </>
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleSubmit}
+              className="min-h-[48px] sm:min-h-[52px] px-7 sm:px-8 rounded-full bg-white text-black font-bold text-sm md:text-xs shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
+              style={{ backgroundColor: '#ffffff', color: '#000000' }}
+            >
+              {isSubmitting ? (
+                <>
+                  <div className="w-4 h-4 rounded-full border-2 border-black/20 border-t-black animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : isEditing ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>Update Listing</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>Request Upload</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </footer>

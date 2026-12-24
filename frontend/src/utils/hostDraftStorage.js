@@ -132,27 +132,75 @@ export const getDraftStorageKey = (user) => {
   return 'stayin_upload_draft_guest';
 };
 
+// Removes unsaved draft room categories (and their rooms) before persisting or hydrating form data
+export const stripDraftCategoriesFromFormData = (formData) => {
+  if (!formData || typeof formData !== 'object') return formData;
+  const rates = Array.isArray(formData.roomRates) ? formData.roomRates : [];
+  if (!rates.some((rate) => rate && rate._isDraft)) return formData;
+
+  const rawRooms = Array.isArray(formData.rooms) ? formData.rooms : [];
+  const draftRateIds = new Set();
+  const draftIndices = new Set();
+  const indexMap = new Map();
+  const keptRates = [];
+
+  rates.forEach((rate, idx) => {
+    if (!rate) return;
+    if (rate._isDraft) {
+      if (rate._id) draftRateIds.add(String(rate._id));
+      if (rate.id) draftRateIds.add(String(rate.id));
+      draftIndices.add(idx);
+      return;
+    }
+    indexMap.set(idx, keptRates.length);
+    keptRates.push(rate);
+  });
+
+  const keptRooms = rawRooms
+    .filter(Boolean)
+    .filter((rm) => {
+      if (rm.rateId && draftRateIds.has(String(rm.rateId))) return false;
+      if (typeof rm.categoryIndex === 'number' && draftIndices.has(rm.categoryIndex)) return false;
+      return true;
+    })
+    .map((rm) => {
+      if (typeof rm.categoryIndex !== 'number') return rm;
+      const nextIdx = indexMap.get(rm.categoryIndex);
+      if (nextIdx === undefined || nextIdx === rm.categoryIndex) return rm;
+      return { ...rm, categoryIndex: nextIdx };
+    });
+
+  return {
+    ...formData,
+    roomRates: keptRates,
+    rooms: keptRooms,
+    totalRooms: keptRooms.length,
+    availableRooms: keptRooms.filter((r) => r.status === 'Available').length,
+  };
+};
+
 export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) => {
   if (!formData || typeof formData !== 'object') return;
   try {
+    const persistedFormData = stripDraftCategoriesFromFormData(formData);
     const hasAnyContent = Boolean(
-      (formData.propertyName && formData.propertyName.trim()) ||
-        (formData.phone && formData.phone.trim()) ||
-        (formData.name && formData.name.trim()) ||
-        (formData.roadArea && formData.roadArea.trim()) ||
-        (formData.city && formData.city.trim()) ||
-        (formData.pincode && formData.pincode.trim()) ||
-        (formData.description && formData.description.trim()) ||
-        (formData.propertyType && formData.propertyType !== 'PG') ||
-        (formData.genderType && formData.genderType !== 'Both') ||
-        (formData.price && String(formData.price).trim()) ||
-        (formData.instagramVideoUrl && formData.instagramVideoUrl.trim()) ||
-        (formData.images && formData.images.length > 0) ||
-        (formData.rooms && formData.rooms.length > 0) ||
-        (formData.roomRates && formData.roomRates.length > 0) ||
-        (formData.facilities && formData.facilities.length > 0) ||
-        (formData.amenities && formData.amenities.length > 0) ||
-        (formData.rules && formData.rules.length > 0) ||
+      (persistedFormData.propertyName && persistedFormData.propertyName.trim()) ||
+        (persistedFormData.phone && persistedFormData.phone.trim()) ||
+        (persistedFormData.name && persistedFormData.name.trim()) ||
+        (persistedFormData.roadArea && persistedFormData.roadArea.trim()) ||
+        (persistedFormData.city && persistedFormData.city.trim()) ||
+        (persistedFormData.pincode && persistedFormData.pincode.trim()) ||
+        (persistedFormData.description && persistedFormData.description.trim()) ||
+        (persistedFormData.propertyType && persistedFormData.propertyType !== 'PG') ||
+        (persistedFormData.genderType && persistedFormData.genderType !== 'Both') ||
+        (persistedFormData.price && String(persistedFormData.price).trim()) ||
+        (persistedFormData.instagramVideoUrl && persistedFormData.instagramVideoUrl.trim()) ||
+        (persistedFormData.images && persistedFormData.images.length > 0) ||
+        (persistedFormData.rooms && persistedFormData.rooms.length > 0) ||
+        (persistedFormData.roomRates && persistedFormData.roomRates.length > 0) ||
+        (persistedFormData.facilities && persistedFormData.facilities.length > 0) ||
+        (persistedFormData.amenities && persistedFormData.amenities.length > 0) ||
+        (persistedFormData.rules && persistedFormData.rules.length > 0) ||
         googleMapsUrl ||
         activeStep > 1
     );
@@ -163,12 +211,12 @@ export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) =>
     const id = (user?._id || '').toString();
 
     // Asynchronously persist uploaded images in IndexedDB strictly scoped to this user
-    if (Array.isArray(formData.images)) {
-      saveImagesToIndexedDB(formData.images, email || id || 'guest');
+    if (Array.isArray(persistedFormData.images)) {
+      saveImagesToIndexedDB(persistedFormData.images, email || id || 'guest');
     }
 
     const payload = JSON.stringify({
-      formData,
+      formData: persistedFormData,
       activeStep,
       googleMapsUrl,
       userEmail: email,
@@ -184,10 +232,11 @@ export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) =>
   } catch (storageErr) {
     if (storageErr && (storageErr.name === 'QuotaExceededError' || storageErr.code === 22)) {
       try {
+        const persistedFormData = stripDraftCategoriesFromFormData(formData);
         const safeData = {
-          ...formData,
-          images: (formData.images || []).filter((img) => typeof img === 'string' && img.startsWith('http')),
-          image: typeof formData.image === 'string' && formData.image.startsWith('http') ? formData.image : '',
+          ...persistedFormData,
+          images: (persistedFormData.images || []).filter((img) => typeof img === 'string' && img.startsWith('http')),
+          image: typeof persistedFormData.image === 'string' && persistedFormData.image.startsWith('http') ? persistedFormData.image : '',
         };
         const email = (user?.email || '').trim().toLowerCase();
         const id = (user?._id || '').toString();
@@ -245,7 +294,7 @@ export const loadDraftFromStorage = (user) => {
               (targetEmail && draftEmail && draftEmail === targetEmail) ||
               (targetId && draftId && draftId === targetId)
             ) {
-              return parsed;
+              return { ...parsed, formData: stripDraftCategoriesFromFormData(parsed.formData) };
             }
           }
         }
@@ -262,7 +311,7 @@ export const loadDraftFromStorage = (user) => {
             (targetEmail && draftEmail && draftEmail === targetEmail) ||
             (targetId && draftId && draftId === targetId)
           ) {
-            return parsedCanonical;
+            return { ...parsedCanonical, formData: stripDraftCategoriesFromFormData(parsedCanonical.formData) };
           } else {
             // Discard stale canonical draft from another user
             localStorage.removeItem(CANONICAL_DRAFT_KEY);
@@ -278,7 +327,7 @@ export const loadDraftFromStorage = (user) => {
     if (rawGuest) {
       const parsed = JSON.parse(rawGuest);
       if (parsed && typeof parsed === 'object' && parsed.formData && !parsed.userEmail && !parsed.userId) {
-        return parsed;
+        return { ...parsed, formData: stripDraftCategoriesFromFormData(parsed.formData) };
       }
     }
   } catch (err) {

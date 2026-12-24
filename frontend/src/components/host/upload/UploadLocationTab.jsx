@@ -101,7 +101,7 @@ export function UploadLocationTab({
  handleImportGoogleMaps?.();
  }
  }}
- placeholder={'Paste Google Maps link or coordinates (e.g. 29°22\'29.4"N 79°31\'39.9"E)...'}
+ placeholder="Paste google map link"
  className={`w-full min-h-[48px] sm:min-h-[52px] px-3.5 sm:px-4 pr-8 rounded-full border text-base font-normal focus:outline-none transition-all
  max-md:bg-white/90 max-md:border-slate-300/80 max-md:text-slate-800 max-md:placeholder:text-slate-400 max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-emerald-400/20 max-md:shadow-xs
  md:bg-[#f7f4ee]/80 md:border-slate-200/90 md:text-[#1f1b16] md:placeholder:text-slate-400 md:focus:border-[#006C4A] ${
@@ -159,25 +159,11 @@ export function UploadLocationTab({
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
  {/* LEFT: Satellite / Interactive Map (7 cols on lg) */}
  <div className="lg:col-span-7 flex flex-col">
- {/* Mobile-Only Heading (Outside, Centered) */}
- <div className="md:hidden text-center px-1 mb-2">
- <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
- Pin Location on Map
- </h2>
- </div>
-
  <section className={`flex-1 rounded-2xl sm:rounded-3xl border shadow-lg overflow-hidden flex flex-col transition-colors ${
    showMap ? 'min-h-[340px] sm:min-h-[400px] md:min-h-[280px]' : 'min-h-[140px]'
  } max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-3 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
  md:bg-white md:border-slate-200/90 md:shadow-black/5`}
  >
- {/* Desktop-Only Heading Inside Card */}
- <div className="hidden md:block px-4 py-3 sm:py-3.5 border-b border-slate-100 text-center">
- <h3 className="text-xl sm:text-2xl md:text-base font-medium text-[#1f1b16] tracking-tight">
- Pin Location on Map
- </h3>
- </div>
-
  {showMap ? (
  <div className="w-full flex-1 relative min-h-[300px] sm:min-h-[360px] md:min-h-[250px] rounded-xl overflow-hidden">
  <button

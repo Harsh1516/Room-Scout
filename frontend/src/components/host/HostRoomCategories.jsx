@@ -1,7 +1,6 @@
 import { useMemo, useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
-import { toast } from '../../context/ToastContext';
 import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,
@@ -23,6 +22,7 @@ export default function HostRoomCategories({
  onRemoveCategory,
  onUpdateCategory,
  onSaveCategory,
+ onApplyCategoryEdit,
  selectedRoomCardId,
  selectedRoomNumber,
  onSelectRoomCardId,
@@ -69,22 +69,32 @@ export default function HostRoomCategories({
 		}
 	}
 
-	// Close centered category tab modal on Escape key press
-	useEffect(() => {
-		if (activeModalCategoryIndex === null || !allowEdit) return;
-		const handleKeyDown = (e) => {
-			if (e.key === "Escape") {
-				setActiveModalCategoryIndex(null);
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [activeModalCategoryIndex]);
- const [dirtyCategories, setDirtyCategories] = useState({});
- const [customModeMap, setCustomModeMap] = useState({});
- const [updatingCategoryIdx, setUpdatingCategoryIdx] = useState(null);
- const [savedSnapshots, setSavedSnapshots] = useState({});
  const currentMonthKey = useMemo(() => new Date().toISOString().slice(0, 7), []);
+
+ // Dismisses the configuration modal; silently discards an unsaved draft category so it is never listed
+ const dismissModal = useCallback(() => {
+  const idx = activeModalCategoryIndex;
+  if (idx !== null) {
+   const activeRate = Array.isArray(roomRates) ? roomRates[idx] : null;
+   if (activeRate?._isDraft && typeof onRemoveCategory === 'function') {
+    onRemoveCategory(idx, { silent: true });
+    if (typeof onSelectRoomCardId === 'function') onSelectRoomCardId(null);
+   }
+  }
+  setActiveModalCategoryIndex(null);
+ }, [activeModalCategoryIndex, roomRates, onRemoveCategory, onSelectRoomCardId]);
+
+ // Close centered category tab modal on Escape key press (discarding unsaved drafts)
+ useEffect(() => {
+  if (activeModalCategoryIndex === null || !allowEdit) return;
+  const handleKeyDown = (e) => {
+   if (e.key === "Escape") {
+    dismissModal();
+   }
+  };
+  window.addEventListener("keydown", handleKeyDown);
+  return () => window.removeEventListener("keydown", handleKeyDown);
+ }, [activeModalCategoryIndex, allowEdit, dismissModal]);
 
  // Helper to compute a signature of a category and its rooms (independent of temporary vs MongoDB IDs)
  const getCategorySignature = useCallback((r, mRooms) => {
@@ -103,77 +113,19 @@ export default function HostRoomCategories({
  });
  }, []);
 
- // Initialize baseline snapshots once when roomRates/rooms are loaded
- const [prevRoomRates, setPrevRoomRates] = useState(roomRates);
- const [prevRooms, setPrevRooms] = useState(rooms);
- if (prevRoomRates !== roomRates || prevRooms !== rooms) {
- setPrevRoomRates(roomRates);
- setPrevRooms(rooms);
- if (Array.isArray(roomRates) && roomRates.length > 0) {
- setSavedSnapshots((prev) => {
- let changed = false;
- const next = { ...prev };
- roomRates.forEach((r, idx) => {
- if (!r) return;
- const k = r._id || `rate_${idx}_${r.type || ''}`;
- // Only set baseline if it has NOT been set yet.
- if (!next[k] && !next[idx]) {
- const mRooms = (Array.isArray(rooms) ? rooms : []).filter((rm) =>
- isRoomMatchingCategory(rm, r, idx, roomRates)
- );
- const sig = getCategorySignature(r, mRooms);
- next[k] = sig;
- next[idx] = sig;
- changed = true;
- }
- });
- return changed ? next : prev;
- });
- }
- }
-
- const markCategoryDirty = useCallback((catIdx) => {
- setDirtyCategories((prev) => ({ ...prev, [catIdx]: true }));
- }, []);
-
- const handleUpdateCategoryClick = async (idx) => {
- const targetRate = roomRates[idx];
- if (!targetRate) return;
- const rowKey = targetRate._id || `rate_${idx}_${targetRate.type || ''}`;
-
- setUpdatingCategoryIdx(idx);
- try {
- let savedHost = null;
- if (typeof onSaveCategory === 'function') {
- savedHost = await onSaveCategory(idx);
- }
-
- const effectiveRate = savedHost?.roomRates?.[idx] || targetRate;
- const effectiveRooms = Array.isArray(savedHost?.rooms) ? savedHost.rooms : rooms;
-
- const currentRateRooms = effectiveRooms.filter((rm) =>
- isRoomMatchingCategory(rm, effectiveRate, idx, savedHost?.roomRates || roomRates)
- );
-
- const updatedSig = getCategorySignature(effectiveRate, currentRateRooms);
- setSavedSnapshots((prev) => ({
- ...prev,
- [rowKey]: updatedSig,
- [idx]: updatedSig,
- }));
-
- setDirtyCategories((prev) => {
- const next = { ...prev };
- delete next[idx];
- return next;
- });
- } catch (err) {
- console.error('Failed to update category:', err);
- toast.error('Failed to update category');
- } finally {
- setUpdatingCategoryIdx(null);
- }
- };
+ // Applies the modal's buffered edits only when its Save button is clicked
+ const handleApplyEditedCategory = useCallback(async ({ index, rate, rooms: editedRooms, originalRate }) => {
+  if (typeof onApplyCategoryEdit === 'function') {
+   await onApplyCategoryEdit(index, rate, editedRooms, originalRate);
+  }
+  if (typeof onSaveCategory === 'function') {
+   try {
+    await onSaveCategory(index);
+   } catch (err) {
+    console.error('Failed to finalize category save:', err);
+   }
+  }
+ }, [onApplyCategoryEdit, onSaveCategory]);
 
  useEffect(() => {
  if (confirmDeleteCatIdx === null) return;
@@ -262,22 +214,22 @@ export default function HostRoomCategories({
     );
   }
 
-  const categoriesToRender = safeRoomRates.map((rate, idx) => ({ rate, originalIndex: idx }));
+  const categoriesToRender = safeRoomRates
+  .map((rate, idx) => ({ rate, originalIndex: idx }))
+  .filter(({ rate }) => rate && !rate._isDraft);
 
  return (
  <div className="w-full relative flex flex-col justify-center my-auto min-h-full">
- {safeRoomRates.length > 0 ? (
+ {categoriesToRender.length > 0 ? (
  <div className={`${compact ? 'space-y-2.5' : 'space-y-3.5'} w-full flex flex-col justify-center my-auto`}>
  {categoriesToRender.map(({ rate, originalIndex: index }) => {
 					const rawPrice = String(rate?.price || '').replace(/[^0-9]/g, '');
+					const formattedDisplayPrice = rawPrice ? Number(rawPrice).toLocaleString('en-IN') : '';
 					const rowKey = rate._id || `rate_${index}`;
 					const stats = categoryStatsMap[index] || { totalCount: 0, availableCount: 0, occupiedCount: 0 };
 					const matchingRooms = (Array.isArray(rooms) ? rooms : []).filter((r) =>
 						isRoomMatchingCategory(r, rate, index, safeRoomRates)
 					);
-					const currentSig = getCategorySignature(rate, matchingRooms);
-					const baselineSig = savedSnapshots[rowKey] || savedSnapshots[index];
-					const isCategoryDirty = Boolean(dirtyCategories[index] || (baselineSig && baselineSig !== currentSig));
 
 					return (
 						<div
@@ -321,7 +273,7 @@ export default function HostRoomCategories({
 									<div className="flex items-center gap-1.5 min-w-0">
 										{rate.price ? (
 											<span className="text-[13px] font-bold text-emerald-700 truncate tracking-tight">
-												₹{rawPrice} {rate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : (rate.rateUnit || '/night')}
+												₹{formattedDisplayPrice} {rate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : (rate.rateUnit || '/night')}
 											</span>
 										) : (
 											<span className="text-[12px] font-medium text-slate-400 italic">
@@ -331,13 +283,6 @@ export default function HostRoomCategories({
 									</div>
 
 									<div className="flex items-center gap-2 shrink-0">
-										{isCategoryDirty && (
-											<span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 flex items-center gap-1 leading-normal">
-												<span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-												<span>Unsaved</span>
-											</span>
-										)}
-
 										<span
 											className="h-6 px-2.5 text-[10.5px] rounded-full bg-white border border-sky-200/80 text-slate-700 font-medium shadow-2xs select-none flex items-center justify-center whitespace-nowrap"
 											title={
@@ -386,28 +331,17 @@ export default function HostRoomCategories({
         safeRoomRates={safeRoomRates}
         activeModalCategoryIndex={activeModalCategoryIndex}
         setActiveModalCategoryIndex={setActiveModalCategoryIndex}
+        onCloseModal={dismissModal}
         rooms={rooms}
         guests={guests}
         todayISO={todayISO}
         isPg={isPg}
-        customModeMap={customModeMap}
-        setCustomModeMap={setCustomModeMap}
         getCategorySignature={getCategorySignature}
-        savedSnapshots={savedSnapshots}
-        dirtyCategories={dirtyCategories}
-        markCategoryDirty={markCategoryDirty}
-        onUpdateCategory={onUpdateCategory}
         onSelectCategoryIndex={onSelectCategoryIndex}
         selectedRoomCardId={selectedRoomCardId}
         selectedRoomNumber={selectedRoomNumber}
         onSelectRoomCardId={onSelectRoomCardId}
-        onAddRoomCard={onAddRoomCard}
-        onRemoveRoomCard={onRemoveRoomCard}
-        onUpdateRoomNumber={onUpdateRoomNumber}
-        onUpdateRoomCapacity={onUpdateRoomCapacity}
-        onSaveCategory={onSaveCategory}
-        updatingCategoryIdx={updatingCategoryIdx}
-        handleUpdateCategoryClick={handleUpdateCategoryClick}
+        onApplyCategoryEdit={handleApplyEditedCategory}
         currentMonthKey={currentMonthKey}
         compact={compact}
         effectiveShowAvailability={effectiveShowAvailability}

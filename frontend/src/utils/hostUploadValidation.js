@@ -132,7 +132,16 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
       }
       return false;
     }
-    const validRates = (formData?.roomRates || []).filter((r) => (r.type || '').trim());
+    const allRates = formData?.roomRates || [];
+    const draftRateIds = new Set();
+    const draftRateIndices = new Set();
+    allRates.forEach((r, idx) => {
+      if (r?._isDraft) {
+        draftRateIndices.add(idx);
+        if (r._id) draftRateIds.add(String(r._id));
+      }
+    });
+    const validRates = allRates.filter((r) => r && !r._isDraft && (r.type || '').trim());
     if (validRates.length === 0) {
       if (shouldSetErrors) {
         setFieldErrors((prev) => ({ ...prev, roomRates: 'Please configure at least 1 room category.' }));
@@ -140,7 +149,12 @@ export const validateHostStep = (stepNumber, formData, setFieldErrors = () => {}
       }
       return false;
     }
-    const validRooms = (formData?.rooms || []).filter((rm) => (rm.roomNumber || '').trim());
+    const validRooms = (formData?.rooms || []).filter((rm) => {
+      if (!rm || !(rm.roomNumber || '').trim()) return false;
+      if (rm.rateId && draftRateIds.has(String(rm.rateId))) return false;
+      if (typeof rm.categoryIndex === 'number' && draftRateIndices.has(rm.categoryIndex)) return false;
+      return true;
+    });
     if (validRooms.length === 0) {
       if (shouldSetErrors) {
         setFieldErrors((prev) => ({ ...prev, rooms: 'Please add at least 1 room card.' }));

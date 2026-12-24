@@ -61,6 +61,12 @@ export function UploadPerksRulesTab({
   const [editingRuleIndex, setEditingRuleIndex] = useState(null);
   const [editingRuleText, setEditingRuleText] = useState('');
 
+  // Inline edit state for Suggested Facilities / Rules
+  const [editingSuggestedFacility, setEditingSuggestedFacility] = useState(null);
+  const [editingSuggestedFacilityText, setEditingSuggestedFacilityText] = useState('');
+  const [editingSuggestedRule, setEditingSuggestedRule] = useState(null);
+  const [editingSuggestedRuleText, setEditingSuggestedRuleText] = useState('');
+
   // Normalized Facilities List
   const activeFacilities = useMemo(() => {
     const list = formData?.facilities || formData?.amenities || [];
@@ -158,6 +164,8 @@ export function UploadPerksRulesTab({
   const handleStartEditFacility = (fac, e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
+    setEditingSuggestedFacility(null);
+    setEditingSuggestedFacilityText('');
     setEditingFacilityName(fac);
     setEditingFacilityText(fac);
   };
@@ -184,6 +192,8 @@ export function UploadPerksRulesTab({
   const handleStartEditRule = (rule, idx, e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
+    setEditingSuggestedRule(null);
+    setEditingSuggestedRuleText('');
     setEditingRuleIndex(idx);
     setEditingRuleText(rule);
   };
@@ -204,6 +214,101 @@ export function UploadPerksRulesTab({
     e?.stopPropagation?.();
     setEditingRuleIndex(null);
     setEditingRuleText('');
+  };
+
+  // Suggested Facility Edit Handlers (adds edited option, or renames it if already added)
+  const handleStartEditSuggestedFacility = (sug, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const existing = activeFacilities.find((f) => f.toLowerCase() === sug.toLowerCase());
+    setEditingFacilityName(null);
+    setEditingFacilityText('');
+    setEditingSuggestedFacility(sug);
+    setEditingSuggestedFacilityText(existing || sug);
+  };
+
+  const handleSaveEditSuggestedFacility = (sug, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const clean = editingSuggestedFacilityText.trim();
+    const existing = activeFacilities.find((f) => f.toLowerCase() === sug.toLowerCase());
+    if (clean) {
+      const isDuplicate = activeFacilities.some(
+        (f) => f.toLowerCase() === clean.toLowerCase() && (!existing || f !== existing)
+      );
+      if (!isDuplicate) {
+        if (existing) {
+          if (clean !== existing) {
+            onUpdateFacility?.(existing, clean, e);
+          }
+        } else {
+          const updated = [...activeFacilities, clean];
+          if (typeof setFormData === 'function') {
+            setFormData((prev) => {
+              const next = { ...prev, facilities: updated, amenities: updated };
+              return next;
+            });
+          }
+        }
+      }
+    }
+    setEditingSuggestedFacility(null);
+    setEditingSuggestedFacilityText('');
+  };
+
+  const handleCancelEditSuggestedFacility = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setEditingSuggestedFacility(null);
+    setEditingSuggestedFacilityText('');
+  };
+
+  // Suggested Rule Edit Handlers (adds edited rule, or renames it if already added)
+  const handleStartEditSuggestedRule = (sug, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const existing = activeRules.find((r) => r.toLowerCase() === sug.toLowerCase());
+    setEditingRuleIndex(null);
+    setEditingRuleText('');
+    setEditingSuggestedRule(sug);
+    setEditingSuggestedRuleText(existing || sug);
+  };
+
+  const handleSaveEditSuggestedRule = (sug, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const clean = editingSuggestedRuleText.trim();
+    const existingIndex = activeRules.findIndex((r) => r.toLowerCase() === sug.toLowerCase());
+    const existing = existingIndex >= 0 ? activeRules[existingIndex] : null;
+    if (clean) {
+      const isDuplicate = activeRules.some(
+        (r) => r.toLowerCase() === clean.toLowerCase() && (!existing || r !== existing)
+      );
+      if (!isDuplicate) {
+        if (existing) {
+          if (clean !== existing) {
+            onUpdateRule?.(existingIndex, clean, e);
+          }
+        } else {
+          const updated = [...activeRules, clean];
+          if (typeof setFormData === 'function') {
+            setFormData((prev) => {
+              const next = { ...prev, rules: updated };
+              return next;
+            });
+          }
+        }
+      }
+    }
+    setEditingSuggestedRule(null);
+    setEditingSuggestedRuleText('');
+  };
+
+  const handleCancelEditSuggestedRule = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setEditingSuggestedRule(null);
+    setEditingSuggestedRuleText('');
   };
 
   return (
@@ -327,9 +432,6 @@ export function UploadPerksRulesTab({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-none border border-emerald-300/80">
-                        Added
-                      </span>
                       <button
                         type="button"
                         onClick={(e) => handleStartEditFacility(fac, e)}
@@ -365,44 +467,103 @@ export function UploadPerksRulesTab({
               const isSelected = activeFacilities.some(
                 (f) => f.toLowerCase() === sug.toLowerCase()
               );
+
+              if (editingSuggestedFacility === sug) {
+                return (
+                  <div
+                    key={`edit-sug-fac-${sug}`}
+                    className="w-full h-11 sm:h-10.5 px-3.5 flex items-center justify-between rounded-none border border-emerald-500 bg-emerald-50/70 text-slate-900"
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={editingSuggestedFacilityText}
+                      onChange={(e) => setEditingSuggestedFacilityText(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveEditSuggestedFacility(sug, e);
+                        if (e.key === 'Escape') handleCancelEditSuggestedFacility(e);
+                      }}
+                      placeholder="Customize facility name"
+                      aria-label={`Edit suggested facility ${sug}`}
+                      className="flex-1 min-w-0 bg-transparent text-[13px] sm:text-[14px] text-slate-900 outline-none font-medium"
+                    />
+                    <div className="flex items-center gap-1 shrink-0 ml-2">
+                      <button
+                        type="button"
+                        onClick={(e) => handleSaveEditSuggestedFacility(sug, e)}
+                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-emerald-600 hover:text-emerald-800 cursor-pointer"
+                        title="Save facility"
+                        aria-label="Save facility"
+                      >
+                        <Check className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditSuggestedFacility}
+                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title="Cancel edit"
+                        aria-label="Cancel edit"
+                      >
+                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
-                <button
+                <div
                   key={`sug-${sug}`}
-                  type="button"
-                  onClick={() => handleToggleFacility(sug)}
-                  className={`w-full h-10 sm:h-10.5 px-3.5 flex items-center justify-between rounded-none border cursor-pointer text-left select-none group outline-none focus:outline-none transition-colors ${
+                  className={`w-full h-11 sm:h-10.5 flex items-stretch rounded-none border select-none transition-colors ${
                     isSelected
-                      ? 'bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-300 text-emerald-900'
-                      : 'bg-slate-50/80 hover:bg-slate-100 border-slate-200 text-slate-800'
+                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-900'
+                      : 'bg-slate-50/80 border-slate-200 text-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {isSelected ? (
-                      <Check className="w-4 h-4 text-emerald-600 stroke-[2.5] shrink-0" />
-                    ) : (
-                      <Plus className="w-4 h-4 text-slate-400 group-hover:text-slate-600 stroke-[2] shrink-0 transition-colors" />
-                    )}
-                    <span
-                      className={`text-[13px] sm:text-[14px] truncate ${
-                        isSelected ? 'font-semibold text-emerald-950' : 'font-medium text-slate-700 group-hover:text-slate-900'
-                      }`}
-                    >
-                      {sug}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFacility(sug)}
+                    className="flex-1 min-w-0 pl-3.5 pr-2 flex items-center justify-between gap-2 cursor-pointer text-left select-none group outline-none focus:outline-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {isSelected ? (
+                        <Check className="w-4 h-4 text-emerald-600 stroke-[2.5] shrink-0" />
+                      ) : (
+                        <Plus className="w-4 h-4 text-slate-400 group-hover:text-slate-600 stroke-[2] shrink-0 transition-colors" />
+                      )}
+                      <span
+                        className={`text-[13px] sm:text-[14px] truncate ${
+                          isSelected ? 'font-semibold text-emerald-950' : 'font-medium text-slate-700 group-hover:text-slate-900'
+                        }`}
+                      >
+                        {sug}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isSelected ? (
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-none border border-emerald-300/80">
-                        Added
-                      </span>
-                    ) : (
-                      <span className="text-[11.5px] font-medium text-slate-400 group-hover:text-slate-600 transition-colors">
-                        + Add
-                      </span>
-                    )}
-                  </div>
-                </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isSelected && (
+                        <span className="text-[11.5px] font-medium text-slate-400 group-hover:text-slate-600 transition-colors">
+                          + Add
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleStartEditSuggestedFacility(sug, e)}
+                    className={`shrink-0 w-11 sm:w-10 flex items-center justify-center border-l cursor-pointer outline-none focus:outline-none transition-colors ${
+                      isSelected
+                        ? 'border-emerald-300/80 text-emerald-700 hover:bg-emerald-100/80 active:bg-emerald-200/60'
+                        : 'border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:bg-slate-200/60'
+                    }`}
+                    title={`Edit or customize ${sug}`}
+                    aria-label={`Edit suggested facility ${sug}`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -537,9 +698,6 @@ export function UploadPerksRulesTab({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-none border border-emerald-300/80">
-                        Added
-                      </span>
                       <button
                         type="button"
                         onClick={(e) => handleStartEditRule(rule, targetIdx, e)}
@@ -575,44 +733,103 @@ export function UploadPerksRulesTab({
               const isSelected = activeRules.some(
                 (r) => r.toLowerCase() === sug.toLowerCase()
               );
+
+              if (editingSuggestedRule === sug) {
+                return (
+                  <div
+                    key={`edit-sug-rule-${sug}`}
+                    className="w-full h-11 sm:h-10.5 px-3.5 flex items-center justify-between rounded-none border border-emerald-500 bg-emerald-50/70 text-slate-900"
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={editingSuggestedRuleText}
+                      onChange={(e) => setEditingSuggestedRuleText(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveEditSuggestedRule(sug, e);
+                        if (e.key === 'Escape') handleCancelEditSuggestedRule(e);
+                      }}
+                      placeholder="Customize rule text"
+                      aria-label={`Edit suggested rule ${sug}`}
+                      className="flex-1 min-w-0 bg-transparent text-[13px] sm:text-[14px] text-slate-900 outline-none font-medium"
+                    />
+                    <div className="flex items-center gap-1 shrink-0 ml-2">
+                      <button
+                        type="button"
+                        onClick={(e) => handleSaveEditSuggestedRule(sug, e)}
+                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-emerald-600 hover:text-emerald-800 cursor-pointer"
+                        title="Save rule"
+                        aria-label="Save rule"
+                      >
+                        <Check className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditSuggestedRule}
+                        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title="Cancel edit"
+                        aria-label="Cancel edit"
+                      >
+                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
-                <button
+                <div
                   key={`sug-rule-${sug}`}
-                  type="button"
-                  onClick={() => handleToggleRule(sug)}
-                  className={`w-full h-10 sm:h-10.5 px-3.5 flex items-center justify-between rounded-none border cursor-pointer text-left select-none group outline-none focus:outline-none transition-colors ${
+                  className={`w-full h-11 sm:h-10.5 flex items-stretch rounded-none border select-none transition-colors ${
                     isSelected
-                      ? 'bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-300 text-emerald-900'
-                      : 'bg-slate-50/80 hover:bg-slate-100 border-slate-200 text-slate-800'
+                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-900'
+                      : 'bg-slate-50/80 border-slate-200 text-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {isSelected ? (
-                      <Check className="w-4 h-4 text-emerald-600 stroke-[2.5] shrink-0" />
-                    ) : (
-                      <Plus className="w-4 h-4 text-slate-400 group-hover:text-slate-600 stroke-[2] shrink-0 transition-colors" />
-                    )}
-                    <span
-                      className={`text-[13px] sm:text-[14px] truncate ${
-                        isSelected ? 'font-semibold text-emerald-950' : 'font-medium text-slate-700 group-hover:text-slate-900'
-                      }`}
-                    >
-                      {sug}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRule(sug)}
+                    className="flex-1 min-w-0 pl-3.5 pr-2 flex items-center justify-between gap-2 cursor-pointer text-left select-none group outline-none focus:outline-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {isSelected ? (
+                        <Check className="w-4 h-4 text-emerald-600 stroke-[2.5] shrink-0" />
+                      ) : (
+                        <Plus className="w-4 h-4 text-slate-400 group-hover:text-slate-600 stroke-[2] shrink-0 transition-colors" />
+                      )}
+                      <span
+                        className={`text-[13px] sm:text-[14px] truncate ${
+                          isSelected ? 'font-semibold text-emerald-950' : 'font-medium text-slate-700 group-hover:text-slate-900'
+                        }`}
+                      >
+                        {sug}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isSelected ? (
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-none border border-emerald-300/80">
-                        Added
-                      </span>
-                    ) : (
-                      <span className="text-[11.5px] font-medium text-slate-400 group-hover:text-slate-600 transition-colors">
-                        + Add
-                      </span>
-                    )}
-                  </div>
-                </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isSelected && (
+                        <span className="text-[11.5px] font-medium text-slate-400 group-hover:text-slate-600 transition-colors">
+                          + Add
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleStartEditSuggestedRule(sug, e)}
+                    className={`shrink-0 w-11 sm:w-10 flex items-center justify-center border-l cursor-pointer outline-none focus:outline-none transition-colors ${
+                      isSelected
+                        ? 'border-emerald-300/80 text-emerald-700 hover:bg-emerald-100/80 active:bg-emerald-200/60'
+                        : 'border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:bg-slate-200/60'
+                    }`}
+                    title={`Edit or customize ${sug}`}
+                    aria-label={`Edit suggested rule ${sug}`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                </div>
               );
             })}
           </div>

@@ -6,31 +6,26 @@ const PROPERTY_TYPES = [
     label: 'PG',
     desc: 'Paying Guest / Student co-living stay',
     icon: Home,
-    isUpcoming: false,
   },
   {
     label: 'Hotel',
     desc: 'Private hospitality suites & rooms',
     icon: Building2,
-    isUpcoming: true,
   },
   {
     label: 'HomeStay',
     desc: 'Private homestay rooms & hosted stays',
     icon: BedDouble,
-    isUpcoming: true,
   },
   {
     label: 'Flat',
     desc: 'Independent apartment or studio unit',
     icon: Building,
-    isUpcoming: true,
   },
   {
     label: 'Independent Room',
     desc: 'Private individual room rental',
     icon: DoorOpen,
-    isUpcoming: true,
   },
 ];
 
@@ -85,7 +80,7 @@ export function UploadBasicsTab({
   const showProperty = section === 'all' || section === 'property';
   // Swipe pan gesture handlers for sliding window toggles
   const handleCategoryPanEnd = (e, info) => {
-    const enabledTypes = PROPERTY_TYPES.filter((pt) => !pt.isUpcoming);
+    const enabledTypes = PROPERTY_TYPES;
     const currentIndex = enabledTypes.findIndex((pt) => pt.label === formData.propertyType);
     const isSwipeLeft = info.offset.x < -20 || info.velocity.x < -200;
     const isSwipeRight = info.offset.x > 20 || info.velocity.x > 200;
@@ -476,7 +471,6 @@ export function UploadBasicsTab({
               style={{ WebkitTapHighlightColor: 'transparent' }}
             >
               {PROPERTY_TYPES.map((pt, idx) => {
-                const isUpcoming = Boolean(pt.isUpcoming);
                 const isSelected = formData.propertyType === pt.label;
                 const IconComp = pt.icon;
                 const mobileSpanClass = idx >= 3 ? 'col-span-3 sm:col-span-1' : 'col-span-2 sm:col-span-1';
@@ -485,11 +479,8 @@ export function UploadBasicsTab({
                   <button
                     key={pt.label}
                     type="button"
-                    disabled={isUpcoming}
-                    aria-disabled={isUpcoming}
-                    title={isUpcoming ? `${pt.label} is upcoming` : pt.label}
+                    title={pt.label}
                     onClick={() => {
-                      if (isUpcoming) return;
                       setFormData((prev) => ({ ...prev, propertyType: pt.label }));
                       if (fieldErrors.propertyType && setFieldErrors) {
                         setFieldErrors((prev) => {
@@ -499,18 +490,9 @@ export function UploadBasicsTab({
                         });
                       }
                     }}
-                    className={`relative min-h-[84px] sm:min-h-0 sm:aspect-auto sm:py-4 md:py-2.5 p-1 sm:p-2 md:p-2 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 md:gap-1.5 rounded-[22px] sm:rounded-[22px] md:rounded-xl select-none transition-colors group z-10 outline-none focus:outline-none ${mobileSpanClass} ${
-                      isUpcoming
-                        ? 'opacity-55 cursor-not-allowed grayscale-[30%]'
-                        : 'cursor-pointer'
-                    }`}
+                    className={`relative min-h-[84px] sm:min-h-0 sm:aspect-auto sm:py-4 md:py-2.5 p-1 sm:p-2 md:p-2 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 md:gap-1.5 rounded-[22px] sm:rounded-[22px] md:rounded-xl select-none transition-colors group z-10 outline-none focus:outline-none cursor-pointer ${mobileSpanClass}`}
                     style={{ WebkitTapHighlightColor: 'transparent' }}
                   >
-                    {isUpcoming && (
-                      <span className="absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200/90 leading-none">
-                        Upcoming
-                      </span>
-                    )}
                     {/* Sliding Window Highlight Pill/Card */}
                     {isSelected && (
                       <motion.div

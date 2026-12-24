@@ -11,7 +11,7 @@ import {
  * Renders only the room cards for the selected category:
  * - Horizontal room cards track with smooth scroll, mouse-wheel support, snap-start
  * - 3 cards fill width evenly (w-[calc((100%-20px)/3)])
- * - Room card with OPEN/BOOKED status, close icon, ROOM label, room number, and CAP stepper
+ * - Room card with OPEN/BOOKED status, close icon, ROOM label, room number, and Bed capacity pill
  * - Carousel arrows and pager dots displayed when > 3 rooms
  */
 function UserCategoryRoomCarousel({
@@ -177,7 +177,7 @@ function UserCategoryRoomCarousel({
  {matchingRooms.map((rm, cIdx) => {
                  const cardId = rm._id || rm.id || `room_${rm.roomNumber || cIdx}`;
                  const currentMonthKey = upcomingMonths[0]?.monthKey;
-                 const roomCapacity = Number(rm.capacity) || rate.capacity || 1;
+                 const roomCapacity = Math.max(1, Math.min(10, Number(rm.capacity) || Number(rate.capacity) || 1));
                  const occupiedThisMonth = Number(
                    (currentMonthKey && allRoomsBookedMonthCounts && (
                      allRoomsBookedMonthCounts[rm._id]?.[currentMonthKey] ??
@@ -341,18 +341,15 @@ function UserCategoryRoomCarousel({
                       </span>
                     </div>
 
-                    {/* Bottom: Centered CAP Pill matching HostRoomCardItem */}
+                    {/* Bottom: Centered Bed Capacity Pill matching HostRoomCardItem */}
                     <div className="w-full flex items-center justify-center z-20 pt-0.5">
                       <div
                         className="w-fit inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-[#0066ff] hover:bg-[#0057e0] shadow-md shadow-blue-950/40 select-none cursor-default transition-transform duration-100 active:scale-95 touch-manipulation"
                         onClick={(e) => e.stopPropagation()}
-                        title={`Room capacity: ${roomCapacity} ${roomCapacity === 1 ? 'person' : 'people'}`}
+                        title={`Room capacity: ${roomCapacity} ${roomCapacity === 1 ? 'bed' : 'beds'}`}
                       >
-                        <span className="text-[9px] sm:text-[9.5px] font-black text-white tracking-widest leading-none uppercase">
-                          CAP
-                        </span>
-                        <span className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-none">
-                          {roomCapacity}
+                        <span className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-none whitespace-nowrap">
+                          {roomCapacity} {roomCapacity === 1 ? 'Bed' : 'Beds'}
                         </span>
                       </div>
                     </div>

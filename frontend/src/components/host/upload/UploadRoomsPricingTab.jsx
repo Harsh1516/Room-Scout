@@ -12,6 +12,8 @@ export function UploadRoomsPricingTab({
  onSelectCategoryIndex,
  onAddCategory,
  onRemoveCategory,
+ onCommitCategory,
+ onApplyCategoryEdit,
  onUpdateCategory,
  collapsedCategories,
  onToggleCollapseCategory,
@@ -91,10 +93,15 @@ export function UploadRoomsPricingTab({
  onSelectCategoryIndex={onSelectCategoryIndex}
  onAddCategory={onAddCategory}
  onRemoveCategory={onRemoveCategory}
+ onApplyCategoryEdit={onApplyCategoryEdit}
  onUpdateCategory={onUpdateCategory}
- onSaveCategory={() => {
+ onSaveCategory={(categoryIdx) => {
+ const targetIdx = typeof categoryIdx === 'number' ? categoryIdx : selectedCategoryIndex;
+ if (typeof onCommitCategory === 'function') {
+ onCommitCategory(targetIdx);
+ }
  if (typeof onToggleCollapseCategory === 'function') {
- onToggleCollapseCategory(selectedCategoryIndex);
+ onToggleCollapseCategory(targetIdx);
  }
  }}
  collapsedCategories={collapsedCategories}

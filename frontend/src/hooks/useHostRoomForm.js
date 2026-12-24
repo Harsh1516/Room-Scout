@@ -17,10 +17,11 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
         _id: newId,
         type: '',
         price: '',
-        rateUnit: '/month',
+        rateUnit: '',
         capacity: 1,
         photos: [],
         images: [],
+        _isDraft: true,
       };
       const updatedRates = [...currentRates, newRate];
       newIdx = updatedRates.length - 1;
@@ -33,10 +34,11 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
     }
     setSelectedCategoryIndex(newIdx);
     setCollapsedCategories(nextCollapsed);
-    showToast('New room type created! Fill in the category name and price.', 'success');
+    showToast('Fill in the room category details, then press Save.');
   };
 
-  const handleRemoveCategory = (index) => {
+  const handleRemoveCategory = (index, options = {}) => {
+    const { silent = false } = options || {};
     setFormData((prev) => {
       const currentRates = Array.isArray(prev.roomRates) ? [...prev.roomRates] : [];
       const removed = currentRates[index];
@@ -69,7 +71,91 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
     }
     setCollapsedCategories(nextCollapsed);
     setSelectedCategoryIndex((cur) => Math.max(0, Math.min(cur, totalRemaining - 1)));
-    showToast('Category removed.');
+    if (!silent) showToast('Category removed.');
+  };
+
+  // Commits a draft room category (created via "+ Add Room Type") only when Save succeeds
+  const handleCommitCategory = (index) => {
+    setFormData((prev) => {
+      const currentRates = Array.isArray(prev.roomRates) ? [...prev.roomRates] : [];
+      const target = currentRates[index];
+      if (!target || !target._isDraft) return prev;
+      const { _isDraft, ...committedRate } = target;
+      currentRates[index] = committedRate;
+      return { ...prev, roomRates: currentRates };
+    });
+  };
+
+  // Applies buffered edits from the category modal only when Save is clicked
+  const handleApplyCategoryEdit = (index, updatedRate, updatedRooms, originalRate) => {
+    setFormData((prev) => {
+      const oldRates = Array.isArray(prev.roomRates) ? prev.roomRates : [];
+      const currentRates = [...oldRates];
+      const existingRate = currentRates[index];
+      const prevRate = originalRate || existingRate;
+      if (!prevRate || !existingRate) return prev;
+
+      const committedRate = { ...(updatedRate || {}) };
+      delete committedRate._isDraft;
+      const rateId =
+        committedRate._id ||
+        prevRate._id ||
+        existingRate._id ||
+        `rate_${Date.now()}_${index}`;
+      committedRate._id = rateId;
+      currentRates[index] = committedRate;
+
+      const prevRooms = Array.isArray(prev.rooms) ? prev.rooms : [];
+      const nextCategoryRooms = (Array.isArray(updatedRooms) ? updatedRooms : []).map((rm) => ({
+        ...rm,
+        rateId,
+        categoryIndex: index,
+        type: committedRate.type,
+        price: committedRate.price,
+        rateUnit: committedRate.rateUnit,
+        capacity: Math.max(
+          1,
+          Math.min(10, Number(rm.capacity) || Number(committedRate.capacity) || 1)
+        ),
+      }));
+
+      let updatedRoomsList;
+      if (prevRate._isDraft) {
+        // Draft categories never had rooms in global state, so append committed rooms
+        updatedRoomsList = [...prevRooms, ...nextCategoryRooms];
+      } else {
+        const nextRooms = [];
+        let inserted = false;
+        prevRooms.forEach((rm) => {
+          if (isRoomMatchingCategory(rm, prevRate, index, oldRates)) {
+            if (!inserted) {
+              nextRooms.push(...nextCategoryRooms);
+              inserted = true;
+            }
+          } else {
+            nextRooms.push(rm);
+          }
+        });
+        if (!inserted) nextRooms.push(...nextCategoryRooms);
+        updatedRoomsList = nextRooms;
+      }
+
+      const primaryRate = currentRates[0];
+      const primaryPrice = primaryRate?.price
+        ? String(primaryRate.price).replace(/[^0-9]/g, '')
+        : prev.price;
+      const primaryUnit = primaryRate?.rateUnit || prev.rateUnit;
+
+      return {
+        ...prev,
+        roomRates: currentRates,
+        rooms: updatedRoomsList,
+        totalRooms: updatedRoomsList.length,
+        availableRooms: updatedRoomsList.filter((r) => r.status === 'Available').length,
+        price: primaryPrice || prev.price,
+        rateUnit: primaryUnit || prev.rateUnit,
+      };
+    });
   };
 
   const handleUpdateCategory = (index, field, value) => {
@@ -322,6 +408,8 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
     setCollapsedCategories,
     handleAddNewCategory,
     handleRemoveCategory,
+    handleCommitCategory,
+    handleApplyCategoryEdit,
     handleUpdateCategory,
     handleAddRoomCard,
     handleRemoveRoomCard,
