@@ -1,5 +1,7 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import https from 'node:https';
+import { Readable } from 'node:stream';
 
 function isPrivateOrLocalIp(ip) {
   if (!ip) return true;
@@ -59,6 +61,37 @@ async function checkHost(hostname) {
   if (!records.length || records.some(({ address }) => isPrivateOrLocalIp(address))) {
     throw new Error('Invalid map host');
   }
+  return records.filter(({ address }) => net.isIPv4(address)).map(({ address }) => address);
+}
+
+async function fetchMap(url, signal, addresses) {
+  const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; StayIn/1.0)', Accept: 'text/html' };
+  try {
+    return await fetch(url.href, { redirect: 'manual', signal, headers });
+  } catch (error) {
+    const code = error.cause?.code || error.code;
+    const retryable = ['UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH'];
+    const proxy = process.env.NODE_USE_ENV_PROXY === '1' && (process.env.HTTPS_PROXY || process.env.https_proxy);
+    if (!retryable.includes(code) || !addresses.length || proxy || signal.aborted) throw error;
+  }
+
+  // Retry once using a checked IPv4 address. Keep the original TLS name and
+  // Host header, and leave redirects to the same validation loop as fetch.
+  const address = addresses[1] || addresses[0];
+  return new Promise((resolve, reject) => {
+    const request = https.get(url, {
+      agent: false, family: 4, headers, signal,
+      lookup: (_host, _options, done) => done(null, address, 4),
+    }, (response) => {
+      const status = response.statusCode;
+      resolve({
+        status, ok: status >= 200 && status < 300,
+        headers: { get: key => response.headers[key] },
+        body: Readable.toWeb(response),
+      });
+    });
+    request.on('error', reject);
+  });
 }
 
 function pin(lat, lng) {
@@ -148,7 +181,7 @@ export async function resolveSharedPin(input) {
   const link = text.match(/https?:\/\/[^\s"<>]+/i)?.[0] || text;
   let url;
   try { url = mapUrl((/^https?:/i.test(link) ? link : 'https://' + link).replace(/[.,;:)\]}>]+$/, '')); } catch { return null; }
-  const signal = AbortSignal.timeout(15000);
+  const signal = AbortSignal.timeout(20000);
   const seen = new Set();
   for (let hop = 0; hop < 7; hop++) {
     if (seen.has(url.href)) return null;
@@ -161,11 +194,8 @@ export async function resolveSharedPin(input) {
       url = mapUrl(next);
       continue;
     }
-    await checkHost(url.hostname);
-    const response = await fetch(url.href, {
-      redirect: 'manual', signal,
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; StayIn/1.0)', Accept: 'text/html' },
-    });
+    const addresses = await checkHost(url.hostname);
+    const response = await fetchMap(url, signal, addresses);
     const location = response.headers.get('location');
     if (location && response.status >= 300 && response.status < 400) {
       await response.body?.cancel();

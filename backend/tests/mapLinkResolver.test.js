@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns/promises';
+import https from 'node:https';
+import { Readable } from 'node:stream';
 import { resolveSharedPin } from '../utils/mapLinkResolver.js';
 
 const pin = { latitude: 12.345678, longitude: -45.678901 };
@@ -46,4 +48,41 @@ test('never treat map center or arbitrary coordinates in page scripts as a prope
 test('validate bounds and preserve zero coordinates', async () => {
   assert.equal(await resolveSharedPin('93,179'), null);
   assert.deepEqual(await resolveSharedPin('0,0'), { latitude: 0, longitude: 0 });
+});
+
+test('connection timeout retries on a checked IPv4 address and preserves the TLS hostname', async t => {
+  const original = process.env.NODE_USE_ENV_PROXY;
+  delete process.env.NODE_USE_ENV_PROXY;
+  t.after(() => {
+    if (original !== undefined) process.env.NODE_USE_ENV_PROXY = original;
+  });
+  t.mock.method(dns, 'lookup', async () => [{ address: '192.0.2.1' }, { address: '192.0.2.2' }]);
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+  });
+  const fallback = t.mock.method(https, 'get', (url, options, reply) => {
+    assert.equal(url.hostname, 'maps.app.goo.gl');
+    assert.equal(options.family, 4);
+    options.lookup(url.hostname, {}, (err, address) => {
+      assert.ifError(err);
+      assert.equal(address, '192.0.2.2');
+    });
+    const response = Readable.from([], { objectMode: false });
+    response.statusCode = 302;
+    response.headers = { location: 'https://www.google.com/maps/search/12.345678,+-45.678901/' };
+    reply(response);
+    return response;
+  });
+  assert.deepEqual(await resolveSharedPin('https://maps.app.goo.gl/example'), pin);
+  assert.equal(fallback.mock.callCount(), 1);
+});
+
+test('never retry certificate errors over a different connection', async t => {
+  t.mock.method(dns, 'lookup', async () => [{ address: '192.0.2.1' }]);
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('fetch failed', { cause: { code: 'CERT_HAS_EXPIRED' } });
+  });
+  const fallback = t.mock.method(https, 'get', () => assert.fail('unexpected retry'));
+  await assert.rejects(resolveSharedPin('https://maps.app.goo.gl/example'));
+  assert.equal(fallback.mock.callCount(), 0);
 });
