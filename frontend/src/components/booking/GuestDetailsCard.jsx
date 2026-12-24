@@ -10,6 +10,80 @@ import { GuestStatusBanners } from './GuestStatusBanners';
 import { GuestAadharField } from './GuestAadharField';
 import { GuestPayableCard } from './GuestPayableCard';
 
+function CloudTipBubble({ children }) {
+  return (
+    <div className="w-full flex flex-col items-center mb-3 px-2 -mt-2 select-none">
+      <div className="relative w-full max-w-[368px] sm:max-w-[390px] aspect-[340/215] flex items-center justify-center text-center px-12 pt-5 pb-4">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 340 215"
+          className="pointer-events-none absolute inset-0 w-full h-full z-0 drop-shadow-[0_10px_22px_rgba(14,116,144,0.22)]"
+        >
+          {/* Exact 8-lobe circular-arc cloud matching the reference silhouette */}
+          <path
+            d="M 56 88
+               A 46 46 0 0 1 124 48
+               A 46 46 0 0 1 214 45
+               A 46 46 0 0 1 280 86
+               A 42 42 0 0 1 268 158
+               A 42 42 0 0 1 196 178
+               A 38 38 0 0 1 128 176
+               A 38 38 0 0 1 64 158
+               A 42 42 0 0 1 56 88 Z"
+            fill="#ffffff"
+            stroke="#93c5fd"
+            strokeWidth="3.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {/* Inner crease/tuck & highlight arcs matching the reference */}
+          <path
+            d="M 214 45 A 30 30 0 0 0 198 60"
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 56 88 A 28 28 0 0 0 65 108"
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 64 158 A 26 26 0 0 0 82 157"
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 268 158 A 28 28 0 0 1 248 152"
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 70 84 A 34 34 0 0 1 108 58"
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+        </svg>
+        <div className="relative z-10 max-w-[205px] mx-auto">{children}</div>
+      </div>
+      {/* Trailing cloud thought bubbles */}
+      <div className="flex flex-col items-center -mt-2 gap-1.5" aria-hidden="true">
+        <span className="w-3.5 h-3.5 rounded-full bg-white border border-sky-300 shadow-xs" />
+        <span className="w-2.5 h-2.5 rounded-full bg-white border border-sky-300 shadow-xs ml-3" />
+      </div>
+    </div>
+  );
+}
+
 /**
  * Shared Guest Details window/card used across both User room booking and Host guest management.
  * Renders inline inside desktop panels and via native top-layer <dialog> when in modal mode.
@@ -267,31 +341,17 @@ export function GuestDetailsCard({
     !isHost && !isPendingBooking && !String(user?.aadharPhoto || '').trim();
 
   const aadharCloudHint = showAccountAadharCloudHint ? (
-    <div className="w-full flex flex-col items-center mb-2.5 px-1 select-none">
-      <div className="relative w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-sky-200/90 px-4 py-2.5 shadow-[0_12px_28px_-8px_rgba(14,116,144,0.22)] text-center">
-        <span
-          aria-hidden="true"
-          className="absolute -top-2 left-8 w-6 h-4 rounded-full bg-white/95 border-t border-l border-r border-sky-200/90"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -top-2.5 left-12 w-8 h-5 rounded-full bg-white/95 border-t border-l border-r border-sky-200/90"
-        />
-        <p className="relative z-10 text-[12.5px] sm:text-[13px] leading-snug text-slate-700 font-medium">
-          <span className="inline-flex items-center gap-1 font-semibold text-sky-700 mr-1">
-            <Cloud className="w-3.5 h-3.5 fill-sky-100 text-sky-600 shrink-0" aria-hidden="true" />
-            Tip:
-          </span>
-          Add your Aadhar photo to{' '}
-          <span className="font-semibold text-[#1f1b16]">Menu &gt; Profile &gt; Account</span>{' '}
-          so you don&apos;t need to add Aadhar photo again for future bookings.
-        </p>
-        <span
-          aria-hidden="true"
-          className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-white border-r border-b border-sky-200/90"
-        />
-      </div>
-    </div>
+    <CloudTipBubble>
+      <p className="text-[12px] sm:text-[12.5px] leading-snug text-slate-700 font-medium">
+        <span className="inline-flex items-center gap-1 font-semibold text-sky-700 mr-1">
+          <Cloud className="w-3.5 h-3.5 fill-sky-100 text-sky-600 shrink-0" aria-hidden="true" />
+          Tip:
+        </span>
+        Add your Aadhar photo to{' '}
+        <span className="font-semibold text-[#1f1b16]">Menu &gt; Profile &gt; Account</span>{' '}
+        so you don&apos;t need to add Aadhar photo again for future bookings.
+      </p>
+    </CloudTipBubble>
   ) : null;
 
   const cardContent = (
@@ -304,15 +364,15 @@ export function GuestDetailsCard({
           : 'border border-slate-200/80 shadow-xl'
       }`}
     >
-      <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 relative z-10 bg-white">
-        <HeadingTag id={headingId} className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
+      <div className="flex items-center justify-center px-4 py-3 sm:py-3.5 border-b border-slate-100 shrink-0 relative z-10 bg-white">
+        <HeadingTag id={headingId} className="text-[20px] sm:text-[21px] font-bold text-[#1f1b16] tracking-tight leading-none">
           {headerTitle}
         </HeadingTag>
       </div>
 
       <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2.5 flex flex-col gap-2.5 relative z-10 bg-white overflow-y-auto flex-1 min-h-0">
-        <div className="flex items-center justify-center w-full text-[15px] leading-tight font-semibold text-slate-500 text-center">
-          <span className="font-medium text-[15px] text-slate-600 truncate">
+        <div className="flex items-center justify-center w-full text-[13px] sm:text-[13.5px] leading-tight font-semibold text-slate-500 text-center">
+          <span className="font-medium text-[13px] sm:text-[13.5px] text-slate-600 truncate">
             {cleanRoomTitle} • {resolvedRoomType}
           </span>
         </div>
@@ -353,7 +413,7 @@ export function GuestDetailsCard({
             />
 
             <div
-              className={`relative flex items-center min-h-[48px] sm:min-h-[50px] px-4 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+              className={`relative flex items-center min-h-[44px] sm:min-h-[46px] px-3.5 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
                 isNameFieldReadOnly
                   ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
                   : 'bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white border border-slate-200/90 focus-within:border-slate-800 focus-within:ring-2 focus-within:ring-slate-900/5'
@@ -379,7 +439,7 @@ export function GuestDetailsCard({
                   setGuestName(sanitized);
                 }}
                 placeholder="Guest full name"
-                className={`w-full py-2.5 bg-transparent text-[15px] font-medium placeholder:font-normal placeholder:text-[15px] focus:outline-none text-[#1f1b16] placeholder:text-slate-400 ${
+                className={`w-full py-2 bg-transparent text-[13.5px] sm:text-[14px] font-medium placeholder:font-normal placeholder:text-[13.5px] sm:placeholder:text-[14px] focus:outline-none text-[#1f1b16] placeholder:text-slate-400 ${
                   isNameFieldReadOnly ? 'cursor-not-allowed text-slate-600' : ''
                 }`}
               />
@@ -391,13 +451,13 @@ export function GuestDetailsCard({
             </div>
 
             <div
-              className={`relative flex items-center min-h-[48px] sm:min-h-[50px] px-4 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+              className={`relative flex items-center min-h-[44px] sm:min-h-[46px] px-3.5 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
                 isPhoneFieldReadOnly
                   ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
                   : 'bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white border border-slate-200/90 focus-within:border-slate-800 focus-within:ring-2 focus-within:ring-slate-900/5'
               }`}
             >
-              <span className="text-[15px] font-semibold pr-3 mr-3 border-r select-none shrink-0 text-slate-700 border-slate-300">
+              <span className="text-[13.5px] sm:text-[14px] font-semibold pr-2.5 mr-2.5 border-r select-none shrink-0 text-slate-700 border-slate-300">
                 +91
               </span>
               <label htmlFor={phoneInputId} className="sr-only">
@@ -423,7 +483,7 @@ export function GuestDetailsCard({
                   setGuestPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                 }}
                 placeholder="10-digit mobile number"
-                className={`w-full py-2.5 bg-transparent text-[15px] font-medium placeholder:font-normal placeholder:text-[15px] focus:outline-none text-[#1f1b16] placeholder:text-slate-400 ${
+                className={`w-full py-2 bg-transparent text-[13.5px] sm:text-[14px] font-medium placeholder:font-normal placeholder:text-[13.5px] sm:placeholder:text-[14px] focus:outline-none text-[#1f1b16] placeholder:text-slate-400 ${
                   isPhoneFieldReadOnly ? 'cursor-not-allowed text-slate-600' : ''
                 }`}
               />
@@ -431,43 +491,43 @@ export function GuestDetailsCard({
 
             <div className="flex items-center justify-between gap-2.5 w-full">
               <div
-                className={`w-fit shrink-0 flex items-center gap-2 min-h-[48px] px-4 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
+                className={`w-fit shrink-0 flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-2xl transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
                   isPersonLocked
                     ? 'bg-slate-100 border border-slate-200 cursor-not-allowed select-none'
                     : 'bg-slate-100/90 border border-slate-200/90'
                 }`}
               >
-                <span className="text-[15px] font-semibold whitespace-nowrap select-none text-[#1f1b16]">
+                <span className="text-[13.5px] sm:text-[14px] font-semibold whitespace-nowrap select-none text-[#1f1b16]">
                   {displayPersonCount} {displayPersonCount === 1 ? 'Person' : 'Persons'}
                 </span>
-                <span className="text-[15px] font-medium shrink-0 select-none text-slate-400">
+                <span className="text-[12.5px] font-medium shrink-0 select-none text-slate-400">
                   (Max {maxAllowedPersons})
                 </span>
               </div>
 
-              <div className="shrink-0 grid grid-cols-3 w-[140px] sm:w-[148px] min-h-[48px] rounded-full border overflow-hidden shadow-2xs select-none transition-all divide-x border-slate-300/90 divide-slate-300/90 bg-slate-100/90">
+              <div className="shrink-0 grid grid-cols-3 w-[132px] sm:w-[140px] min-h-[44px] rounded-full border overflow-hidden shadow-2xs select-none transition-all divide-x border-slate-300/90 divide-slate-300/90 bg-slate-100/90">
                 <button
                   type="button"
                   onClick={() => setPersonCount?.((prev) => Math.max(1, prev - 1))}
                   disabled={isPersonLocked || personCount <= 1}
-                  className="min-h-[48px] flex items-center justify-center cursor-pointer select-none transition-colors active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed bg-slate-200 hover:bg-slate-300/80 active:bg-slate-300 text-slate-700 hover:text-black"
+                  className="min-h-[44px] flex items-center justify-center cursor-pointer select-none transition-colors active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed bg-slate-200 hover:bg-slate-300/80 active:bg-slate-300 text-slate-700 hover:text-black"
                   title="Decrease person count"
                   aria-label="Decrease person count"
                 >
-                  <Minus className="w-[18px] h-[18px] stroke-[2.6]" aria-hidden="true" />
+                  <Minus className="w-4 h-4 stroke-[2.6]" aria-hidden="true" />
                 </button>
-                <div className="min-h-[48px] flex items-center justify-center text-[15px] sm:text-base font-bold font-mono select-none leading-none bg-slate-100 text-slate-800">
+                <div className="min-h-[44px] flex items-center justify-center text-[14px] sm:text-[15px] font-bold font-mono select-none leading-none bg-slate-100 text-slate-800">
                   {displayPersonCount}
                 </div>
                 <button
                   type="button"
                   onClick={() => setPersonCount?.((prev) => Math.min(maxAllowedPersons, prev + 1))}
                   disabled={isPersonLocked || personCount >= maxAllowedPersons}
-                  className="min-h-[48px] flex items-center justify-center cursor-pointer select-none transition-colors active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed bg-slate-200 hover:bg-slate-300/80 active:bg-slate-300 text-slate-700 hover:text-black"
+                  className="min-h-[44px] flex items-center justify-center cursor-pointer select-none transition-colors active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed bg-slate-200 hover:bg-slate-300/80 active:bg-slate-300 text-slate-700 hover:text-black"
                   title="Increase person count"
                   aria-label="Increase person count"
                 >
-                  <Plus className="w-[18px] h-[18px] stroke-[2.6]" aria-hidden="true" />
+                  <Plus className="w-4 h-4 stroke-[2.6]" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -484,14 +544,14 @@ export function GuestDetailsCard({
             />
           </fieldset>
 
-          <div className="pt-3.5 sm:pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+          <div className="pt-3 sm:pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
             {isPendingBooking && onCancelPendingBooking ? (
               <>
                 {isModal ? (
                   <button
                     type="button"
                     onClick={onClose}
-                    className="min-h-[48px] px-7 rounded-full text-[15px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
+                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
                   >
                     Close
                   </button>
@@ -502,7 +562,7 @@ export function GuestDetailsCard({
                   type="button"
                   disabled={cancelling}
                   onClick={onCancelPendingBooking}
-                  className="min-h-[48px] px-7 rounded-full font-semibold text-[15px] border border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-6 rounded-full font-semibold text-[14px] border border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {cancelling ? 'Cancelling...' : 'Cancel Request'}
                 </button>
@@ -513,7 +573,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={() => onClearRequestedBooking(requestedUserBooking)}
-                    className="min-h-[48px] px-7 rounded-full text-[15px] font-semibold border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
+                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
                   >
                     Dismiss
                   </button>
@@ -521,7 +581,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={isModal ? onClose : handleClearEditableFields}
-                    className="min-h-[48px] px-7 rounded-full text-[15px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
+                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
                   >
                     {isModal ? 'Close' : 'Clear'}
                   </button>
@@ -530,7 +590,7 @@ export function GuestDetailsCard({
                 <button
                   type="submit"
                   disabled={primaryBtnDisabled}
-                  className={`w-auto shrink-0 min-h-[48px] px-8 rounded-full font-semibold text-[15px] shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`w-auto shrink-0 min-h-[44px] px-7 rounded-full font-semibold text-[14px] shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     !primaryBtnDisabled || isBusySubmitting
                       ? 'bg-[#0f766e] hover:bg-emerald-500 text-white shadow-emerald-700/25'
                       : 'bg-slate-200 text-slate-400 border border-slate-300/40 cursor-not-allowed'

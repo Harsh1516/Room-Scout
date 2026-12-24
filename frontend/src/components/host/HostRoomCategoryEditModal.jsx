@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, Minus } from 'lucide-react';
 import HostCategoryMediaFeatures from './HostCategoryMediaFeatures';
+import { InstantDialog } from '../common/InstantDialog';
 import { toast } from '../../context/ToastContext';
 import {
   isMonthlyRateUnit,
@@ -59,8 +59,8 @@ export function HostRoomCategoryEditModal({
   const [hasLocalEdits, setHasLocalEdits] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Build an isolated working copy when the modal opens so edits stay local until Save
-  useEffect(() => {
+  // Build an isolated working copy synchronously before paint so the dialog opens in 1 frame
+  useLayoutEffect(() => {
     setFormErrors({});
     setCustomPromptOpen(false);
     setCustomNameDraft('');
@@ -476,20 +476,22 @@ export function HostRoomCategoryEditModal({
           setCustomPromptOpen(false);
         };
 
-        return createPortal(
-          <>
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-[#121418]/60 backdrop-blur-xs cursor-pointer animate-in fade-in duration-200"
-            onClick={() => {
+        return (
+          <InstantDialog
+            label={activeRate.type ? `${activeRate.type} Configuration` : 'Room Configuration'}
+            busy={isSavingCategory || customPromptOpen}
+            onDismiss={() => {
               if (typeof onCloseModal === 'function') {
                 onCloseModal();
               } else {
                 setActiveModalCategoryIndex(null);
               }
             }}
+            className="w-[calc(100%-1.5rem)] max-w-xl sm:max-w-2xl"
+            backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
           >
             <div
-              className="relative w-full max-w-xl sm:max-w-2xl bg-black rounded-3xl sm:rounded-[32px] shadow-[0_25px_60px_rgba(0,0,0,0.5)] border border-white/20 overflow-hidden flex flex-col max-h-[75vh] sm:max-h-[78vh] animate-in fade-in zoom-in-95 duration-150 cursor-default select-none"
+              className="relative w-full bg-black rounded-3xl sm:rounded-[32px] shadow-[0_25px_60px_rgba(0,0,0,0.5)] border border-white/20 overflow-hidden flex flex-col max-h-[75vh] sm:max-h-[78vh] cursor-default select-none"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Minimal Modal Header (matching LeftPropertiesPanel) */}
@@ -815,21 +817,21 @@ export function HostRoomCategoryEditModal({
                 </button>
               </div>
             </div>
-          </div>
 
           {customPromptOpen && (
-            <div
-              className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#121418]/65 backdrop-blur-xs animate-in fade-in duration-150"
-              onClick={(e) => {
-                e.stopPropagation();
+            <InstantDialog
+              label="Custom Room Category"
+              onDismiss={() => {
                 setCustomPromptOpen(false);
                 setCustomPromptError('');
               }}
+              className="w-[calc(100%-2rem)] max-w-sm"
+              backdrop="backdrop:bg-[#121418]/65 backdrop:backdrop-blur-xs"
             >
               <form
                 onSubmit={handleCustomPromptSubmit}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm bg-white rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.45)] border border-white/30 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+                className="w-full bg-white rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.45)] border border-white/30 overflow-hidden"
               >
                 <div
                   style={{
@@ -915,10 +917,9 @@ export function HostRoomCategoryEditModal({
                   </button>
                 </div>
               </form>
-            </div>
+            </InstantDialog>
           )}
-          </>,
-          document.body
+          </InstantDialog>
         );
       })()}
     </>

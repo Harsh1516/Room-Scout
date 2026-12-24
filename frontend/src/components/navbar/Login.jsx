@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { staysAPI, managersAPI } from '../../services/api';
+import { InstantDialog } from '../common/InstantDialog';
 
 function getInitials(name) {
  if (!name) return 'U';
@@ -169,24 +169,26 @@ export function Login({ onLoginClick, iconOnly = false }) {
  <button
  type="button"
  onClick={() => setDropdownOpen((prev) => !prev)}
- className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] min-w-[54px] min-h-[54px] rounded-full text-white font-medium shadow-md border-2 border-white/40 hover:shadow-lg transition-all flex items-center justify-center cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 touch-manipulation bg-[#4E75FF] shrink-0"
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] min-w-[54px] min-h-[54px] p-1 rounded-full bg-white/50 hover:bg-white/70 border border-white/65 shadow-sm transition-all flex items-center justify-center cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 touch-manipulation shrink-0"
  title={`Logged in as ${user.name}`}
  aria-label="User profile menu"
  >
- <span className="flex items-center justify-center leading-none select-none tracking-tight font-semibold text-[15px] sm:text-base">{initials}</span>
+ <span className="w-full h-full rounded-full bg-[#111827] text-white flex items-center justify-center leading-none select-none tracking-tight font-semibold text-[14px] sm:text-[15px] shadow-xs">
+ {initials}
+ </span>
  {/* Host Gold King Crown Badge or Guest Online Indicator Dot */}
  {isHostProfile ? (
  <span
- className="absolute -bottom-1 -right-1 flex items-center justify-center pointer-events-none"
+ className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-amber-200/90 shadow-xs flex items-center justify-center pointer-events-none"
  title="Verified Host"
  >
- <svg className="w-5 h-5 sm:w-5.5 sm:h-5.5 text-amber-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+ <svg className="w-3 h-3 text-amber-500" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
  <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
  <path d="M5 21h14" />
  </svg>
  </span>
  ) : (
- <span className="absolute bottom-0 right-0 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#10B981] ring-2 ring-white" />
+ <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#10B981] ring-2 ring-white" />
  )}
  </button>
 
@@ -312,39 +314,17 @@ export function Login({ onLoginClick, iconOnly = false }) {
  </AnimatePresence>
  </div>
 
- {/* ========================================================================= */}
- {/* PORTALED FULL-SCREEN CENTERED MODALS (IMMUNE TO HEADER BACKDROP-BLUR) */}
- {/* ========================================================================= */}
- {typeof document !== 'undefined' &&
- createPortal(
- <AnimatePresence>
- {/* 1. LOGOUT CONFIRMATION MODAL */}
+ {/* LOGOUT CONFIRMATION MODAL (INSTANT TOP-LAYER DIALOG) */}
  {activeModal === 'logout' && (
+ <InstantDialog
+ label="Confirm Logout"
+ onDismiss={() => setActiveModal(null)}
+ className="w-[calc(100%-2rem)] max-w-sm"
+ backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+ >
  <div
-                role="dialog"
-                aria-modal="true"
-                data-modal="true"
-                onPointerDown={(e) => e.stopPropagation()}
-                onMouseDown={(e) => e.stopPropagation()}
-                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 pointer-events-auto"
-              >
- {/* Blurred Backdrop */}
- <motion.div
- initial={{ opacity: 0 }}
- animate={{ opacity: 1 }}
- exit={{ opacity: 0 }}
- className="fixed inset-0 bg-[#121418]/60 backdrop-blur-xs"
- onClick={() => setActiveModal(null)}
- />
-
- {/* Centered Modal Card */}
- <motion.div
- initial={{ opacity: 0, scale: 0.92, y: 15 }}
- animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.92, y: -15 }}
- transition={{ type: 'spring', stiffness: 350, damping: 28 }}
  onClick={(e) => e.stopPropagation()}
- className="w-full max-w-sm rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-7 relative z-10 space-y-5 text-center"
+ className="w-full rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 text-center"
  >
  <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto border border-rose-500/20 shadow-inner">
  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -380,11 +360,8 @@ export function Login({ onLoginClick, iconOnly = false }) {
  Logout
  </button>
  </div>
- </motion.div>
  </div>
- )}
- </AnimatePresence>,
- document.body
+ </InstantDialog>
  )}
  </>
  );

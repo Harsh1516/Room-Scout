@@ -548,7 +548,7 @@ export function PropertyDetailsSection({
                     aria-haspopup="dialog"
                     disabled={mgrSaving}
                     onClick={() => setShowManagerEditor(true)}
-                    className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
+                    className="w-full py-3 sm:py-3.5 px-4 bg-[#7c4a2d] hover:bg-[#6b3e24] border border-[#633820] text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                   >
                     {managerData ? 'Replace' : 'Add Manager'}
                   </button>
@@ -557,7 +557,7 @@ export function PropertyDetailsSection({
                       type="button"
                       disabled={mgrSaving}
                       onClick={handleRemoveManager}
-                      className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                      className="w-full py-3 sm:py-3.5 px-4 rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                     >
                       Remove
                     </button>

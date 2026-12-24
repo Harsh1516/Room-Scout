@@ -24,6 +24,7 @@ export function Console({
  onOpenMapModal,
  isSearching,
   onSearchActiveChange,
+  onExpandedChange,
 }) {
  const navigate = useNavigate();
  const consoleRef = useRef(null);
@@ -36,7 +37,8 @@ export function Console({
     if (isExpanded) {
       setIsDrawerMounted(true);
     }
-  }, [isExpanded]);
+    onExpandedChange?.(isExpanded);
+  }, [isExpanded, onExpandedChange]);
 
  // Notify parent whenever search console active state changes
   useEffect(() => {

@@ -1,12 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { authAPI, adminAPI, managersAPI, warmUpServer } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { LoginFormTab } from './auth/LoginFormTab';
 import { RegisterFormTab } from './auth/RegisterFormTab';
+import { InstantDialog } from './common/InstantDialog';
 
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -639,31 +639,21 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
     setSuccessMessage('');
   };
 
-  const modalContent = (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-start p-3 sm:p-4 overflow-y-auto pt-2.5 sm:pt-5 pb-12">
-          {/* Backdrop Overlay */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed inset-0 bg-[#121418]/60 backdrop-blur-xs cursor-pointer"
-            onClick={onClose}
-            aria-hidden="true"
-          />
+  if (!isOpen) return null;
 
-          {/* Modal Container */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -6 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 360 }}
-            className="relative w-full max-w-[420px] flex flex-col items-center z-10 text-slate-800 antialiased select-none"
-            data-purpose="mobile-viewport"
-            onClick={(e) => e.stopPropagation()}
-          >
+  return (
+    <InstantDialog
+      label={isRegisterMode ? 'Create Account' : 'Sign In'}
+      onDismiss={onClose}
+      className="w-[calc(100%-1.5rem)] max-w-[420px] max-h-[92dvh] overflow-y-auto overscroll-contain"
+      backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+    >
+      {/* Modal Container */}
+      <div
+        className="relative w-full flex flex-col items-center z-10 text-slate-800 antialiased select-none py-1"
+        data-purpose="mobile-viewport"
+        onClick={(e) => e.stopPropagation()}
+      >
             {/* Header Capsule Bar */}
             <header className="relative z-30 pb-3 sm:pb-3.5 flex flex-col items-center shrink-0">
               {isOtpMode ? (
@@ -674,13 +664,13 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
               ) : !isForgotMode ? (
                 <nav
                   aria-label="Portal Mode Selection"
-                  className="p-1.5 sm:p-2 rounded-full flex items-center shadow-2xl bg-white border-2 border-slate-200/90"
+                  className="p-1 rounded-full grid grid-cols-2 items-center shadow-2xl bg-white border-2 border-slate-200/90"
                 >
                   {/* Login Pill */}
                   <button
                     type="button"
                     onClick={() => switchMode(false)}
-                    className={`relative py-3 px-8 sm:py-3.5 sm:px-10 rounded-full text-base sm:text-lg font-bold tracking-tight transition-all duration-200 cursor-pointer z-10 select-none ${
+                    className={`relative py-2.5 px-7 sm:py-3 sm:px-9 rounded-full text-[15px] sm:text-base font-bold tracking-tight transition-all duration-200 cursor-pointer z-10 select-none text-center ${
                       !isRegisterMode ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -698,7 +688,7 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
                   <button
                     type="button"
                     onClick={() => switchMode(true)}
-                    className={`relative py-3 px-8 sm:py-3.5 sm:px-10 rounded-full text-base sm:text-lg font-bold tracking-tight transition-all duration-200 cursor-pointer z-10 select-none ${
+                    className={`relative py-2.5 px-7 sm:py-3 sm:px-9 rounded-full text-[15px] sm:text-base font-bold tracking-tight transition-all duration-200 cursor-pointer z-10 select-none text-center ${
                       isRegisterMode ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -905,16 +895,9 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
               </div>
               )}
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </div>
+    </InstantDialog>
   );
-
-  if (typeof document !== 'undefined') {
-    return createPortal(modalContent, document.body);
-  }
-  return modalContent;
 }
 
 export default LoginModal;

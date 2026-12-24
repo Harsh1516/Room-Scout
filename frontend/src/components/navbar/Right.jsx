@@ -253,8 +253,15 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  <Login iconOnly onLoginClick={onLoginClick} />
  </div>
  ) : (
- <div ref={menuRef} className="flex md:hidden relative flex-col items-center">
- {/* 3-Lines Hamburger Menu Button */}
+ <div ref={menuRef} className="flex md:hidden items-center gap-2">
+ {/* Profile Button on the left side of Menu button */}
+ <Login
+ iconOnly
+ onLoginClick={onLoginClick}
+ />
+
+ <div className="relative flex flex-col items-center">
+ {/* 2-Lines Hamburger Menu Button */}
  <button
  type="button"
  onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -337,16 +344,7 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  className="md:hidden absolute top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2.5"
  >
  <div className="flex flex-col items-center gap-3 sm:gap-3.5 px-1.5 py-2.5 sm:px-2 sm:py-3 rounded-full bg-white/50 border border-white/65 shadow-2xl">
- {/* 1. Profile / Login Button (TOP POSITION - Blue & Visible) */}
- <Login
- iconOnly
- onLoginClick={() => {
- onLoginClick && onLoginClick();
- setMobileMenuOpen(false);
- }}
- />
-
- {/* 2. Saved Wishlist Button */}
+ {/* 1. Saved Wishlist Button */}
  <button
  type="button"
  onClick={() => {
@@ -418,6 +416,7 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </>
  )}
  </AnimatePresence>
+ </div>
  </div>
  )}
  <ManagerRequestsModal

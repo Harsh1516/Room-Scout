@@ -267,21 +267,21 @@ export function PropertyRoomCategoriesCard({
           <button
             type="button"
             onClick={() => onNavigateToRooms?.(hasRoomRates ? activeRateObj?.type : undefined)}
-            className="relative isolate overflow-hidden w-full flex items-center justify-between gap-3 bg-[#36D399] hover:bg-[#47DDA5] active:bg-[#24BD86] rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-lg shadow-black/25 border-2 border-[#76E6B8] hover:border-emerald-200 cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
+            className="relative isolate overflow-hidden w-full flex items-center justify-between gap-3 bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] hover:from-[#38bdf8] hover:to-[#0ea5e9] active:from-[#0284c7] active:to-[#0369a1] rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_8px_22px_rgba(14,165,233,0.38)] border-2 border-sky-300/85 hover:border-sky-200 cursor-pointer active:scale-[0.98] transition-all duration-200 group select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
           >
             {/* Left-to-right flash sweep */}
             <span aria-hidden="true" className="button-flash-sweep pointer-events-none mix-blend-soft-light motion-reduce:animate-none" />
 
             {/* Left: label text */}
-            <span className="relative z-10 text-[16px] sm:text-lg font-bold text-[#05291F] select-none text-left leading-tight">
+            <span className="relative z-10 text-[16px] sm:text-lg font-bold text-white select-none text-left leading-tight drop-shadow-2xs">
               Check room availability
             </span>
 
-            {/* Right: solid black circle icon button */}
-            <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black group-hover:bg-zinc-800 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
+            {/* Right: crisp white circle icon button */}
+            <span className="relative z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white group-hover:bg-sky-50 transition-colors duration-200 flex items-center justify-center shadow-lg shrink-0">
               <svg
                 aria-hidden="true"
-                className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#76E6B8] group-hover:translate-x-1 transition-transform duration-200"
+                className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#0284c7] group-hover:translate-x-1 transition-transform duration-200"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

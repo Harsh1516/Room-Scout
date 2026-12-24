@@ -275,8 +275,8 @@ export function UploadBasicsTab({
           <div className="pt-4 mt-3 border-t border-slate-100 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900">Property Manager Details</h3>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">Property Manager Details</h3>
+                <p className="text-xs sm:text-sm text-slate-500">
                   Optional: Assign an operational manager for this property.
                 </p>
               </div>
@@ -299,7 +299,7 @@ export function UploadBasicsTab({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#006C4A] focus:ring-[#006C4A]"
                 />
-                <span className="text-xs font-semibold text-slate-700">
+                <span className="text-xs sm:text-sm font-semibold text-slate-700">
                   This property is managed by a manager.
                 </span>
               </label>
@@ -309,8 +309,8 @@ export function UploadBasicsTab({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none">
-                      <User className="w-4 h-4 stroke-[2]" />
+                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none flex items-center">
+                      <User className="w-4.5 h-4.5 stroke-[2]" />
                     </span>
                     <input
                       data-host-field="managerName"
@@ -328,21 +328,23 @@ export function UploadBasicsTab({
                         }
                       }}
                       placeholder="Manager Name *"
-                      className={`w-full min-h-[46px] pl-10 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
-                        fieldErrors.managerName ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      className={`w-full min-h-[50px] sm:min-h-[52px] pl-11 md:pl-10 pr-4 rounded-xl border text-base focus:outline-none transition-all
+                        max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                        md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                        fieldErrors.managerName ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-300/80 md:border-slate-200'
                       }`}
                     />
                   </div>
                   {fieldErrors.managerName && (
-                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerName}</p>
+                    <p className="text-xs sm:text-sm text-rose-500 font-medium pl-1">{fieldErrors.managerName}</p>
                   )}
                 </div>
 
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <div className="absolute left-3 z-10 flex items-center gap-1 pointer-events-none text-slate-600">
-                      <Phone className="w-3.5 h-3.5 text-slate-500 stroke-[2]" />
-                      <span className="text-xs font-medium pr-1.5 border-r border-slate-300">+91</span>
+                    <div className="absolute left-3.5 z-10 flex items-center gap-1.5 pointer-events-none text-slate-600">
+                      <Phone className="w-4 h-4 text-slate-500 stroke-[2]" />
+                      <span className="text-xs sm:text-sm font-medium pr-2 border-r max-md:text-slate-700 max-md:border-slate-200 md:text-slate-700 md:border-slate-300">+91</span>
                     </div>
                     <input
                       data-host-field="managerPhone"
@@ -361,20 +363,22 @@ export function UploadBasicsTab({
                         }
                       }}
                       placeholder="Manager Mobile *"
-                      className={`w-full min-h-[46px] pl-16 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
-                        fieldErrors.managerPhone ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      className={`w-full min-h-[50px] sm:min-h-[52px] pl-19 md:pl-17 pr-4 rounded-xl border text-base focus:outline-none transition-all
+                        max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                        md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                        fieldErrors.managerPhone ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-300/80 md:border-slate-200'
                       }`}
                     />
                   </div>
                   {fieldErrors.managerPhone && (
-                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerPhone}</p>
+                    <p className="text-xs sm:text-sm text-rose-500 font-medium pl-1">{fieldErrors.managerPhone}</p>
                   )}
                 </div>
 
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none">
-                      <Mail className="w-4 h-4 stroke-[2]" />
+                    <span className="absolute left-3.5 z-10 text-slate-500 pointer-events-none flex items-center">
+                      <Mail className="w-4.5 h-4.5 stroke-[2]" />
                     </span>
                     <input
                       data-host-field="managerEmail"
@@ -392,13 +396,15 @@ export function UploadBasicsTab({
                         }
                       }}
                       placeholder="Manager Email *"
-                      className={`w-full min-h-[46px] pl-10 pr-3 rounded-xl border text-sm focus:outline-none transition-all bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:border-[#006C4A] focus:ring-2 focus:ring-[#006C4A]/15 focus:bg-white ${
-                        fieldErrors.managerEmail ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200'
+                      className={`w-full min-h-[50px] sm:min-h-[52px] pl-11 md:pl-10 pr-4 rounded-xl border text-base focus:outline-none transition-all
+                        max-md:bg-white/90 max-md:backdrop-blur-sm max-md:text-slate-800 max-md:font-normal max-md:placeholder:text-slate-400 max-md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-md:focus:bg-white max-md:focus:ring-2 max-md:focus:ring-sky-400/20
+                        md:bg-slate-50/70 md:text-slate-900 md:placeholder:text-slate-400 md:focus:border-[#006C4A] md:focus:ring-2 md:focus:ring-[#006C4A]/15 md:focus:bg-white ${
+                        fieldErrors.managerEmail ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-300/80 md:border-slate-200'
                       }`}
                     />
                   </div>
                   {fieldErrors.managerEmail && (
-                    <p className="text-[11px] text-rose-500 font-medium pl-1">{fieldErrors.managerEmail}</p>
+                    <p className="text-xs sm:text-sm text-rose-500 font-medium pl-1">{fieldErrors.managerEmail}</p>
                   )}
                 </div>
               </div>

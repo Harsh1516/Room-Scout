@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useAuth } from '../context/AuthContext';
@@ -98,9 +97,6 @@ const passwordSetSchema = z
 export function AccountPage({ onLoginClick }) {
  const navigate = useNavigate();
  const { user, isHost, updateUserSession, logout } = useAuth();
- 
- // Top tabs: 'details' | 'password' | 'delete'
- const [activeTab, setActiveTab] = useState('details');
 
  // Personal details state
  const [personalForm, setPersonalForm] = useState({
@@ -318,147 +314,65 @@ export function AccountPage({ onLoginClick }) {
  };
 
  return (
- <div className="min-h-screen bg-[#ebedf0] text-[#1f1b16] transition-colors duration-300 font-body-md antialiased pb-8 sm:pb-12">
- {/* ── TOP FLOATING NAVIGATION CAPSULES (MATCHING STANDARD SITE LAYOUT: LEFT | CENTER CAPSULE | RIGHT) ── */}
+ <div className="min-h-screen bg-white text-[#1f1b16] transition-colors duration-300 font-body-md antialiased pb-12 sm:pb-16">
+ {/* ── TOP FLOATING NAVIGATION CAPSULES ── */}
       <header className="relative w-full h-[70px] sm:h-[88px] pointer-events-none select-none z-50 font-body-md antialiased">
-        {/* 1. Left Island: Circular Floating Back Button (Identical to Standard Navbar) */}
+        {/* 1. Left Island: Circular Floating Back Button */}
         <Left
           showBadge={false}
           onBack={handleBack}
           fallbackUrl={isHost ? '/host/dashboard' : '/explore'}
         />
 
-        {/* 2. Hybrid Capsule Dock: Bottom Floating Dock on Mobile (< md), Top Center on Desktop (md+) */}
-        <div className="fixed bottom-5 sm:bottom-6 md:bottom-auto md:top-5 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center pointer-events-auto select-none w-max max-w-[calc(100vw-24px)] md:max-w-none h-[54px] sm:h-[56px]">
-          <nav className="relative flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-[0_8px_30px_rgba(0,0,0,0.12)] md:shadow-sm select-none w-fit">
-            {/* Tab 1: Profile Details */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('details')}
-              data-no-hover="true"
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] px-3.5 sm:px-5 md:px-5 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeTab === 'details'
-                  ? 'text-white'
-                  : 'text-slate-700 hover:text-[#1f1b16]'
-              }`}
-            >
-              {activeTab === 'details' && (
-                <motion.div
-                  layoutId="accountTabActivePill"
-                  className="absolute inset-0 bg-[#1f1b16] rounded-full z-0 pointer-events-none shadow-[0_2px_8px_rgba(31,27,22,0.3)]"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                />
-              )}
-              <svg className="relative z-10 w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              <span className="relative z-10">Profile<span className="hidden xs:inline"> Details</span></span>
-            </button>
-
-            {/* Tab 2: Password */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('password')}
-              data-no-hover="true"
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] px-3.5 sm:px-5 md:px-5 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeTab === 'password'
-                  ? 'text-white'
-                  : 'text-slate-700 hover:text-[#1f1b16]'
-              }`}
-            >
-              {activeTab === 'password' && (
-                <motion.div
-                  layoutId="accountTabActivePill"
-                  className="absolute inset-0 bg-[#1f1b16] rounded-full z-0 pointer-events-none shadow-[0_2px_8px_rgba(31,27,22,0.3)]"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                />
-              )}
-              <svg className="relative z-10 w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-              <span className="relative z-10">Password</span>
-            </button>
-
-            {/* Tab 3: Delete Account */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('delete')}
-              data-no-hover="true"
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] px-3.5 sm:px-5 md:px-5 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeTab === 'delete'
-                  ? 'text-white'
-                  : 'text-rose-600 hover:text-rose-700'
-              }`}
-            >
-              {activeTab === 'delete' && (
-                <motion.div
-                  layoutId="accountTabActivePill"
-                  className="absolute inset-0 bg-rose-600 rounded-full z-0 pointer-events-none shadow-[0_2px_8px_rgba(225,29,72,0.3)]"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                />
-              )}
-              <svg className="relative z-10 w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
-              <span className="relative z-10">Delete<span className="hidden xs:inline"> Account</span></span>
-            </button>
-          </nav>
-        </div>
-
-        {/* 3. Right Island: Standard Navbar Actions (Wishlist, Bookings, Login/Avatar on desktop; circular 2-line menu on mobile) */}
+        {/* 2. Right Island: Standard Navbar Actions */}
         <Right onLoginClick={onLoginClick} />
       </header>
 
- {/* Main Container */}
- <main className="max-w-3xl mx-auto px-3 sm:px-6 pt-20 sm:pt-24 lg:pt-28 pb-28 sm:pb-32 md:pb-16 min-h-[calc(100vh-4rem)]">
+ {/* Main Container: Clean Flat Stacked Sections */}
+ <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-12 space-y-8 sm:space-y-10">
+        <AccountDetailsTab
+          user={user}
+          isHost={isHost}
+          personalForm={personalForm}
+          setPersonalForm={setPersonalForm}
+          personalErrors={personalErrors}
+          setPersonalErrors={setPersonalErrors}
+          validatePersonalField={validatePersonalField}
+          canSaveProfile={canSaveProfile}
+          loading={loading}
+          handleUpdatePersonal={handleUpdatePersonal}
+          navigate={navigate}
+        />
 
-        {activeTab === 'details' && (
-          <AccountDetailsTab
-            user={user}
-            isHost={isHost}
-            personalForm={personalForm}
-            setPersonalForm={setPersonalForm}
-            personalErrors={personalErrors}
-            setPersonalErrors={setPersonalErrors}
-            validatePersonalField={validatePersonalField}
-            canSaveProfile={canSaveProfile}
-            loading={loading}
-            handleUpdatePersonal={handleUpdatePersonal}
-            navigate={navigate}
-          />
-        )}
-        {activeTab === 'password' && (
-          <AccountPasswordTab
-            user={user}
-            passwordForm={passwordForm}
-            setPasswordForm={setPasswordForm}
-            passwordErrors={passwordErrors}
-            setPasswordErrors={setPasswordErrors}
-            validatePasswordField={validatePasswordField}
-            showOldPass={showOldPass}
-            setShowOldPass={setShowOldPass}
-            showNewPass={showNewPass}
-            setShowNewPass={setShowNewPass}
-            showConfirmPass={showConfirmPass}
-            setShowConfirmPass={setShowConfirmPass}
-            loading={loading}
-            handleSavePassword={handleSavePassword}
-          />
-        )}
-        {activeTab === 'delete' && (
-          <AccountDeleteTab
-            user={user}
-            isHost={isHost}
-            showDeleteModal={showDeleteModal}
-            setShowDeleteModal={setShowDeleteModal}
-            isDeleting={isDeleting}
-            handleConfirmDeleteAccount={handleConfirmDeleteAccount}
-          />
-        )}
+        <hr className="border-slate-200/80" />
+
+        <AccountPasswordTab
+          user={user}
+          passwordForm={passwordForm}
+          setPasswordForm={setPasswordForm}
+          passwordErrors={passwordErrors}
+          setPasswordErrors={setPasswordErrors}
+          validatePasswordField={validatePasswordField}
+          showOldPass={showOldPass}
+          setShowOldPass={setShowOldPass}
+          showNewPass={showNewPass}
+          setShowNewPass={setShowNewPass}
+          showConfirmPass={showConfirmPass}
+          setShowConfirmPass={setShowConfirmPass}
+          loading={loading}
+          handleSavePassword={handleSavePassword}
+        />
+
+        <hr className="border-slate-200/80" />
+
+        <AccountDeleteTab
+          user={user}
+          isHost={isHost}
+          showDeleteModal={showDeleteModal}
+          setShowDeleteModal={setShowDeleteModal}
+          isDeleting={isDeleting}
+          handleConfirmDeleteAccount={handleConfirmDeleteAccount}
+        />
       </main>
 
  </div>

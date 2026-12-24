@@ -1,5 +1,4 @@
 import { useCallback, useId, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useAadharUpload } from '../../hooks/useAadharUpload';
 import { GuestAadharField } from '../booking/GuestAadharField';
 import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
@@ -42,32 +41,20 @@ export function AccountDetailsTab({
     : '';
   return (
           <>
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[28px] sm:rounded-3xl border border-slate-200/90 p-5 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.06)] space-y-4 sm:space-y-6 transition-all duration-300"
-          >
-            {/* Desktop Header */}
-            <div className="hidden md:flex border-b border-slate-100 pb-4 items-center justify-between gap-3">
+          <section className="space-y-4 sm:space-y-5">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-2xl lg:text-3xl font-manrope font-bold text-[#1f1b16] tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-manrope font-bold text-[#1f1b16] tracking-tight">
                   {isHost ? 'Host Profile Details' : 'Personal Profile Details'}
                 </h2>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 font-manrope font-semibold text-sm flex items-center justify-center shadow-xs shrink-0 select-none">
+              <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 font-manrope font-semibold text-xs flex items-center justify-center shrink-0 select-none">
                 {user?.name?.slice(0, 2)?.toUpperCase() || 'U'}
               </div>
             </div>
 
-            {/* Mobile Centered Title */}
-            <div className="md:hidden flex flex-col items-center justify-center pt-1 mb-5 sm:mb-6 w-full text-center">
-              <h2 className="text-xl sm:text-2xl font-bold text-[#1f1b16] tracking-tight text-center">
-                {isHost ? 'Host Profile Details' : 'Personal Profile Details'}
-              </h2>
-            </div>
-
-            {/* Inner Section Card Covering Input Fields */}
-            <section className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-6 shadow-xs space-y-4 relative overflow-hidden">
+            <div>
               <form onSubmit={handleUpdatePersonal} className="space-y-3.5 sm:space-y-4">
                 {/* Full Name */}
                 <div>
@@ -200,19 +187,19 @@ export function AccountDetailsTab({
                   <button
                     type="submit"
                     disabled={!canSaveProfile || loading || aadhar.awaitingUpload || aadhar.compressing}
-                    className={`w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full min-h-[48px] sm:min-h-[52px] px-6 rounded-full font-semibold text-[15px] sm:text-base tracking-tight transition-all flex items-center justify-center gap-2 ${
                       !canSaveProfile || loading
                         ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60'
                         : 'bg-[#111827] hover:bg-black text-white shadow-md shadow-black/10 cursor-pointer active:scale-95'
                     }`}
                     title={!canSaveProfile ? 'Please fill your 10-digit phone number to enable saving' : 'Save Profile Changes'}
                   >
-                    {loading ? 'Saving Changes...' : 'Save Profile Changes'}
+                    {loading ? 'Saving Changes...' : 'Save Profile'}
                   </button>
                 </div>
               </form>
-            </section>
-          </motion.div>
+            </div>
+          </section>
           <AadharPhotoLightbox
             previewUrl={previewPhotoUrl}
             errorMessage=""

@@ -1,5 +1,3 @@
-import { motion } from 'framer-motion';
-
 export function AccountPasswordTab({
   user,
   passwordForm,
@@ -17,27 +15,15 @@ export function AccountPasswordTab({
   handleSavePassword,
 }) {
   return (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[28px] sm:rounded-3xl border border-slate-200/90 p-5 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.06)] space-y-4 sm:space-y-6 transition-all duration-300"
-          >
-            {/* Desktop Header */}
-            <div className="hidden md:block border-b border-slate-100 pb-4">
-              <h2 className="text-2xl lg:text-3xl font-manrope font-bold text-[#1f1b16] tracking-tight">
+          <section className="space-y-4 sm:space-y-5">
+            {/* Header */}
+            <div>
+              <h2 className="text-xl sm:text-2xl font-manrope font-bold text-[#1f1b16] tracking-tight">
                 {user?.hasPassword ? 'Change Password' : 'Set Account Password'}
               </h2>
             </div>
 
-            {/* Mobile Centered Title */}
-            <div className="md:hidden flex flex-col items-center justify-center pt-1 mb-5 sm:mb-6 w-full text-center">
-              <h2 className="text-xl sm:text-2xl font-bold text-[#1f1b16] tracking-tight text-center">
-                {user?.hasPassword ? 'Change Password' : 'Set Account Password'}
-              </h2>
-            </div>
-
-            {/* Inner Section Card Covering Password Fields */}
-            <section className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-6 shadow-xs space-y-4 relative overflow-hidden">
+            <div className="space-y-4">
               {/* If user does not have a password yet (Signed in with Google) */}
               {!user?.hasPassword ? (
                 <div className="space-y-4">
@@ -163,7 +149,7 @@ export function AccountPasswordTab({
                       <button
                         type="submit"
                         disabled={loading}
-                        className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-[#111827] hover:bg-black text-white font-semibold text-xs sm:text-sm tracking-tight shadow-md shadow-black/10 transition-all cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="w-full min-h-[48px] sm:min-h-[52px] px-6 rounded-full bg-[#111827] hover:bg-black text-white font-semibold text-[15px] sm:text-base tracking-tight shadow-md shadow-black/10 transition-all cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {loading ? 'Setting Password...' : 'Set Password'}
                       </button>
@@ -327,14 +313,14 @@ export function AccountPasswordTab({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-[#111827] hover:bg-black text-white font-semibold text-xs sm:text-sm tracking-tight shadow-md shadow-black/10 transition-all cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="w-full min-h-[48px] sm:min-h-[52px] px-6 rounded-full bg-[#111827] hover:bg-black text-white font-semibold text-[15px] sm:text-base tracking-tight shadow-md shadow-black/10 transition-all cursor-pointer active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {loading ? 'Updating Password...' : 'Change Password'}
+                      {loading ? 'Updating Password...' : 'Update Password'}
                     </button>
                   </div>
                 </form>
               )}
-            </section>
-          </motion.div>
+            </div>
+          </section>
   );
 }

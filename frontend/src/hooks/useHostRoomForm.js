@@ -34,7 +34,6 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
     }
     setSelectedCategoryIndex(newIdx);
     setCollapsedCategories(nextCollapsed);
-    showToast('Fill in the room category details, then press Save.');
   };
 
   const handleRemoveCategory = (index, options = {}) => {
