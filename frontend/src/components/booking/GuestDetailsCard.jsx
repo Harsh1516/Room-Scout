@@ -83,12 +83,6 @@ export function GuestDetailsCard({
     pauseOutsideDismiss: Boolean(previewPhotoUrl),
   });
 
-  useEffect(() => {
-    if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
-      setGuestAadharPhoto(user.aadharPhoto);
-    }
-  }, [isHost, isOpen, isPendingBooking, user?.aadharPhoto]);
-
   const allDays = upcomingDays.length > 0 ? upcomingDays : upcomingWeek;
   const sortedSelected = useMemo(
     () => [...selectedSlotIndices].sort((a, b) => a - b),
@@ -134,6 +128,13 @@ export function GuestDetailsCard({
   ]);
 
   const isPendingBooking = !isHost && Boolean(computedReservationDetails?.isPending);
+
+  useEffect(() => {
+    if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
+      setGuestAadharPhoto(user.aadharPhoto);
+    }
+  }, [isHost, isOpen, isPendingBooking, user?.aadharPhoto]);
+
   const isNameFieldReadOnly = isHost
     ? isUserRequestSelection
     : isPendingBooking || Boolean(user?.name && /^[a-zA-Z\s.'()-]{2,80}$/.test(String(user.name).trim()));
