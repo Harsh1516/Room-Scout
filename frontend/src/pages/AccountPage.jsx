@@ -121,11 +121,14 @@ export function AccountPage({ onLoginClick }) {
  const [showNewPass, setShowNewPass] = useState(false);
  const [showConfirmPass, setShowConfirmPass] = useState(false);
 
- const [loading, setLoading] = useState(false);
+ const [savingProfile, setSavingProfile] = useState(false);
+ const [savingPassword, setSavingPassword] = useState(false);
  const [isDeleting, setIsDeleting] = useState(false);
  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
- // Pre-fill user details on mount or user change
+ // Pre-fill user details when the signed-in account identity changes,
+ // or hydrate aadharPhoto when /api/auth/me resolves after initial mount.
+ const userIdentityKey = `${user?._id || ''}:${user?.email || ''}`;
  useEffect(() => {
  if (user) {
  setPersonalForm({
@@ -137,7 +140,14 @@ export function AccountPage({ onLoginClick }) {
  });
  setPersonalErrors({});
  }
- }, [user]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [userIdentityKey]);
+
+ useEffect(() => {
+ if (user?.aadharPhoto) {
+ setPersonalForm((prev) => (prev.aadharPhoto ? prev : { ...prev, aadharPhoto: user.aadharPhoto }));
+ }
+ }, [user?.aadharPhoto]);
 
  // Real-time / onBlur validation for personal fields
  const validatePersonalField = (field, value) => {
@@ -208,7 +218,7 @@ export function AccountPage({ onLoginClick }) {
  const rawDigits = personalForm.phone ? personalForm.phone.replace(/\D/g, '') : '';
  const formattedPhone = rawDigits ? `+91 ${rawDigits.slice(-10)}` : '';
 
- setLoading(true);
+ setSavingProfile(true);
  try {
  const res = await authAPI.updateProfile({
  name: personalForm.name.trim(),
@@ -218,12 +228,19 @@ export function AccountPage({ onLoginClick }) {
 
  if (res.user) {
  updateUserSession(res.user, res.token);
+ setPersonalForm((prev) => ({
+ ...prev,
+ name: res.user.name || prev.name,
+ phone: extractRawPhoneNumber(res.user.phone || prev.phone),
+ avatar: res.user.avatar ?? prev.avatar,
+ ...(!isHost ? { aadharPhoto: res.user.aadharPhoto ?? prev.aadharPhoto } : {}),
+ }));
  }
  toast.success('Profile updated');
  } catch (err) {
  toast.error(err.message || 'Update failed');
  } finally {
- setLoading(false);
+ setSavingProfile(false);
  }
  };
 
@@ -256,7 +273,7 @@ export function AccountPage({ onLoginClick }) {
  }
  setPasswordErrors({});
 
- setLoading(true);
+ setSavingPassword(true);
  try {
  if (isSettingPassword) {
  const res = await authAPI.setPassword({
@@ -285,7 +302,7 @@ export function AccountPage({ onLoginClick }) {
  } catch (err) {
  toast.error(err.message || 'Password update failed');
  } finally {
- setLoading(false);
+ setSavingPassword(false);
  }
  };
 
@@ -339,7 +356,7 @@ export function AccountPage({ onLoginClick }) {
           setPersonalErrors={setPersonalErrors}
           validatePersonalField={validatePersonalField}
           canSaveProfile={canSaveProfile}
-          loading={loading}
+          loading={savingProfile}
           handleUpdatePersonal={handleUpdatePersonal}
           navigate={navigate}
         />
@@ -359,7 +376,7 @@ export function AccountPage({ onLoginClick }) {
           setShowNewPass={setShowNewPass}
           showConfirmPass={showConfirmPass}
           setShowConfirmPass={setShowConfirmPass}
-          loading={loading}
+          loading={savingPassword}
           handleSavePassword={handleSavePassword}
         />
 

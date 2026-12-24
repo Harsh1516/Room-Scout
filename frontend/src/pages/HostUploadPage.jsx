@@ -163,28 +163,14 @@ const SCROLL_SECTION_TO_STEP = {
 function ScrollSectionCard({ sectionKey, children, title }) {
   const theme = SCROLL_SECTION_THEMES[sectionKey] || SCROLL_SECTION_THEMES.host;
   const isFirst = sectionKey === 'host';
-  const cardRef = useRef(null);
-
-  useEffect(() => {
-    // Tall cards scroll with the page until the last field clears the footer.
-    // Measure only when content changes (e.g. adding a room), never on scroll.
-    if (theme.isLast) return;
-    const card = cardRef.current;
-    const observer = new ResizeObserver(() => {
-      card.parentElement.style.setProperty('--card-height', `${card.offsetHeight}px`);
-    });
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, [theme.isLast]);
 
   return (
-    <div className={theme.isLast ? 'md:contents' : 'host-upload-stack md:contents'}>
+    <>
       {/* A sticky card's visible position can differ from its document position. */}
       <div id={`${theme.id}-anchor`} aria-hidden="true" />
       <section
-        ref={cardRef}
         id={theme.id}
-        className={`scroll-mt-24 sticky top-0 ${theme.isLast ? 'min-h-dvh' : ''} md:max-h-dvh flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-4px_12px_rgba(15,23,42,0.1)] md:shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-clip md:overflow-hidden md:transition-colors ${theme.zClass} ${theme.shell}`}
+        className={`scroll-mt-24 sticky top-0 ${!isFirst ? '-mt-8 sm:-mt-10' : ''} ${theme.isLast ? 'min-h-dvh' : ''} max-h-dvh flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-4px_12px_rgba(15,23,42,0.1)] md:shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] overflow-hidden md:transition-colors ${theme.zClass} ${theme.shell}`}
       >
         <div className={`shrink-0 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isFirst ? 'pt-20 sm:pt-24' : 'pt-3.5'} pb-1 flex flex-col items-center justify-center gap-2.5`}>
           <span aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300/90" />
@@ -197,13 +183,13 @@ function ScrollSectionCard({ sectionKey, children, title }) {
             </h2>
           )}
         </div>
-        <div data-host-scroll tabIndex={-1} className="md:flex-1 md:min-h-0 md:overflow-y-auto w-full max-md:**:backdrop-filter-none!">
+        <div data-host-scroll tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto w-full max-md:**:backdrop-filter-none!">
           <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 ${theme.isLast ? 'pb-32 md:pb-80' : 'pb-44 md:pb-64'}`}>
             {children}
           </div>
         </div>
       </section>
-    </div>
+    </>
   );
 }
 
@@ -990,7 +976,7 @@ function UploadNavigation({
               type="button"
               disabled={isSubmitting}
               onClick={handleSubmit}
-              className="min-h-[48px] sm:min-h-[52px] px-7 sm:px-8 rounded-full bg-white text-black font-bold text-sm md:text-xs shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
+              className="min-h-[48px] sm:min-h-[52px] px-7 sm:px-8 rounded-full bg-white text-black font-extrabold text-[15px] sm:text-base md:text-sm tracking-tight shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
               style={{ backgroundColor: '#ffffff', color: '#000000' }}
             >
               {isSubmitting ? (
@@ -1000,12 +986,12 @@ function UploadNavigation({
                 </>
               ) : isEditing ? (
                 <>
-                  <Check className="w-4 h-4 stroke-[3]" />
+                  <Check className="w-4.5 h-4.5 stroke-[3]" />
                   <span>Update Listing</span>
                 </>
               ) : (
                 <>
-                  <Check className="w-4 h-4 stroke-[3]" />
+                  <Check className="w-4.5 h-4.5 stroke-[3]" />
                   <span>Request Upload</span>
                 </>
               )}

@@ -11,7 +11,6 @@ import {
 } from '../utils/bookingPayment';
 import { isBookingRequestExpired } from '../utils/dateUtils';
 import { Left } from '../components/navbar/Left';
-import { Right } from '../components/navbar/Right';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
 import { getOptimizedImageUrl } from '../utils/imageOptimizer';
 import { getSocket } from '../services/socket';
@@ -100,18 +99,33 @@ export function BookingDetailsPage({ onLoginClick }) {
     handleCancelBooking
   } = useBookingDetailsPage({ id, user, navigate, deleteBooking });
 
+  const step2Ref = useRef(null);
+  const step3Ref = useRef(null);
+  const lastScrolledStepRef = useRef(null);
+
+  useEffect(() => {
+    if (loading || !booking) return;
+    const stepKey = `${statusMeta.step}:${statusMeta.type}`;
+    if (lastScrolledStepRef.current === stepKey) return;
+
+    const targetRef =
+      statusMeta.step === 3
+        ? step3Ref
+        : statusMeta.step === 2
+        ? step2Ref
+        : null;
+
+    lastScrolledStepRef.current = stepKey;
+    if (!targetRef) return;
+
+    const timer = setTimeout(() => {
+      targetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [loading, booking, statusMeta.step, statusMeta.type]);
+
   if (loading) {
     return <DotGridWaveLoader />;
-  }
-
-  if (isPermanentlyTimedOut) {
-    return (
-      <div className="min-h-screen bg-[#ebedf0] flex items-center justify-center p-4">
-        <div className="text-center">
-          <h1 className="text-xl sm:text-2xl font-medium text-slate-800">Time Out</h1>
-        </div>
-      </div>
-    );
   }
 
   if (error || !booking) {
@@ -151,8 +165,8 @@ export function BookingDetailsPage({ onLoginClick }) {
   }
 
   return (
-    <div className="min-h-screen pt-[136px] sm:pt-[152px] pb-32 sm:pb-36 px-3 sm:px-6 lg:px-8 bg-[#ebedf0] text-slate-800 transition-colors relative">
-      {/* Navbar: Fixed Left (Back Button) & Right (Actions/Mobile Menu) */}
+    <div className="min-h-screen pt-[146px] sm:pt-[162px] pb-32 sm:pb-36 px-3 sm:px-6 lg:px-8 bg-[#ebedf0] text-slate-800 transition-colors relative">
+      {/* Navbar: Fixed Left (Back Button) */}
       <header className="relative w-full pointer-events-none select-none z-50">
         <Left
           propertyType={booking?.propertyType || stayData?.propertyType || stayData?.type || 'PG'}
@@ -174,7 +188,6 @@ export function BookingDetailsPage({ onLoginClick }) {
           </div>
         </div>
 
-        <Right onLoginClick={onLoginClick} />
       </header>
 
       {/* Fixed Top Header Bar & Stepper Console */}
@@ -187,8 +200,10 @@ export function BookingDetailsPage({ onLoginClick }) {
                 { num: 2, title: 'Payment' },
                 { num: 3, title: 'Completed' },
               ].map((step) => {
-                const isPast = statusMeta.step > step.num;
-                const isCurrent = statusMeta.step === step.num;
+                const isPast =
+                  statusMeta.step > step.num ||
+                  (statusMeta.type === 'completed' && step.num === 3);
+                const isCurrent = !isPast && statusMeta.step === step.num;
                 const isFailed =
                   (statusMeta.type === 'rejected' || statusMeta.type === 'expired' || statusMeta.type === 'cancelled') &&
                   isCurrent;
@@ -232,7 +247,9 @@ export function BookingDetailsPage({ onLoginClick }) {
       {/* Scrollable Body Content */}
       <div className="max-w-4xl mx-auto space-y-6 px-2 sm:px-0">
         {/* Step 1. Requested */}
-        <div className="w-full space-y-4 bg-transparent">
+        <div className="w-full space-y-4 pt-2 bg-transparent">
+          <hr className="border-black border-t" />
+
           <span className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider block px-1">
             # Step 1. Requested
           </span>
@@ -418,36 +435,48 @@ export function BookingDetailsPage({ onLoginClick }) {
         </div>
 
         {/* Step 2. Payment Section */}
-        <BookingPaymentSection
-          booking={booking}
-          upiDetails={upiDetails}
-          statusMeta={statusMeta}
-          isPermanentlyTimedOut={isPermanentlyTimedOut}
-          isMaxAttemptsExceeded={isMaxAttemptsExceeded}
-          countdownSec={countdownSec}
-          totalAmount={totalAmount}
-          payableNow={payableNow}
-          balanceAfterPayment={balanceAfterPayment}
-          paymentMode={paymentMode}
-          onSelectPaymentMode={handleSelectPaymentMode}
-          isSwitchingPaymentMode={isSwitchingPaymentMode}
-          recipientUpiId={recipientUpiId}
-          recipientPayee={recipientPayee}
-          copiedUpi={copiedUpi}
-          onCopyUpi={handleCopyUpi}
-          transactionRef={transactionRef}
-          setTransactionRef={setTransactionRef}
-          receiptImage={receiptImage}
-          setReceiptImage={setReceiptImage}
-          setReceiptPreview={setReceiptPreview}
-          isSubmittingPayment={isSubmittingPayment}
-          onSubmitPayment={handleSubmitPayment}
-          onReceiptFileChange={handleReceiptFileChange}
-        />
+        <div
+          ref={step2Ref}
+          className={`w-full scroll-mt-[146px] sm:scroll-mt-[162px] ${
+            statusMeta.step === 2 ? 'min-h-[calc(100dvh-146px)] sm:min-h-[calc(100dvh-162px)]' : ''
+          }`}
+        >
+          <BookingPaymentSection
+            booking={booking}
+            upiDetails={upiDetails}
+            statusMeta={statusMeta}
+            isPermanentlyTimedOut={isPermanentlyTimedOut}
+            isMaxAttemptsExceeded={isMaxAttemptsExceeded}
+            countdownSec={countdownSec}
+            totalAmount={totalAmount}
+            payableNow={payableNow}
+            balanceAfterPayment={balanceAfterPayment}
+            paymentMode={paymentMode}
+            onSelectPaymentMode={handleSelectPaymentMode}
+            isSwitchingPaymentMode={isSwitchingPaymentMode}
+            recipientUpiId={recipientUpiId}
+            recipientPayee={recipientPayee}
+            copiedUpi={copiedUpi}
+            onCopyUpi={handleCopyUpi}
+            transactionRef={transactionRef}
+            setTransactionRef={setTransactionRef}
+            receiptImage={receiptImage}
+            setReceiptImage={setReceiptImage}
+            setReceiptPreview={setReceiptPreview}
+            isSubmittingPayment={isSubmittingPayment}
+            onSubmitPayment={handleSubmitPayment}
+            onReceiptFileChange={handleReceiptFileChange}
+          />
+        </div>
 
         {/* Step 3. Entry Pass Section */}
         {statusMeta.type === 'confirmed' && (
-          <div className="w-full space-y-4 pt-2">
+          <div
+            ref={step3Ref}
+            className={`w-full space-y-4 pt-2 scroll-mt-[146px] sm:scroll-mt-[162px] ${
+              statusMeta.step === 3 ? 'min-h-[calc(100dvh-146px)] sm:min-h-[calc(100dvh-162px)]' : ''
+            }`}
+          >
             <hr className="border-black border-t" />
 
             <span className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider block px-1">
@@ -458,9 +487,14 @@ export function BookingDetailsPage({ onLoginClick }) {
               <div>
                 <h3 className="text-lg sm:text-xl font-black text-[#1f1b16]">Reservation Confirmed</h3>
                 {displayCheckInCode && (
-                  <p className="text-xs sm:text-sm font-semibold text-emerald-800 mt-0.5">
-                    Entry Code: <span className="font-mono font-black tracking-wider text-base">{formatEntryPassCode(displayCheckInCode)}</span>
-                  </p>
+                  <div className="mt-2 flex flex-col gap-0.5">
+                    <span className="text-sm sm:text-base font-bold text-emerald-800">
+                      Entry Code:
+                    </span>
+                    <span className="font-mono font-black tracking-wider text-[32px] sm:text-4xl text-emerald-800 leading-tight select-all">
+                      {formatEntryPassCode(displayCheckInCode)}
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -572,8 +606,8 @@ export function BookingDetailsPage({ onLoginClick }) {
           <div className="w-full space-y-3 pt-2">
             <hr className="border-black border-t" />
 
-            <span className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider block px-1">
-              # Monthly Payment History
+            <span className="text-sm sm:text-base font-bold text-slate-600 uppercase tracking-wider block text-center px-1">
+              Payment History
             </span>
 
             <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs overflow-hidden divide-y divide-slate-100">

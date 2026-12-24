@@ -73,7 +73,7 @@ export function buildUpiPaymentUri({ upiId, payeeName, amount, bookingRef }) {
   const cleanAmount = Number(amount || 0).toFixed(2);
   const cleanNote = String(bookingRef || 'Room Reservation').trim().slice(0, 40);
 
-  return `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(cleanName)}&am=${encodeURIComponent(cleanAmount)}&cu=INR&tn=${encodeURIComponent(cleanNote)}`;
+  return `upi://pay?pa=${encodeURIComponent(cleanUpi).replace(/%40/g, '@')}&pn=${encodeURIComponent(cleanName)}&am=${encodeURIComponent(cleanAmount)}&cu=INR&tn=${encodeURIComponent(cleanNote)}`;
 }
 
 // @desc    Get booking-specific host UPI payment details and scannable QR code

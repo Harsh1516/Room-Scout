@@ -373,25 +373,25 @@ export function ResidentIdPassModal({
  </form>
  ) : (
  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-0 custom-scrollbar bg-white">
- <div className="flex items-center justify-center w-full text-[15px] leading-tight font-semibold text-slate-500 text-center">
- <span className="font-medium text-[15px] text-slate-600 truncate">
+ <div className="flex items-center justify-center w-full text-xs sm:text-[13px] leading-tight font-semibold text-slate-500 text-center">
+ <span className="font-medium text-xs sm:text-[13px] text-slate-600 truncate">
  {roomDisplay}{roomTypeDisplay ? ` • ${roomTypeDisplay}` : ''}
  </span>
  </div>
 
  {/* Occupant Header Card */}
- <div className="p-3.5 rounded-2xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5">
+ <div className="p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5">
  <div className="min-w-0">
- <h4 className="text-[17px] sm:text-[18px] font-bold text-[#1f1b16] truncate leading-snug">
+ <h4 className="text-[15px] sm:text-base font-bold text-[#1f1b16] truncate leading-snug">
  {selectedOccupantForModal.name || 'Guest'}
  </h4>
  {cleanEmail && (
- <span className="text-[15px] text-slate-500 block truncate mt-0.5">
+ <span className="text-xs sm:text-[13px] text-slate-500 block truncate mt-0.5">
  {cleanEmail}
  </span>
  )}
  </div>
- <span className={`text-[15px] font-semibold whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${
+ <span className={`text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full ${
  isOnline ? 'bg-purple-50 text-purple-700 border border-purple-200/80' : 'bg-amber-50 text-[#9c6644] border border-amber-200/80'
  }`}>
  {isOnline ? 'Online' : 'Offline'}
@@ -399,18 +399,18 @@ export function ResidentIdPassModal({
  </div>
 
  {/* Details Grid */}
- <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-[15px]">
+ <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-[13px]">
  <div>
- <span className="text-[13px] font-bold uppercase tracking-wider text-slate-400 block">
+ <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
  Mobile Number
  </span>
- <span className="font-semibold text-[#1f1b16] mt-0.5 block text-[15px]">
+ <span className="font-semibold text-[#1f1b16] mt-0.5 block text-[13px] sm:text-sm">
  {selectedOccupantForModal.phone ? `+91 ${selectedOccupantForModal.phone.replace(/\D/g, '').slice(-10)}` : 'N/A'}
  </span>
  </div>
 
  <div>
- <span className="text-[13px] font-bold uppercase tracking-wider text-slate-400 block">
+ <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
  Aadhar Proof
  </span>
  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -419,19 +419,19 @@ export function ResidentIdPassModal({
  type="button"
  disabled={isLoadingAadharPhoto}
  onClick={() => openForRecord(selectedOccupantForModal)}
- className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+ className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
  title="Open uploaded Aadhar photo"
  >
  {isLoadingAadharPhoto ? (
  <span className="w-3.5 h-3.5 border-[1.5px] border-blue-200 border-t-blue-600 rounded-full animate-spin shrink-0" />
  ) : (
- <ImageIcon className="w-4 h-4 shrink-0" />
+ <ImageIcon className="w-3.5 h-3.5 shrink-0" />
  )}
  <span>View Photo</span>
- <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+ <ExternalLink className="w-3 h-3 shrink-0" />
  </button>
  ) : (
- <span className="font-medium text-slate-500 text-[15px]">
+ <span className="font-medium text-slate-500 text-[13px] sm:text-sm">
  No photo uploaded
  </span>
  )}
@@ -439,20 +439,20 @@ export function ResidentIdPassModal({
  </div>
 
  <div>
- <span className="text-[13px] font-bold uppercase tracking-wider text-slate-400 block">
+ <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
  Person Count
  </span>
- <span className="font-semibold text-[#1f1b16] mt-0.5 block text-[15px]">
+ <span className="font-semibold text-[#1f1b16] mt-0.5 block text-[13px] sm:text-sm">
  {selectedOccupantForModal.personCount || 1} Person{(Number(selectedOccupantForModal.personCount) || 1) > 1 ? 's' : ''}
  </span>
  </div>
 
  <div>
- <span className="text-[13px] font-bold uppercase tracking-wider text-slate-400 block">
+ <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
  {amountFieldLabel}
  </span>
  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
- <span className={`text-[21px] sm:text-[23px] font-extrabold tracking-tight tabular-nums leading-none block ${amountTextColor}`}>
+ <span className={`text-lg sm:text-xl font-extrabold tracking-tight tabular-nums leading-none block ${amountTextColor}`}>
  {`₹${(isUpiVerificationPending
  ? Number(selectedOccupantForModal.upiPayment?.expectedAmount || occTotalTariff)
  : isAdvanceBooking
@@ -497,12 +497,12 @@ export function ResidentIdPassModal({
 
  {/* Booked Duration Info */}
  {(bookedSummaryText || modalStayInfo) && (
- <div className="p-3.5 rounded-2xl bg-slate-100/90 border border-slate-200/90 shadow-2xs">
+ <div className="p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 shadow-2xs">
  <div className="flex items-center justify-between gap-3">
- <span className="text-[13px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
+ <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
  Booked:
  </span>
- <span className="text-[15px] font-semibold text-[#1f1b16] text-right">
+ <span className="text-[13px] sm:text-sm font-semibold text-[#1f1b16] text-right">
  {bookedSummaryText}
  </span>
  </div>
@@ -515,12 +515,12 @@ export function ResidentIdPassModal({
    if (!paymentLedger || paymentLedger.length === 0) return null;
    const nightlyDurationLabel = computeDuration(selectedOccupantForModal) || '1 Night';
    return (
-     <div className="p-3.5 rounded-2xl bg-slate-100/90 border border-slate-200/90 space-y-2 shadow-2xs">
+     <div className="p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 space-y-2 shadow-2xs">
        <div className="flex items-center justify-between">
-         <span className="text-[13px] font-bold text-slate-400 uppercase tracking-wider">
+         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
            Payment Records
          </span>
-         <span className="text-[15px] font-semibold text-slate-500">
+         <span className="text-xs sm:text-[13px] font-semibold text-slate-500">
            {isMonthlyOcc
              ? `${paymentLedger.length} ${paymentLedger.length === 1 ? 'Month' : 'Months'}`
              : nightlyDurationLabel}
@@ -530,7 +530,7 @@ export function ResidentIdPassModal({
          {paymentLedger.map((entry, idx) => (
            <div
              key={`${entry.monthKey || idx}-${entry.transactionRef || idx}`}
-             className="px-3 py-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2 text-[15px]"
+             className="px-3 py-2 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2 text-[13px]"
            >
              <div className="min-w-0">
                <div className="flex items-center gap-1.5 flex-wrap font-semibold text-[#1f1b16]">
@@ -544,12 +544,12 @@ export function ResidentIdPassModal({
                  )}
                </div>
                {entry.transactionRef && (
-                 <span className="text-[13px] font-mono text-slate-400 block mt-0.5">
+                 <span className="text-[11px] font-mono text-slate-400 block mt-0.5">
                    UTR: {formatUtrNumber(entry.transactionRef)}
                  </span>
                )}
              </div>
-             <span className="font-mono text-[21px] sm:text-[23px] font-extrabold text-emerald-700 tracking-tight tabular-nums leading-none shrink-0">
+             <span className="font-mono text-base sm:text-lg font-extrabold text-emerald-700 tracking-tight tabular-nums leading-none shrink-0">
                ₹{Number(entry.amount || 0).toLocaleString('en-IN')}
              </span>
            </div>
@@ -559,15 +559,15 @@ export function ResidentIdPassModal({
    );
  })()}
 
- {/* Modal Actions (matching GuestDetailsCard button size) */}
- <div className="pt-3.5 border-t border-slate-100">
+ {/* Modal Actions */}
+ <div className="pt-3 border-t border-slate-100">
  {confirmModalDelete ? (
  <div className="grid grid-cols-2 gap-2.5">
  <button
  type="button"
  disabled={isUpdatingSlot}
  onClick={() => setConfirmModalDelete(false)}
- className="min-h-[48px] px-4 rounded-full border border-slate-200 bg-white text-slate-700 text-[15px] font-semibold cursor-pointer shadow-2xs hover:bg-[#f7f4ee] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+ className="min-h-[42px] sm:min-h-[44px] px-4 rounded-full border border-slate-200 bg-white text-slate-700 text-[13px] sm:text-sm font-semibold cursor-pointer shadow-2xs hover:bg-[#f7f4ee] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
  >
  Cancel
  </button>
@@ -575,7 +575,7 @@ export function ResidentIdPassModal({
  type="button"
  disabled={isUpdatingSlot}
  onClick={() => handleRemoveOccupant(selectedOccupantForModal)}
- className="min-h-[48px] px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:bg-rose-600/80 text-white text-[15px] font-semibold cursor-pointer shadow-md disabled:cursor-not-allowed flex items-center justify-center gap-1.5 transition-all active:scale-95"
+ className="min-h-[42px] sm:min-h-[44px] px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:bg-rose-600/80 text-white text-[13px] sm:text-sm font-semibold cursor-pointer shadow-md disabled:cursor-not-allowed flex items-center justify-center gap-1.5 transition-all active:scale-95"
  >
  {isUpdatingSlot ? (
  <>
@@ -596,7 +596,7 @@ export function ResidentIdPassModal({
  type="button"
  disabled={isUpdatingSlot}
  onClick={() => setConfirmModalDelete(true)}
- className="min-h-[48px] px-3 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[15px] font-semibold cursor-pointer transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
+ className="min-h-[42px] sm:min-h-[44px] px-3 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[13px] sm:text-sm font-semibold cursor-pointer transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
  >
  Remove
  </button>
@@ -604,10 +604,10 @@ export function ResidentIdPassModal({
  {cleanPhoneDigits.length === 10 ? (
  <a
  href={`tel:+91${cleanPhoneDigits}`}
- className="min-h-[48px] px-3 rounded-full border border-slate-200 bg-white text-slate-800 hover:bg-[#f7f4ee] text-[15px] font-semibold cursor-pointer transition-all shadow-2xs flex items-center justify-center gap-1.5 active:scale-95 select-none whitespace-nowrap"
+ className="min-h-[42px] sm:min-h-[44px] px-3 rounded-full border border-slate-200 bg-white text-slate-800 hover:bg-[#f7f4ee] text-[13px] sm:text-sm font-semibold cursor-pointer transition-all shadow-2xs flex items-center justify-center gap-1.5 active:scale-95 select-none whitespace-nowrap"
  title={`Call +91 ${cleanPhoneDigits}`}
  >
- <svg className="w-4 h-4 text-emerald-600 fill-current shrink-0" viewBox="0 0 24 24">
+ <svg className="w-3.5 h-3.5 text-emerald-600 fill-current shrink-0" viewBox="0 0 24 24">
  <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
  </svg>
  <span>Call</span>
@@ -616,10 +616,10 @@ export function ResidentIdPassModal({
  <button
  type="button"
  disabled
- className="min-h-[48px] px-3 rounded-full border border-slate-200 bg-slate-100 text-slate-400 text-[15px] font-semibold cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap"
+ className="min-h-[42px] sm:min-h-[44px] px-3 rounded-full border border-slate-200 bg-slate-100 text-slate-400 text-[13px] sm:text-sm font-semibold cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap"
  title="No mobile number available"
  >
- <svg className="w-4 h-4 opacity-40 fill-current shrink-0" viewBox="0 0 24 24">
+ <svg className="w-3.5 h-3.5 opacity-40 fill-current shrink-0" viewBox="0 0 24 24">
  <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
  </svg>
  <span>Call</span>
@@ -630,7 +630,7 @@ export function ResidentIdPassModal({
  type="button"
  disabled={isUpdatingSlot}
  onClick={handleStartEditFromModal}
- className="min-h-[48px] px-3 rounded-full bg-[#0f766e] hover:bg-emerald-500 text-white text-[15px] font-semibold cursor-pointer shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
+ className="min-h-[42px] sm:min-h-[44px] px-3 rounded-full bg-[#0f766e] hover:bg-emerald-500 text-white text-[13px] sm:text-sm font-semibold cursor-pointer shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
  >
  Edit
  </button>

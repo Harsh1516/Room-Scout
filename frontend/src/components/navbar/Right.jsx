@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Receipt } from 'lucide-react';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBookings } from '../../context/BookingsContext';
 import { useAuth } from '../../context/AuthContext';
@@ -111,8 +112,12 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
     }
   }, [isLoggedIn, location.search, fetchManagerRequests]);
 
+  const navigate = useNavigate();
   const pendingReqCount = managerRequests.filter((r) => r.status === 'PENDING').length;
   const totalReqBadge = pendingReqCount;
+  const completedBookingsCount = bookings.filter(
+    (b) => String(b?.status || '').toUpperCase() === 'CHECKED_OUT'
+  ).length;
 
   useEffect(() => {
     const handleAuthLogout = () => setMobileMenuOpen(false);
@@ -199,6 +204,22 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  {(bookingsCount ?? bookings.length) > 0 && (
  <span className="absolute -top-1 -right-1 px-1.5 min-w-4.5 h-4.5 rounded-full bg-[#0f766e] text-white font-medium text-[10px] flex items-center justify-center shadow-xs border-2 border-white animate-in fade-in zoom-in duration-150">
  {bookingsCount ?? bookings.length}
+ </span>
+ )}
+ </button>
+
+ {/* 2b. Payment History Button (Desktop) */}
+ <button
+ type="button"
+ onClick={() => navigate('/payment-history')}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full bg-white/50 hover:bg-white/70 text-blue-600 border border-white/65 shadow-sm flex items-center justify-center transition-colors cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
+ title="Payment History"
+ aria-label="Open Payment History"
+ >
+ <Receipt className="w-5.5 h-5.5 sm:w-6 sm:h-6 text-blue-600" />
+ {completedBookingsCount > 0 && (
+ <span className="absolute -top-1 -right-1 px-1.5 min-w-4.5 h-4.5 rounded-full bg-blue-600 text-white font-medium text-[10px] flex items-center justify-center shadow-xs border-2 border-white animate-in fade-in zoom-in duration-150">
+ {completedBookingsCount}
  </span>
  )}
  </button>
@@ -407,6 +428,25 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  {(bookingsCount ?? bookings.length) > 0 && (
  <span className="absolute -top-1 -right-1 px-1 min-w-5 h-5 rounded-full bg-[#0f766e] text-white font-medium text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
  {bookingsCount ?? bookings.length}
+ </span>
+ )}
+ </button>
+
+ {/* 4. Payment History Button (Mobile) */}
+ <button
+ type="button"
+ onClick={() => {
+ setMobileMenuOpen(false);
+ navigate('/payment-history');
+ }}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full bg-blue-50 text-blue-600 border border-blue-200/80 shadow-xs flex items-center justify-center transition-none cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0"
+ title="Payment History"
+ aria-label="Open Payment History"
+ >
+ <Receipt className="w-6.5 h-6.5 sm:w-7 sm:h-7 text-blue-600" />
+ {completedBookingsCount > 0 && (
+ <span className="absolute -top-1 -right-1 px-1 min-w-5 h-5 rounded-full bg-blue-600 text-white font-medium text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
+ {completedBookingsCount}
  </span>
  )}
  </button>

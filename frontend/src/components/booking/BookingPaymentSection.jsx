@@ -1,8 +1,9 @@
-import { Smartphone, ExternalLink, Copy, Check } from 'lucide-react';
+import { useState } from 'react';
+import { Smartphone, ExternalLink, Copy, Check, ChevronDown, X } from 'lucide-react';
 import { formatCountdown, buildUpiPaymentUri } from '../../utils/bookingPayment';
 import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
 import { getRemainingBalance } from '../../utils/guestFilters';
-import { SplitPaymentModeSelector } from './SplitPaymentModeSelector';
+import { InstantDialog } from '../common/InstantDialog';
 
 export function BookingPaymentSection({
   booking,
@@ -32,7 +33,24 @@ export function BookingPaymentSection({
 }) {
   const amountDueNow = Number(payableNow ?? totalAmount ?? 0);
   const restDueAtCheckIn = Number(balanceAfterPayment ?? Math.max(0, totalAmount - amountDueNow));
-  const isAdvanceSelected = paymentMode === 'ADVANCE_500' && totalAmount > 500;
+  const canSplitAdvance = Number(totalAmount || 0) > 500;
+  const isAdvanceSelected = paymentMode === 'ADVANCE_500' && canSplitAdvance;
+  const [showMethodMenu, setShowMethodMenu] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [showUtrGuide, setShowUtrGuide] = useState(false);
+  const [utrAppTab, setUtrAppTab] = useState('gpay');
+  const [hasSelectedMethod, setHasSelectedMethod] = useState(
+    () => !canSplitAdvance || statusMeta.type === 'upi_rejected'
+  );
+
+  const handleChooseMethod = async (mode) => {
+    setShowMethodMenu(false);
+    setHasSelectedMethod(true);
+    setShowQrModal(true);
+    if (mode !== paymentMode && typeof onSelectPaymentMode === 'function') {
+      await onSelectPaymentMode(mode);
+    }
+  };
   const submittedExpectedAmt = Number(
     booking?.upiPayment?.expectedAmount || upiDetails?.expectedAmount || amountDueNow
   );
@@ -40,16 +58,14 @@ export function BookingPaymentSection({
     Number(booking?.paidAmount || 0) > 0 ? Number(booking.paidAmount) : Number(totalAmount || 0);
   const verifiedRemainingDue = getRemainingBalance(booking);
 
-  const upiIntentUrl =
-    upiDetails?.upiUri ||
-    (recipientUpiId
-      ? buildUpiPaymentUri({
-          upiId: recipientUpiId,
-          payeeName: recipientPayee,
-          amount: amountDueNow,
-          bookingRef: booking?.bookingReferenceId || booking?._id,
-        })
-      : '');
+  const upiIntentUrl = recipientUpiId
+    ? buildUpiPaymentUri({
+        upiId: recipientUpiId,
+        payeeName: recipientPayee,
+        amount: amountDueNow,
+        bookingRef: booking?.bookingReferenceId || booking?._id,
+      })
+    : upiDetails?.upiUri || '';
 
   if (statusMeta.step < 2) return null;
 
@@ -135,142 +151,224 @@ export function BookingPaymentSection({
         </div>
       )}
 
-      {/* Active Payment Box (QR + UTR Input Form) */}
-      {(statusMeta.type === 'awaiting_payment' || (statusMeta.type === 'upi_rejected' && !isMaxAttemptsExceeded)) && (
-        <div className="rounded-[28px] border border-slate-200/90 bg-white p-5 sm:p-7 space-y-6 shadow-[0_18px_50px_-15px_rgba(15,23,42,0.12)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-            <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-                # Step 2 · Payment
-              </span>
-              <h3 className="text-xl sm:text-2xl font-black text-[#1f1b16] mt-2 tracking-tight">
-                Pay Host via UPI
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-                Scan the QR code, open your UPI app directly, or copy the UPI ID below.
-              </p>
-            </div>
-
-            {countdownSec !== null && countdownSec > 0 && (
-              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50/70 border border-amber-200/80 text-amber-900 shadow-2xs shrink-0">
-                <svg className="w-4 h-4 animate-spin text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      {/* Active Payment Box (Timer -> Method Button -> Unified QR Card -> UTR Form) */}
+      {!isPermanentlyTimedOut && (statusMeta.type === 'awaiting_payment' || (statusMeta.type === 'upi_rejected' && !isMaxAttemptsExceeded)) && (
+        <div className="rounded-[28px] border border-slate-200/90 bg-white p-5 sm:p-6 space-y-4 shadow-[0_18px_50px_-15px_rgba(15,23,42,0.12)]">
+          {countdownSec !== null && countdownSec > 0 && (
+            <div className="flex items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50/70 border border-amber-200/80 text-amber-900 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <svg className="w-4.5 h-4.5 animate-spin text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
-                <div className="text-left">
-                  <span className="text-[10px] block font-bold uppercase tracking-wider text-amber-600">Time to Pay</span>
-                  <span className="font-mono text-sm font-black tabular-nums">{formatCountdown(countdownSec)}</span>
-                </div>
+                <span className="text-[13px] sm:text-sm font-bold uppercase tracking-wider text-amber-700">Time to Pay</span>
               </div>
-            )}
-          </div>
-
-          {/* Pay Full Amount vs Pay ₹500 Advance Option */}
-          <SplitPaymentModeSelector
-            totalAmount={totalAmount}
-            paymentMode={paymentMode}
-            onSelectMode={onSelectPaymentMode}
-            disabled={isSubmittingPayment}
-            isSwitching={isSwitchingPaymentMode}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6 items-center p-4 sm:p-6 rounded-3xl bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 border border-slate-200/80">
-            <div className="flex flex-col items-center text-center p-2">
-              {upiDetails?.qrCodeDataUrl ? (
-                <div className="p-3.5 bg-white rounded-3xl shadow-md ring-1 ring-slate-200/80">
-                  <img
-                    decoding="async"
-                    loading="lazy"
-                    src={upiDetails.qrCodeDataUrl}
-                    alt="Scan Host UPI QR Code to Pay"
-                    className="w-44 h-44 sm:w-52 sm:h-52 object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="w-44 h-44 sm:w-52 sm:h-52 rounded-3xl bg-slate-100 border border-dashed border-slate-300 flex flex-col items-center justify-center p-4 text-center">
-                  <svg className="w-10 h-10 text-slate-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-                  </svg>
-                  <span className="text-xs text-slate-500 font-semibold">QR Code Unavailable</span>
-                  <span className="text-[11px] text-slate-400 mt-1">Please use the UPI ID below to pay directly</span>
-                </div>
-              )}
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-3">
-                Scan with any UPI App
-              </span>
-              <span className="text-xs text-slate-400 font-medium">GPay • PhonePe • Paytm • BHIM</span>
+              <span className="font-mono text-base sm:text-lg font-black tabular-nums">{formatCountdown(countdownSec)}</span>
             </div>
+          )}
 
-            <div className="space-y-3.5">
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  {isAdvanceSelected ? 'Advance Amount to Pay Now' : 'Total Amount to Pay'}
-                </span>
-                <div className="flex items-baseline gap-2.5 flex-wrap mt-1">
-                  <div className="text-3xl sm:text-4xl font-black text-emerald-600 tabular-nums tracking-tight">
-                    ₹{amountDueNow.toLocaleString('en-IN')}
-                  </div>
-                  {isAdvanceSelected && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      ₹500 Advance
-                    </span>
-                  )}
+          {/* Method Button + Centered Instant Dialog */}
+          <button
+            type="button"
+            disabled={isSubmittingPayment || isSwitchingPaymentMode}
+            onClick={() => (canSplitAdvance ? setShowMethodMenu(true) : setShowQrModal(true))}
+            className="w-full min-h-[50px] px-4 py-3 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-slate-50/80 hover:bg-slate-100/80 flex items-center justify-between gap-3 transition-all cursor-pointer active:scale-[0.99] disabled:opacity-60"
+          >
+            <span className="text-[15px] sm:text-base font-bold text-[#1f1b16] truncate">
+              {!canSplitAdvance
+                ? `Pay ₹${Number(totalAmount || 0).toLocaleString('en-IN')} via UPI`
+                : !hasSelectedMethod
+                ? 'Select payment method'
+                : isAdvanceSelected
+                ? 'Pay ₹500 Advance Now'
+                : 'Pay Full Money'}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {isSwitchingPaymentMode && (
+                <span className="w-4 h-4 rounded-full border-2 border-teal-200 border-t-teal-700 animate-spin" />
+              )}
+              <ChevronDown className="w-4.5 h-4.5 text-slate-600" />
+            </div>
+          </button>
+
+          {canSplitAdvance && showMethodMenu && (
+            <InstantDialog
+              label="Select Payment Method"
+              busy={isSubmittingPayment || isSwitchingPaymentMode}
+              onDismiss={() => setShowMethodMenu(false)}
+              backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+              className="w-[calc(100%-2rem)] max-w-[380px] sm:max-w-[400px]"
+            >
+              <div className="w-full rounded-[28px] border border-slate-200/90 bg-white text-[#1f1b16] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] overflow-hidden select-none">
+                <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100">
+                  <h3 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+                    Select Payment Method
+                  </h3>
                 </div>
-                {isAdvanceSelected && restDueAtCheckIn > 0 && (
-                  <p className="text-xs font-semibold text-amber-700 mt-1.5">
-                    Pay rest ₹{restDueAtCheckIn.toLocaleString('en-IN')} at property during check-in (Total: ₹{totalAmount.toLocaleString('en-IN')})
-                  </p>
-                )}
-              </div>
 
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Payee Name</span>
-                <div className="text-sm font-bold text-[#1f1b16] truncate">{recipientPayee}</div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Host UPI ID</span>
+                <div className="p-4 sm:p-5 space-y-3">
                   <button
                     type="button"
-                    onClick={onCopyUpi}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-700 cursor-pointer active:scale-95 transition-all"
+                    disabled={isSubmittingPayment || isSwitchingPaymentMode}
+                    onClick={() => handleChooseMethod('FULL')}
+                    className={`w-full text-left p-4 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.99] disabled:opacity-60 ${
+                      hasSelectedMethod && !isAdvanceSelected
+                        ? 'border-[#1f1b16] bg-[#1f1b16]/[0.04] shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
                   >
-                    {copiedUpi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedUpi ? 'Copied!' : 'Copy'}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[15px] font-bold text-[#1f1b16]">Pay Full Money</span>
+                      <span className="text-lg font-black text-emerald-700 font-mono">
+                        ₹{Number(totalAmount || 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 font-medium mt-1">
+                      One-time complete payment • ₹0 due later
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSubmittingPayment || isSwitchingPaymentMode}
+                    onClick={() => handleChooseMethod('ADVANCE_500')}
+                    className={`w-full text-left p-4 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.99] disabled:opacity-60 ${
+                      hasSelectedMethod && isAdvanceSelected
+                        ? 'border-emerald-600 bg-emerald-50/70 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[15px] font-bold text-[#1f1b16] truncate">
+                          Pay ₹500 Advance Now
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shrink-0">
+                          Advance
+                        </span>
+                      </div>
+                      <span className="text-lg font-black text-emerald-700 font-mono shrink-0">₹500</span>
+                    </div>
+                    <p className="text-xs text-slate-600 font-medium mt-1">
+                      Pay rest ₹{Math.max(0, Number(totalAmount || 0) - 500).toLocaleString('en-IN')} at check-in
+                    </p>
                   </button>
                 </div>
-                <div className="font-mono text-sm font-black text-[#1f1b16] break-all select-all">
-                  {recipientUpiId || 'UPI ID not provided by host'}
+              </div>
+            </InstantDialog>
+          )}
+
+          {showQrModal && (
+            <InstantDialog
+              label="UPI Payment QR"
+              onDismiss={() => setShowQrModal(false)}
+              backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+              className="w-[calc(100%-2rem)] max-w-[380px] sm:max-w-[400px]"
+            >
+              <div className="w-full rounded-[28px] border border-slate-200/90 bg-white text-[#1f1b16] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] overflow-hidden select-none">
+                <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100">
+                  <h3 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+                    Scan &amp; Pay
+                  </h3>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  {/* Unified QR Card: Payee Name & UPI ID above QR, Price below QR */}
+                  <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 border border-slate-200/80 flex flex-col items-center text-center space-y-3.5">
+                    {/* Above QR: Payee Name + Host UPI ID */}
+                    <div className="w-full space-y-2 border-b border-slate-200/70 pb-3.5">
+                      <div className="text-base sm:text-lg font-extrabold text-[#1f1b16] truncate">
+                        {recipientPayee}
+                      </div>
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <span className="font-mono text-sm sm:text-[15px] font-bold text-slate-700 break-all select-all">
+                          {recipientUpiId || 'UPI ID not provided by host'}
+                        </span>
+                        {recipientUpiId && (
+                          <button
+                            type="button"
+                            onClick={onCopyUpi}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-700 cursor-pointer active:scale-95 transition-all shrink-0"
+                          >
+                            {copiedUpi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedUpi ? 'Copied!' : 'Copy'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Center: QR Code */}
+                    {isSwitchingPaymentMode ? (
+                      <div className="w-44 h-44 sm:w-48 sm:h-48 rounded-3xl bg-white border border-slate-200/80 flex flex-col items-center justify-center gap-2.5">
+                        <span className="w-7 h-7 rounded-full border-[3px] border-emerald-200 border-t-emerald-600 animate-spin" />
+                        <span className="text-xs font-semibold text-slate-500">Updating QR...</span>
+                      </div>
+                    ) : upiDetails?.qrCodeDataUrl ? (
+                      <div className="p-3 bg-white rounded-3xl shadow-md ring-1 ring-slate-200/80">
+                        <img
+                          decoding="async"
+                          loading="lazy"
+                          src={upiDetails.qrCodeDataUrl}
+                          alt="Scan Host UPI QR Code to Pay"
+                          className="w-44 h-44 sm:w-48 sm:h-48 object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-44 h-44 sm:w-48 sm:h-48 rounded-3xl bg-slate-100 border border-dashed border-slate-300 flex flex-col items-center justify-center p-4 text-center">
+                        <span className="text-xs text-slate-500 font-semibold">QR Code Unavailable</span>
+                        <span className="text-[11px] text-slate-400 mt-1">Use the UPI ID above to pay directly</span>
+                      </div>
+                    )}
+
+                    {/* Below QR: Price */}
+                    <div className="w-full border-t border-slate-200/70 pt-3 space-y-1">
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <span className="text-3xl font-black text-emerald-600 tabular-nums tracking-tight">
+                          ₹{amountDueNow.toLocaleString('en-IN')}
+                        </span>
+                        {isAdvanceSelected && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            Advance
+                          </span>
+                        )}
+                      </div>
+                      {isAdvanceSelected && restDueAtCheckIn > 0 && (
+                        <p className="text-xs font-semibold text-amber-700">
+                          Rest ₹{restDueAtCheckIn.toLocaleString('en-IN')} due at check-in
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bottom: Wrapped Real Pay Now Button */}
+                  {upiIntentUrl && (
+                    <div className="flex justify-center pt-1">
+                      <a
+                        href={isSwitchingPaymentMode ? undefined : upiIntentUrl}
+                        aria-disabled={isSwitchingPaymentMode}
+                        onClick={(e) => {
+                          if (isSwitchingPaymentMode) e.preventDefault();
+                        }}
+                        className={`w-fit min-h-[50px] py-3 px-9 rounded-full font-extrabold text-base text-white bg-gradient-to-b from-[#10b981] to-[#047857] hover:from-[#059669] hover:to-[#065f46] shadow-[0_10px_24px_-6px_rgba(5,150,105,0.5),0_2px_6px_rgba(0,0,0,0.12)] ring-1 ring-inset ring-white/30 transition-all active:scale-95 flex items-center justify-center gap-2.5 ${
+                          isSwitchingPaymentMode ? 'opacity-60 pointer-events-none' : ''
+                        }`}
+                      >
+                        <Smartphone className="w-5 h-5 shrink-0" />
+                        <span>Pay Now</span>
+                        <ExternalLink className="w-4 h-4 opacity-90 shrink-0" />
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* Open UPI App CTA Button (above UTR field) */}
-          {upiIntentUrl && (
-            <div className="space-y-2.5">
-              <a
-                href={upiIntentUrl}
-                className="w-full min-h-[48px] py-3 px-6 rounded-2xl font-bold text-sm sm:text-base text-white bg-gradient-to-r from-[#0f766e] to-emerald-600 hover:from-[#0d655e] hover:to-emerald-700 shadow-md shadow-emerald-900/15 transition-all active:scale-[0.99] flex items-center justify-center gap-2.5"
-              >
-                <Smartphone className="w-4 h-4 shrink-0" />
-                <span>Open App</span>
-                <ExternalLink className="w-4 h-4 opacity-85 shrink-0" />
-              </a>
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                <div className="h-px flex-1 bg-slate-200/80" />
-                <span>After paying, enter your 12-digit UTR below</span>
-                <div className="h-px flex-1 bg-slate-200/80" />
-              </div>
-            </div>
+            </InstantDialog>
           )}
 
           {/* Submission Form for 12-digit UTR */}
           <form onSubmit={onSubmitPayment} className="space-y-4 pt-1">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                12-Digit UPI Transaction Reference (UTR) <span className="text-rose-500">*</span>
+            <div className="space-y-2">
+              <label className="block text-[13px] sm:text-sm font-bold text-slate-800 tracking-tight">
+                12-Digit UPI Reference (UTR) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -292,22 +390,28 @@ export function BookingPaymentSection({
                     e.preventDefault();
                   }
                 }}
-                placeholder="Enter 12-digit UPI reference (e.g. 430219882711)"
-                className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-[#1f1b16] font-mono text-base font-bold focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 transition-all"
+                placeholder="Enter 12 digit UTR to verify your payment"
+                className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-[#1f1b16] font-mono text-base sm:text-lg font-bold tracking-wider placeholder:font-sans placeholder:font-medium placeholder:tracking-normal placeholder:text-sm sm:placeholder:text-[15px] focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 transition-all"
               />
-              <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
-                <span>Found in your UPI app receipt under &ldquo;UPI Transaction ID&rdquo; or &ldquo;UTR&rdquo;.</span>
-                <span className={`font-mono font-bold px-2 py-0.5 rounded-md ${transactionRef.length === 12 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-400'}`}>
+              <div className="flex items-center justify-between gap-2 text-[13px] sm:text-sm font-medium">
+                <button
+                  type="button"
+                  onClick={() => setShowUtrGuide(true)}
+                  className="text-blue-600 hover:text-blue-700 font-semibold underline underline-offset-2 cursor-pointer transition-colors"
+                >
+                  Where to find this UTR?
+                </button>
+                <span className={`font-mono text-xs sm:text-[13px] font-bold px-2 py-0.5 rounded-md ${transactionRef.length === 12 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500'}`}>
                   {transactionRef.length}/12
                 </span>
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={isSubmittingPayment || transactionRef.trim().length !== 12}
-                className={`w-full min-h-[48px] py-3.5 px-6 rounded-full font-bold text-sm sm:text-base text-white shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2 ${
+                className={`w-full min-h-[50px] py-3.5 px-6 rounded-full font-extrabold text-[15px] sm:text-base tracking-tight text-white shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2 ${
                   statusMeta.type === 'upi_rejected'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : 'bg-[#1f1b16] hover:bg-[#0f766e]'
@@ -332,6 +436,72 @@ export function BookingPaymentSection({
               </button>
             </div>
           </form>
+
+          {showUtrGuide && (
+            <InstantDialog
+              label="Where to find 12-digit UTR"
+              onDismiss={() => setShowUtrGuide(false)}
+              backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+              className="w-[calc(100%-1.5rem)] max-w-[400px]"
+            >
+              <div className="w-full max-h-[88dvh] flex flex-col rounded-[28px] border border-slate-200/90 bg-white text-[#1f1b16] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] overflow-hidden select-none">
+                <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 shrink-0">
+                  <h3 className="text-[19px] sm:text-[21px] font-bold text-[#1f1b16] tracking-tight leading-none">
+                    Where to find this UTR?
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowUtrGuide(false)}
+                    aria-label="Close UTR guide"
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+                  >
+                    <X className="w-4 h-4 stroke-[2.4]" />
+                  </button>
+                </div>
+
+                <div className="px-4 pt-3 pb-2 shrink-0">
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-slate-100 border border-slate-200/80">
+                    {[
+                      { id: 'gpay', label: 'Google Pay' },
+                      { id: 'phonepe', label: 'PhonePe' },
+                      { id: 'paytm', label: 'Paytm' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setUtrAppTab(tab.id)}
+                        className={`py-2 px-2 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer ${
+                          utrAppTab === tab.id
+                            ? 'bg-[#1f1b16] text-white shadow-xs'
+                            : 'text-slate-600 hover:text-[#1f1b16]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 pt-2 overflow-y-auto flex-1 min-h-0 flex flex-col items-center">
+                  <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-950 shadow-sm">
+                    <img
+                      src={
+                        utrAppTab === 'phonepe'
+                          ? '/images/utr/phonepe-utr.jpg'
+                          : utrAppTab === 'paytm'
+                          ? '/images/utr/paytm-utr.jpg'
+                          : '/images/utr/gpay-utr.jpg'
+                      }
+                      alt={`Example showing where to find the 12-digit UTR in ${
+                        utrAppTab === 'phonepe' ? 'PhonePe' : utrAppTab === 'paytm' ? 'Paytm' : 'Google Pay'
+                      }`}
+                      className="w-full h-auto max-h-[60dvh] object-contain mx-auto"
+                    />
+                  </div>
+                </div>
+              </div>
+            </InstantDialog>
+          )}
         </div>
       )}
 

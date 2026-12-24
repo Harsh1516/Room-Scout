@@ -73,6 +73,7 @@ export function sanitizeUserSession(rawUserData) {
  email: data.email ? String(data.email).trim().toLowerCase() : '',
  phone: data.phone ? String(data.phone).trim() : '',
  avatar: data.avatar || (isHost ? 'HO' : 'US'),
+ ...(!isHost && data.aadharPhoto ? { aadharPhoto: String(data.aadharPhoto).trim() } : {}),
  role,
  status,
  isApproved,

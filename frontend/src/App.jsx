@@ -40,6 +40,7 @@ const HostRoomsPage = lazy(() => import('./pages/HostRoomsPage').then((m) => ({ 
 const HostSubscriptionPage = lazy(() => import('./pages/HostSubscriptionPage').then((m) => ({ default: m.HostSubscriptionPage || m.default })));
 const HostSubscriptionBuyPage = lazy(() => import('./pages/HostSubscriptionBuyPage').then((m) => ({ default: m.HostSubscriptionBuyPage || m.default })));
 const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
+const PaymentHistoryPage = lazy(() => import('./pages/PaymentHistoryPage').then((m) => ({ default: m.PaymentHistoryPage })));
 const PropertyDetailPage = lazy(() => import('./pages/PropertyDetailPage').then((m) => ({ default: m.PropertyDetailPage })));
 const RoomAvailabilityPage = lazy(() => import('./pages/RoomAvailabilityPage').then((m) => ({ default: m.RoomAvailabilityPage })));
 const BookingDetailsPage = lazy(() => import('./pages/BookingDetailsPage').then((m) => ({ default: m.BookingDetailsPage || m.default })));
@@ -78,6 +79,7 @@ function LegacyBookingDetailsRedirect() {
 // Route guard component that handles auth hydration and role checks seamlessly without bouncing on refresh
 function ProtectedRoute({ children, requiredRoles = null }) {
  const { isAuthenticated, user, loading } = useAuth();
+ const location = useLocation();
 
  // 1. If auth is already confirmed and matches required roles, render immediately (0ms flash)
  const hasRequiredRole = !requiredRoles || (user && requiredRoles.includes(user.role));
@@ -90,7 +92,19 @@ function ProtectedRoute({ children, requiredRoles = null }) {
  return <PageFallback />;
  }
 
- // 3. User is unauthenticated or unauthorized
+ // 3. Preserve deep-link target (e.g. /host/dashboard?tab=users&subtab=requests from email)
+ if (!isAuthenticated && typeof window !== 'undefined' && window.sessionStorage) {
+ try {
+ const intended = `${location.pathname || ''}${location.search || ''}`;
+ if (intended && intended !== '/') {
+ window.sessionStorage.setItem('stayin_post_login_redirect', intended);
+ }
+ } catch {
+ /* ignore */
+ }
+ }
+
+ // 4. User is unauthenticated or unauthorized
  return <Navigate to="/" replace />;
 }
 
@@ -457,10 +471,19 @@ function AppContent() {
  </ProtectedRoute>
  }
  />
+ <Route
+ path="/payment-history"
+ element={
+ <ProtectedRoute>
+ <PaymentHistoryPage />
+ </ProtectedRoute>
+ }
+ />
  <Route path="/terms" element={<TermsPage />} />
  <Route path="/policy" element={<PolicyPage />} />
  <Route path="/contact" element={<ContactPage />} />
  <Route path="/host" element={<Navigate to="/host/dashboard" replace />} />
+ <Route path="/host/requests" element={<Navigate to="/host/dashboard?tab=users&subtab=requests" replace />} />
  <Route path="/host-dashboard" element={<LegacyHostDashboardRedirect />} />
  <Route path="/booking-details/:id" element={<LegacyBookingDetailsRedirect />} />
  <Route path="/enter" element={<AdminPage />} />

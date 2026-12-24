@@ -1,5 +1,5 @@
-import { createPortal } from 'react-dom';
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { InstantDialog } from '../../common/InstantDialog';
 
 export function RequestConfirmModal({
   requestConfirmModal,
@@ -8,106 +8,95 @@ export function RequestConfirmModal({
   handleApproveRequest,
   handleRejectRequest,
 }) {
-  if (!requestConfirmModal?.guest || typeof document === 'undefined') return null;
+  if (!requestConfirmModal?.guest) return null;
+
+  const targetGuest = requestConfirmModal.guest;
+  const isApprove = requestConfirmModal.action === 'approve';
+  const guestName = targetGuest.userName || targetGuest.fullName || 'this guest';
+  const roomLabel = targetGuest.roomNumber ? `Room ${targetGuest.roomNumber}` : 'Selected room';
+  const payable = Number(targetGuest.totalAmount || 0);
+  const isProcessing =
+    Boolean(actionLoadingId) &&
+    actionLoadingId === (targetGuest.bookingId || targetGuest._id);
 
   return (
-    <>
- {/* Centered Approve / Reject Booking Request Confirmation Modal */}
- {requestConfirmModal?.guest &&
- typeof document !== 'undefined' &&
- createPortal(
- <div
- className="fixed inset-0 z-[10060] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
- onClick={() => {
- if (!actionLoadingId) setRequestConfirmModal(null);
- }}
- >
- <div
- className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-100"
- onClick={(e) => e.stopPropagation()}
- >
- {(() => {
- const targetGuest = requestConfirmModal.guest;
- const isApprove = requestConfirmModal.action === 'approve';
- const guestName = targetGuest.userName || targetGuest.fullName || 'this guest';
- const roomLabel = targetGuest.roomNumber ? `Room ${targetGuest.roomNumber}` : 'Selected room';
- const payable = Number(targetGuest.totalAmount || 0);
- const isProcessing =
- Boolean(actionLoadingId) &&
- actionLoadingId === (targetGuest.bookingId || targetGuest._id);
+    <InstantDialog
+      label={isApprove ? 'Approve Booking Request?' : 'Reject Booking Request?'}
+      busy={isProcessing}
+      onDismiss={() => setRequestConfirmModal(null)}
+      backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+      className="w-[calc(100%-2rem)] max-w-[380px] sm:max-w-[400px]"
+    >
+      <div className="w-full rounded-[28px] border border-slate-200/90 bg-white p-5 sm:p-6 text-[#1f1b16] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] space-y-4">
+        <div
+          className={`w-11 h-11 rounded-2xl border flex items-center justify-center mx-auto ${
+            isApprove
+              ? 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
+              : 'bg-rose-50 border-rose-200/80 text-rose-600'
+          }`}
+        >
+          {isApprove ? (
+            <CheckCircle2 className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
+          ) : (
+            <XCircle className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
+          )}
+        </div>
 
- return (
- <>
- <div className="flex flex-col items-center text-center">
- <div
- className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 ${
- isApprove ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
- }`}
- >
- {isApprove ? (
- <CheckCircle2 className="w-6 h-6" />
- ) : (
- <XCircle className="w-6 h-6" />
- )}
- </div>
- <h3 className="text-lg font-extrabold text-slate-900">
- {isApprove ? 'Approve Booking Request?' : 'Reject Booking Request?'}
- </h3>
- <p className="mt-1.5 text-sm text-slate-600">
- {isApprove
- ? `Confirm approving ${guestName}'s request for ${roomLabel}?`
- : `Are you sure you want to reject ${guestName}'s request for ${roomLabel}?`}
- </p>
- <div className="mt-3 w-full rounded-2xl bg-slate-50 border border-slate-100 px-3.5 py-2.5 text-xs text-slate-600 flex items-center justify-between">
- <span className="font-semibold text-slate-800 truncate">{guestName}</span>
- <span className="font-bold text-slate-900 shrink-0 ml-2">
- {roomLabel}
- {payable > 0 ? ` • ₹${payable.toLocaleString('en-IN')}` : ''}
- </span>
- </div>
- <p className="mt-2.5 text-xs text-slate-500">
- {isApprove
- ? 'The guest will be notified by email to proceed with their booking.'
- : 'This request will be declined and the guest will be notified.'}
- </p>
- </div>
+        <div className="text-center space-y-1.5">
+          <h3 className="text-[20px] font-bold text-[#1f1b16] tracking-tight leading-tight">
+            {isApprove ? 'Approve Booking Request?' : 'Reject Booking Request?'}
+          </h3>
+          <p className="text-[13px] sm:text-[13.5px] text-slate-500 font-normal leading-relaxed">
+            {isApprove
+              ? `Confirm approving ${guestName}'s request for ${roomLabel}?`
+              : `Are you sure you want to reject ${guestName}'s request for ${roomLabel}?`}
+          </p>
+        </div>
 
- <div className="mt-5 grid grid-cols-2 gap-2.5">
- <button
- type="button"
- disabled={isProcessing}
- onClick={() => setRequestConfirmModal(null)}
- className="h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold transition-colors disabled:opacity-60"
- >
- Cancel
- </button>
- <button
- type="button"
- disabled={isProcessing}
- onClick={async () => {
- setRequestConfirmModal(null);
- if (isApprove) {
- await handleApproveRequest(targetGuest);
- } else {
- await handleRejectRequest(targetGuest);
- }
- }}
- className={`h-10 rounded-xl text-white text-sm font-bold shadow-xs transition-colors disabled:opacity-60 ${
- isApprove
- ? 'bg-emerald-600 hover:bg-emerald-700'
- : 'bg-rose-600 hover:bg-rose-700'
- }`}
- >
- {isProcessing ? 'Please wait...' : isApprove ? 'Yes, Approve' : 'Yes, Reject'}
- </button>
- </div>
- </>
- );
- })()}
- </div>
- </div>,
- document.body
- )}
-    </>
+        <div className="w-full rounded-2xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 text-xs sm:text-[13px] text-slate-600 flex items-center justify-between">
+          <span className="font-semibold text-[#1f1b16] truncate">{guestName}</span>
+          <span className="font-bold text-[#1f1b16] shrink-0 ml-2">
+            {roomLabel}
+            {payable > 0 ? ` • ₹${payable.toLocaleString('en-IN')}` : ''}
+          </span>
+        </div>
+
+        <p className="text-center text-xs text-slate-500 leading-relaxed">
+          {isApprove
+            ? 'The guest will be notified by email to proceed with their booking.'
+            : 'This request will be declined and the guest will be notified.'}
+        </p>
+
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={() => setRequestConfirmModal(null)}
+            className="min-h-[44px] px-5 rounded-full border border-slate-200/90 bg-slate-100 hover:bg-slate-200 text-[14px] font-semibold text-slate-700 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={async () => {
+              setRequestConfirmModal(null);
+              if (isApprove) {
+                await handleApproveRequest(targetGuest);
+              } else {
+                await handleRejectRequest(targetGuest);
+              }
+            }}
+            className={`min-h-[44px] px-5 rounded-full text-white text-[14px] font-semibold shadow-md transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+              isApprove
+                ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+            }`}
+          >
+            {isProcessing ? 'Please wait...' : isApprove ? 'Yes, Approve' : 'Yes, Reject'}
+          </button>
+        </div>
+      </div>
+    </InstantDialog>
   );
 }

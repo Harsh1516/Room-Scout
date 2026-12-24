@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Check, AlertCircle } from 'lucide-react';
 import { WIZARD_STEPS } from '../../../utils/hostDraftStorage';
 
@@ -124,23 +123,16 @@ export default function UploadProgressModal({
     return () => clearInterval(interval);
   }, [isOpen, isComplete, error, checkpoints, onComplete]);
 
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || !isOpen) return null;
 
   const currentStep = checkpoints[currentStepIndex] || checkpoints[0];
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none touch-none">
-          <motion.div
-            key="upload-progress-card"
-            initial={{ opacity: 0, scale: 0.9, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 12 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="relative w-full max-w-[340px] sm:max-w-[380px] rounded-3xl bg-[#0c1017] border border-white/15 p-6 sm:p-7 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.85)] text-center flex flex-col items-center gap-5"
-            onClick={(e) => e.stopPropagation()}
-          >
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-[#121418]/60 backdrop-blur-xs select-none touch-none">
+      <div
+        className="relative w-full max-w-[340px] sm:max-w-[380px] rounded-3xl bg-[#0c1017] border border-white/15 p-6 sm:p-7 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.85)] text-center flex flex-col items-center gap-5"
+        onClick={(e) => e.stopPropagation()}
+      >
           {/* Ambient Glow */}
           <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-48 h-48 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
 
@@ -291,10 +283,8 @@ export default function UploadProgressModal({
               </>
             )}
           </div>
-        </motion.div>
-      </div>
-      )}
-    </AnimatePresence>,
+        </div>
+      </div>,
     document.body
   );
 }

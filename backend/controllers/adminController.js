@@ -13,6 +13,11 @@ import { generateInviteToken, recordAuditLog } from '../utils/propertyManagerSer
 import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
+import {
+  shouldApplyFreeLaunchOffer,
+  buildFreeOfferHostFields,
+  buildFreeOfferStayFields,
+} from '../utils/freeOfferUtils.js';
 import { isBookingRequestExpired } from './bookingController.js';
 import {
   sendPropertyApprovedToHostEmail,
@@ -915,53 +920,86 @@ export const bulkApproveHosts = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please provide hostIds array' });
     }
 
+    const now = new Date();
+    const [existingHosts, existingStays] = await Promise.all([
+      Host.find({ _id: { $in: hostIds } }).select('_id name email subscription').lean(),
+      Stay.find({ hostId: { $in: hostIds } }).select('_id hostId propertyName title type propertyType').lean(),
+    ]);
+
+    const stayByHost = new Map(existingStays.map((s) => [String(s.hostId), s]));
+    const freeOfferHostIds = [];
+    const regularHostIds = [];
+
+    existingHosts.forEach((h) => {
+      const st = stayByHost.get(String(h._id));
+      if (shouldApplyFreeLaunchOffer(h, st, now)) {
+        freeOfferHostIds.push(h._id);
+      } else {
+        regularHostIds.push(h._id);
+      }
+    });
+
+    const freeHostFields = buildFreeOfferHostFields(now, now);
+    const freeStayFields = buildFreeOfferStayFields();
+
     // High performance parallel bulk update without downloading large documents
     await Promise.all([
-      Host.updateMany(
-        { _id: { $in: hostIds } },
-        { $set: { status: 'Approved' } }
-      ),
-      Stay.updateMany(
-        { hostId: { $in: hostIds } },
-        { $set: { isApproved: true } }
-      ),
+      freeOfferHostIds.length > 0
+        ? Host.updateMany(
+            { _id: { $in: freeOfferHostIds } },
+            { $set: { status: 'Approved', ...freeHostFields } }
+          )
+        : Promise.resolve(),
+      regularHostIds.length > 0
+        ? Host.updateMany(
+            { _id: { $in: regularHostIds } },
+            { $set: { status: 'Approved' } }
+          )
+        : Promise.resolve(),
+      freeOfferHostIds.length > 0
+        ? Stay.updateMany(
+            { hostId: { $in: freeOfferHostIds } },
+            { $set: freeStayFields }
+          )
+        : Promise.resolve(),
+      regularHostIds.length > 0
+        ? Stay.updateMany(
+            { hostId: { $in: regularHostIds } },
+            { $set: { isApproved: true } }
+          )
+        : Promise.resolve(),
     ]);
     invalidateStayCache();
 
     hostIds.forEach((hId) => {
-      emitToHost(hId, 'host:approved', { status: 'Approved' });
+      const isFreeOffer = freeOfferHostIds.some((fid) => String(fid) === String(hId));
+      emitToHost(hId, 'host:approved', { status: 'Approved', ...(isFreeOffer ? { isLive: true } : {}) });
     });
     emitToAdmin('admin:hosts_bulk_approved', { hostIds });
     emitToGlobal('stay:updated', { hostIds });
 
     // Notify approved hosts via email (fire-and-forget)
-    Promise.all([
-      Host.find({ _id: { $in: hostIds } }).select('name email subscription').lean(),
-      Stay.find({ hostId: { $in: hostIds } }).select('hostId propertyName title type propertyType').lean(),
-    ])
-      .then(([approvedHosts, staysList]) => {
-        const stayByHost = new Map(staysList.map((s) => [String(s.hostId), s]));
-        const now = new Date();
-        approvedHosts.forEach((h) => {
-          const st = stayByHost.get(String(h._id));
-          const isLive = Boolean(
-            h.subscription?.status === 'ACTIVE' &&
-            h.subscription?.expiresAt &&
-            new Date(h.subscription.expiresAt) > now
-          );
-          if (h.email) {
-            sendPropertyApprovedToHostEmail({
-              hostEmail: h.email,
-              hostName: h.name,
-              propertyName: st?.propertyName || st?.title || 'Your Property',
-              propertyType: st?.type || st?.propertyType || 'Stay',
-              isLive,
-              dashboardUrl: `${getPublicClientBaseUrl(req)}/host/dashboard`,
-            }).catch((err) => console.warn('[Email Warning] Bulk property approval email failed:', err.message));
-          }
-        });
-      })
-      .catch((err) => console.warn('[Email Warning] Bulk property approval lookup failed:', err.message));
+    const freeOfferSet = new Set(freeOfferHostIds.map((fid) => String(fid)));
+    existingHosts.forEach((h) => {
+      const st = stayByHost.get(String(h._id));
+      const isLive =
+        freeOfferSet.has(String(h._id)) ||
+        Boolean(
+          h.subscription?.status === 'ACTIVE' &&
+          h.subscription?.expiresAt &&
+          new Date(h.subscription.expiresAt) > now
+        );
+      if (h.email) {
+        sendPropertyApprovedToHostEmail({
+          hostEmail: h.email,
+          hostName: h.name,
+          propertyName: st?.propertyName || st?.title || 'Your Property',
+          propertyType: st?.type || st?.propertyType || 'Stay',
+          isLive,
+          dashboardUrl: `${getPublicClientBaseUrl(req)}/host/dashboard`,
+        }).catch((err) => console.warn('[Email Warning] Bulk property approval email failed:', err.message));
+      }
+    });
 
     return res.json({
       success: true,
@@ -988,9 +1026,18 @@ export const approveHost = async (req, res, next) => {
       });
     }
 
+    const currentHost = await Host.findById(id).select('subscription status').lean();
+    if (!currentHost) return res.status(404).json({ success: false, message: 'Host not found' });
+
+    const now = new Date();
+    const grantFreeOffer = shouldApplyFreeLaunchOffer(currentHost, existingStay, now);
+    const hostSetPayload = grantFreeOffer
+      ? { status: 'Approved', ...buildFreeOfferHostFields(now, now) }
+      : { status: 'Approved' };
+
     const host = await Host.findByIdAndUpdate(
       id,
-      { $set: { status: 'Approved' } },
+      { $set: hostSetPayload },
       { new: true }
     ).select('-password');
 
@@ -1004,19 +1051,19 @@ export const approveHost = async (req, res, next) => {
     const hasActiveSub = Boolean(
       host.subscription?.status === 'ACTIVE' &&
       host.subscription?.expiresAt &&
-      new Date(host.subscription.expiresAt) > new Date()
+      new Date(host.subscription.expiresAt) > now
     );
+
+    const staySetPayload = grantFreeOffer
+      ? buildFreeOfferStayFields()
+      : { isApproved: true, isPublished: hasActiveSub };
 
     // Fast update without serializing or downloading multi-megabyte stay media
     await Stay.updateOne(
       { hostId: host._id },
-      { 
-        $set: { 
-          isApproved: true,
-          isPublished: hasActiveSub 
-        } 
-      }
+      { $set: staySetPayload }
     );
+    invalidateStayCache();
 
     emitToHost([host.email, host._id.toString()], 'host:approved', {
       status: 'Approved',

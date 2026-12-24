@@ -3,7 +3,7 @@ import {
   User,
   Calendar,
   CheckCircle2,
-  ChevronRight,
+  Maximize2,
   Clock,
   ShieldCheck,
   Check,
@@ -120,7 +120,10 @@ function getStayDurationText(guest) {
 }
 
 const CARD_ACTION_BTN_BASE =
-  'h-[42px] sm:h-[46px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0';
+  'h-[52px] sm:h-14 px-6 sm:px-7 rounded-full text-base sm:text-[17px] font-bold flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0';
+
+const CARD_ICON_BTN_BASE =
+  'w-[52px] h-[52px] sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0';
 
 export const VisitedGuestCard = memo(function VisitedGuestCard({
   guest,
@@ -255,11 +258,24 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   // 4. Status Badge matching user mockup
   let statusBadge = (
-    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3] ${
+        entryPassCode
+          ? 'px-3.5 py-1.5'
+          : 'px-3 py-1 text-xs font-semibold'
+      }`}
+    >
       <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white shrink-0" />
-      <span className={entryPassCode ? 'font-mono tracking-wide' : ''}>
-        {entryPassCode ? `Pass: ${entryPassCode}` : 'Room Booked'}
-      </span>
+      {entryPassCode ? (
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-xs sm:text-sm font-bold">Pass:</span>
+          <span className="font-mono font-black text-base sm:text-lg tracking-wider leading-none">
+            {entryPassCode}
+          </span>
+        </span>
+      ) : (
+        <span>Room Booked</span>
+      )}
     </span>
   );
 
@@ -353,11 +369,24 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
     );
   } else if (isCheckedIn) {
     statusBadge = (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3] ${
+          entryPassCode
+            ? 'px-3.5 py-1.5'
+            : 'px-3 py-1 text-xs font-semibold'
+        }`}
+      >
         <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white shrink-0" />
-        <span className={entryPassCode ? 'font-mono tracking-wide' : ''}>
-          {entryPassCode ? `Pass: ${entryPassCode}` : 'Room Booked'}
-        </span>
+        {entryPassCode ? (
+          <span className="inline-flex items-baseline gap-1.5">
+            <span className="text-xs sm:text-sm font-bold">Pass:</span>
+            <span className="font-mono font-black text-base sm:text-lg tracking-wider leading-none">
+              {entryPassCode}
+            </span>
+          </span>
+        ) : (
+          <span>Room Booked</span>
+        )}
       </span>
     );
   }
@@ -438,12 +467,12 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
               {isLoadingAadhar ? 'Loading...' : 'Aadhar Photo'}
             </button>
           ) : (
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-              <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
+            <div className="flex items-baseline gap-1.5 shrink-0 flex-wrap justify-end">
+              <span className="text-[13px] sm:text-sm font-bold text-slate-600 leading-tight whitespace-nowrap">
                 {amountLabel}:
               </span>
               <span
-                className={`text-xs sm:text-[13px] font-semibold font-mono leading-tight whitespace-nowrap ${
+                className={`text-base sm:text-lg font-extrabold font-mono leading-tight whitespace-nowrap ${
                   isPaid ? 'text-emerald-700' : 'text-amber-700'
                 }`}
               >
@@ -460,12 +489,12 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
         {/* Paid / Advance Due line when Aadhar Photo is on the Check-in row */}
         {canViewAadharPhoto && subTab !== 'requests' && (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs sm:text-[13px] font-medium text-slate-500 leading-tight whitespace-nowrap">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-[13px] sm:text-sm font-bold text-slate-600 leading-tight whitespace-nowrap">
               {amountLabel}:
             </span>
             <span
-              className={`text-xs sm:text-[13px] font-semibold font-mono leading-tight whitespace-nowrap ${
+              className={`text-base sm:text-lg font-extrabold font-mono leading-tight whitespace-nowrap ${
                 isPaid ? 'text-emerald-700' : 'text-amber-700'
               }`}
             >
@@ -505,14 +534,25 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
             <Calendar className={`w-4 h-4 shrink-0 ${isSlotSelected ? 'text-white' : 'text-indigo-600'}`} />
             <span>Slot</span>
           </button>
+
+          {/* Signature Detail View Icon Button on the right side of Slot */}
+          <button
+            type="button"
+            onClick={handleDetailsClick}
+            className={`${CARD_ICON_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs`}
+            title="View booking details"
+            aria-label="View booking details"
+          >
+            <Maximize2 className="w-5.5 h-5.5 stroke-[2.2] text-blue-600 shrink-0" />
+          </button>
         </div>
 
-        {/* Bottom Right Corner: Quick Action + View Details > Button */}
+        {/* Bottom Right Corner: Quick Action */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
           {/* Quick Action: Accept / Reject UTR (with confirmation modal) OR Approve Request */}
           {subTab === 'requests' && (!isCheckedIn || isExtensionPending) && (
             hasPendingUtr && (typeof onVerifyPayment === 'function' || onAcceptUtr) ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={isLoading}
@@ -524,10 +564,11 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                       onRejectRequest(guest);
                     }
                   }}
-                  className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
+                  className={`${CARD_ACTION_BTN_BASE} !px-4 sm:!px-5 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
                   title="Reject submitted UTR payment"
+                  aria-label="Reject submitted UTR payment"
                 >
-                  <X className="w-4 h-4 shrink-0" />
+                  <X className="w-4.5 h-4.5 stroke-[2.5] shrink-0" />
                   <span>Reject</span>
                 </button>
                 <button
@@ -541,15 +582,16 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                       onAcceptUtr(guest);
                     }
                   }}
-                  className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
+                  className={`${CARD_ACTION_BTN_BASE} !px-4 sm:!px-5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
                   title="Verify and accept submitted UTR payment"
+                  aria-label="Accept submitted UTR payment"
                 >
-                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <Check className="w-4.5 h-4.5 stroke-[2.6] shrink-0" />
                   <span>{isLoading ? '...' : 'Accept'}</span>
                 </button>
               </div>
             ) : isPending && !isAwaitingPayment && !isPendingVerification && onApproveRequest ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-6 sm:gap-7">
                 {onRejectRequest && (
                   <button
                     type="button"
@@ -558,11 +600,11 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                       e.stopPropagation();
                       onRejectRequest(guest);
                     }}
-                    className={`${CARD_ACTION_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
+                    className={`${CARD_ICON_BTN_BASE} border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60`}
                     title="Reject booking request"
+                    aria-label="Reject booking request"
                   >
-                    <X className="w-4 h-4 shrink-0" />
-                    <span>Reject</span>
+                    <X className="w-6.5 h-6.5 stroke-[2.6]" />
                   </button>
                 )}
                 <button
@@ -572,10 +614,11 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                     e.stopPropagation();
                     onApproveRequest(guest);
                   }}
-                  className={`${CARD_ACTION_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
+                  className={`${CARD_ICON_BTN_BASE} bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60`}
+                  title="Approve booking request"
+                  aria-label="Approve booking request"
                 >
-                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-                  <span>{isLoading ? '...' : 'Approve'}</span>
+                  <Check className="w-6.5 h-6.5 stroke-[2.7]" />
                 </button>
               </div>
             ) : null
@@ -629,16 +672,6 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
               <span>{isLoading ? '...' : 'Check Out'}</span>
             </button>
           )}
-
-          {/* Signature 'Detail >' Button */}
-          <button
-            type="button"
-            onClick={handleDetailsClick}
-            className={`${CARD_ACTION_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs`}
-          >
-            <span>Detail</span>
-            <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
-          </button>
         </div>
       </div>
     </div>

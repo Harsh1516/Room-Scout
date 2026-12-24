@@ -872,7 +872,7 @@ export function VisitedRequestsView({
         {/* Search Input below Online/Offline Capsule */}
         <div className="px-1 sm:px-2 mb-4 shrink-0">
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4.5 h-4.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -881,7 +881,7 @@ export function VisitedRequestsView({
                 setCurrentPage(0);
               }}
               placeholder="Search guest, phone, room, pass code..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-2xl text-xs sm:text-sm bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 transition-all shadow-2xs"
+              className="w-full min-h-[48px] sm:min-h-[52px] pl-11 pr-10 py-3 sm:py-3.5 rounded-2xl text-sm sm:text-[15px] font-medium bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 placeholder:font-normal transition-all shadow-2xs"
             />
             {searchQuery && (
               <button
@@ -890,10 +890,10 @@ export function VisitedRequestsView({
                   setSearchQuery('');
                   setCurrentPage(0);
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                 title="Clear search"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>

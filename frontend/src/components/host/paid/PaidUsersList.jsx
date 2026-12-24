@@ -329,7 +329,7 @@ export function PaidUsersList({
         <div className="px-4 sm:px-6 pt-3 sm:pt-3.5 pb-2.5 sm:pb-3 border-b border-sky-200/80 bg-sky-100/85">
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
             {/* Left: Back button + Large Revenue Text + Clean Unboxed Metrics */}
-            <div className="flex items-center gap-3 sm:gap-4 flex-wrap min-w-0 sm:flex-1 justify-start order-1">
+            <div className="flex items-center gap-3 sm:gap-4 flex-wrap w-full sm:w-auto min-w-0 sm:flex-1 justify-between sm:justify-start order-1">
               {showBackButton && typeof onBack === 'function' && (
                 <button
                   type="button"
@@ -343,11 +343,11 @@ export function PaidUsersList({
               )}
 
               {/* Prominent Revenue Text (Bigger size, NO background box) */}
-              <div className="flex items-baseline gap-2 shrink-0">
-                <span className="text-[11px] font-medium text-sky-950/70">
+              <div className="flex items-baseline gap-2.5 shrink-0">
+                <span className="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight">
                   Revenue
                 </span>
-                <span className="text-xl sm:text-2xl font-medium text-emerald-700 font-mono tracking-tight leading-none">
+                <span className="text-[26px] sm:text-3xl font-extrabold text-emerald-700 font-mono tracking-tight leading-none">
                   ₹{totalRevenue.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -358,9 +358,9 @@ export function PaidUsersList({
                   type="button"
                   onClick={() => setShowResetModal(true)}
                   title="Manually reset revenue counter to ₹0"
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold tracking-tight bg-[#1f1b16]/5 hover:bg-[#1f1b16] text-slate-700 hover:text-white border border-slate-300/70 hover:border-[#1f1b16] transition-all duration-200 cursor-pointer active:scale-95"
+                  className="inline-flex items-center gap-2 h-10 sm:h-11 px-4.5 sm:px-5 rounded-full text-[15px] sm:text-base font-bold tracking-tight bg-[#1f1b16]/5 hover:bg-[#1f1b16] text-slate-800 hover:text-white border border-slate-300/80 hover:border-[#1f1b16] transition-all duration-200 cursor-pointer active:scale-95 shadow-xs"
                 >
-                  <RotateCcw className="w-3 h-3 stroke-[2.2]" />
+                  <RotateCcw className="w-4.5 h-4.5 stroke-[2.3]" />
                   <span>Reset</span>
                 </button>
                 {isResetActive && (
@@ -400,7 +400,7 @@ export function PaidUsersList({
             </div>
 
             {/* Center: High-Level Segmented Tabs Capsule (Online/Offline Console in Center) */}
-            <div className="flex items-center justify-center w-full sm:w-auto shrink-0 order-3 sm:order-2">
+            <div className="flex items-center justify-start sm:justify-center shrink-0 order-2 mt-3 sm:mt-0">
               <div className="inline-flex items-center p-1 rounded-full bg-white/90 border border-slate-200/90 shadow-xs relative select-none shrink-0 gap-0.5">
                 {/* Online Tab Button */}
                 <button
@@ -475,7 +475,7 @@ export function PaidUsersList({
             </div>
 
             {/* Right: Date text (desktop) + Single Multi-Option Status Filter Dropdown */}
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 sm:flex-1 justify-end order-2 sm:order-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 sm:flex-1 justify-end order-3 mt-3 sm:mt-0">
               {/* Calendar date info matching Room page */}
               <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-sky-950 select-none">
                 <Calendar className="w-3.5 h-3.5 text-[#3525CD]" />
@@ -489,16 +489,16 @@ export function PaidUsersList({
                   onClick={() => setIsFilterOpen((prev) => !prev)}
                   aria-haspopup="listbox"
                   aria-expanded={isFilterOpen}
-                  className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-xs ${
+                  className={`inline-flex items-center gap-2 h-10 sm:h-11 px-4.5 sm:px-5 rounded-full border text-[15px] sm:text-base font-bold transition-all cursor-pointer active:scale-95 shadow-xs ${
                     filterStatus !== 'ALL'
                       ? 'bg-[#1f1b16] text-white border-[#1f1b16]'
                       : 'bg-white/95 hover:bg-white text-[#1f1b16] border-sky-300/80'
                   }`}
                 >
-                  <SlidersHorizontal className={`w-3.5 h-3.5 shrink-0 ${filterStatus !== 'ALL' ? 'text-white' : 'text-sky-700'}`} />
-                  <span className="truncate max-w-[110px]">{activeFilterOption.label}</span>
+                  <SlidersHorizontal className={`w-4.5 h-4.5 shrink-0 ${filterStatus !== 'ALL' ? 'text-white' : 'text-sky-700'}`} />
+                  <span className="truncate max-w-[130px]">{activeFilterOption.label}</span>
                   <span
-                    className={`min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-mono leading-none inline-flex items-center justify-center ${
+                    className={`min-w-[24px] h-[24px] px-1.5 rounded-full text-[13px] font-mono font-bold leading-none inline-flex items-center justify-center ${
                       filterStatus !== 'ALL'
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 text-slate-700'
@@ -506,7 +506,7 @@ export function PaidUsersList({
                   >
                     {activeFilterOption.count}
                   </span>
-                  <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isFilterOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4.5 h-4.5 shrink-0 transition-transform duration-200 ${isFilterOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 <AnimatePresence>
@@ -565,7 +565,7 @@ export function PaidUsersList({
  <div className="p-4 sm:p-5 lg:p-6 flex flex-col gap-4 flex-1 min-h-0 bg-[#ebedf0]">
  {/* Full-Width Search Input */}
  <div className="relative w-full">
- <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+ <Search className="w-4.5 h-4.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
  <input
  type="text"
  value={searchQuery}
@@ -574,7 +574,7 @@ export function PaidUsersList({
  setCurrentPage(0);
  }}
  placeholder="Search guest, phone, room, pass code..."
- className="w-full pl-10 pr-9 py-2.5 rounded-2xl text-xs sm:text-sm bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 transition-all shadow-2xs"
+ className="w-full min-h-[48px] sm:min-h-[52px] pl-11 pr-10 py-3 sm:py-3.5 rounded-2xl text-sm sm:text-[15px] font-medium bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 placeholder:font-normal transition-all shadow-2xs"
  />
  {searchQuery && (
  <button
@@ -583,9 +583,9 @@ export function PaidUsersList({
  setSearchQuery('');
  setCurrentPage(0);
  }}
- className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+ className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
  >
- <X className="w-3.5 h-3.5" />
+ <X className="w-4 h-4" />
  </button>
  )}
  </div>

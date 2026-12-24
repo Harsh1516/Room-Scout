@@ -973,7 +973,9 @@ export const updateUserProfile = async (req, res, next) => {
           const trimmedAadhar = typeof aadharPhoto === 'string' ? aadharPhoto.trim() : '';
           if (!trimmedAadhar) {
             user.aadharPhoto = '';
-          } else if (!trimmedAadhar.includes('api.cloudinary.com/')) {
+          } else if (/^https:\/\/api\.cloudinary\.com\//i.test(trimmedAadhar)) {
+            user.aadharPhoto = trimmedAadhar;
+          } else {
             const validation = validateImageString(trimmedAadhar, { fieldName: 'Aadhar card photo' });
             if (!validation.valid) {
               return res.status(400).json({ message: validation.error || 'Invalid Aadhar card photo format.' });

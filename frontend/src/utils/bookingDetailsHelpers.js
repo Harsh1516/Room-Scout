@@ -218,7 +218,17 @@ export function getBookingStatusMeta(rawStatus, booking = null) {
     };
   }
 
-  if (st === 'CHECKED_OUT' || st === 'COMPLETED') {
+  if (st === 'CHECKED_OUT') {
+    return {
+      label: 'Checked Out',
+      textColor: 'text-blue-600',
+      dotClass: 'bg-blue-500',
+      step: 3,
+      type: 'completed',
+    };
+  }
+
+  if (st === 'COMPLETED') {
     return {
       label: 'Completed',
       textColor: 'text-slate-600',

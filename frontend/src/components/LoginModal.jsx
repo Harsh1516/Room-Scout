@@ -83,7 +83,19 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
         }
       }
 
-      if (hasProp) {
+      let savedRedirect = '';
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        try {
+          savedRedirect = window.sessionStorage.getItem('stayin_post_login_redirect') || '';
+          if (savedRedirect) window.sessionStorage.removeItem('stayin_post_login_redirect');
+        } catch {
+          /* ignore */
+        }
+      }
+
+      if (savedRedirect && savedRedirect.startsWith('/host')) {
+        navigate(savedRedirect);
+      } else if (hasProp) {
         navigate('/host/dashboard');
       } else {
         navigate('/host/upload');
@@ -171,7 +183,16 @@ export function LoginModal({ isOpen, onClose, initialRole = 'user', promptMessag
       toast.success('Manager access activated!');
       setIsSubmitting(false);
       onClose();
-      navigate('/host/dashboard');
+      let managerRedirect = '';
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        try {
+          managerRedirect = window.sessionStorage.getItem('stayin_post_login_redirect') || '';
+          if (managerRedirect) window.sessionStorage.removeItem('stayin_post_login_redirect');
+        } catch {
+          /* ignore */
+        }
+      }
+      navigate(managerRedirect && managerRedirect.startsWith('/host') ? managerRedirect : '/host/dashboard');
     } catch (err) {
       setErrorMessage(err?.message || 'Failed to accept invitation.');
       setIsSubmitting(false);

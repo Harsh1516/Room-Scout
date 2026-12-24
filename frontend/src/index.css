@@ -1845,27 +1845,6 @@ dialog.aadhar-lightbox-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-@media (width < 48rem) {
-  /* Limit each sticky card to its own height or one screen of travel.
-     The shorter spacer lets the next rounded edge overlap by 2rem. */
-  .host-upload-stack {
-    display: flow-root;
-    --travel: min(100svh, var(--card-height, 100svh));
-    margin-bottom: calc(-1 * var(--travel));
-  }
-
-  .host-upload-stack::after {
-    content: "";
-    display: block;
-    height: calc(var(--travel) - 2rem);
-    pointer-events: none;
-  }
-
-  .host-upload-stack > section {
-    top: min(0px, 100svh - var(--card-height, 0px) + 3rem);
-  }
-}
-
 /* Three 950ms turns. Fade pre-painted badges and rings instead of animating
    the background and shadow of the map controls themselves. */
 .host-map-steps > div {

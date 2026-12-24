@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ZoomIn, Receipt, ExternalLink, X, ShieldCheck, AlertTriangle, Check } from 'lucide-react';
 import { paymentsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
 import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
+import { InstantDialog } from '../common/InstantDialog';
 
 export function HostPaymentVerificationModal(props) {
   if (!props.isOpen || !props.booking) return null;
@@ -161,47 +160,47 @@ function HostPaymentVerificationModalContent({
  }
  };
 
- return createPortal(
- <AnimatePresence>
- <div
- className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-[#1f1b16]/60 backdrop-blur-md"
- onClick={() => {
- if (!isVerifying && !isRejecting) onClose();
- }}
- >
- <motion.div
- initial={{ opacity: 0, scale: 0.95, y: 15 }}
- animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.95, y: 15 }}
- transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
- onClick={(e) => e.stopPropagation()}
- className="relative w-full max-w-md sm:max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-6"
- >
- {/* Header */}
- <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-[#f7f4ee]/80 shrink-0">
- <div className="flex items-center gap-2.5 min-w-0">
- <div
- className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 ${
+ return (
+ <>
+ <InstantDialog
+ label={
  showRejectInput
- ? 'bg-rose-500/15 border-rose-500/30 text-rose-600'
- : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600'
- }`}
- >
- {showRejectInput ? (
- <AlertTriangle className="w-4 h-4" />
- ) : (
- <ShieldCheck className="w-4.5 h-4.5" />
- )}
- </div>
- <div className="min-w-0">
- <h3 className="font-semibold text-[#1f1b16] text-sm sm:text-base truncate">
- {showRejectInput
  ? 'Confirm Reject Payment?'
  : isExtension
  ? 'Confirm Validity Extension Payment?'
+ : 'Confirm Accept Payment?'
+ }
+ busy={isVerifying || isRejecting}
+ onDismiss={onClose}
+ backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+ className="w-[calc(100%-1.5rem)] max-w-[410px] sm:max-w-[440px]"
+ >
+ <div className="w-full max-h-[88dvh] flex flex-col rounded-[28px] bg-white border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] overflow-hidden select-none">
+ {/* Header */}
+ <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 bg-white shrink-0">
+ <div className="flex items-center gap-2.5 min-w-0">
+ <div
+ className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ${
+ showRejectInput
+ ? 'bg-rose-50 border-rose-200/80 text-rose-600'
+ : 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
+ }`}
+ >
+ {showRejectInput ? (
+ <AlertTriangle className="w-4.5 h-4.5" />
+ ) : (
+ <ShieldCheck className="w-5 h-5" />
+ )}
+ </div>
+ <div className="min-w-0">
+ <h3 className="font-bold text-[#1f1b16] text-[17px] sm:text-[18px] tracking-tight truncate leading-tight">
+ {showRejectInput
+ ? 'Confirm Reject Payment?'
+ : isExtension
+ ? 'Confirm Validity Extension?'
  : 'Confirm Accept Payment?'}
  </h3>
- <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+ <p className="text-xs sm:text-[13px] text-slate-500 font-medium truncate mt-0.5">
  Room {roomNumber} • {guestName}
  {isExtension && extInfo?.targetMonthLabel ? ` • ${extInfo.targetMonthLabel}` : ''}
  </p>
@@ -212,59 +211,50 @@ function HostPaymentVerificationModalContent({
  type="button"
  disabled={isVerifying || isRejecting}
  onClick={onClose}
- className="w-10 h-10 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+ className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-50"
  aria-label="Close"
  >
- <X className="w-4.5 h-4.5" />
+ <X className="w-4 h-4 stroke-[2.4]" />
  </button>
  </div>
 
- <div className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
- {/* Amount & Transaction Ref Summary Box */}
- <div className="p-4 rounded-2xl bg-[#f7f4ee] border border-slate-200/80 space-y-3">
+ <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0">
+ {/* Paid & Pending Amount Summary Box */}
+ <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
  <div className="flex items-center justify-between gap-2 flex-wrap">
  <div className="flex items-center gap-2">
- <span className="text-xs text-slate-500 font-medium">Expected Amount:</span>
+ <span className="text-xs sm:text-[13px] text-slate-600 font-semibold">Paid Amount:</span>
  {isAdvanceVerify && (
- <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+ <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
  Advance ₹500
  </span>
  )}
  {isExtension && (
- <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+ <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
  Extending Validity
  </span>
  )}
  </div>
- <span className="text-xl font-semibold text-emerald-600 font-mono">
+ <span className="text-xl sm:text-2xl font-extrabold text-emerald-600 font-mono tracking-tight">
  ₹{amount.toLocaleString('en-IN')}
+ </span>
+ </div>
+
+ <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+ <span className="text-xs sm:text-[13px] text-slate-600 font-semibold">Pending Amount:</span>
+ <span
+ className={`text-lg sm:text-xl font-extrabold font-mono tracking-tight ${
+ isAdvanceVerify && balanceAtCheckIn > 0 ? 'text-amber-700' : 'text-slate-700'
+ }`}
+ >
+ ₹{(isAdvanceVerify ? Math.max(0, balanceAtCheckIn) : 0).toLocaleString('en-IN')}
  </span>
  </div>
  {isAdvanceVerify && balanceAtCheckIn > 0 && (
  <p className="text-[11.5px] text-amber-800 font-medium">
- Remaining ₹{balanceAtCheckIn.toLocaleString('en-IN')} (out of ₹{totalBookingAmount.toLocaleString('en-IN')}) will be collected at check-in.
+ Out of ₹{totalBookingAmount.toLocaleString('en-IN')} total · collect at check-in.
  </p>
  )}
-
- <div className="pt-2 border-t border-slate-200/60">
- <span className="text-[11px] text-slate-400 font-medium block mb-1">
- Submitted UPI Transaction Reference (UTR / RRN)
- </span>
- <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200 flex-wrap sm:flex-nowrap">
- <code className="text-xs sm:text-sm font-mono font-medium text-[#1f1b16] select-all break-all">
- {formatUtrNumber(transactionRef) || 'NO REFERENCE SUBMITTED'}
- </code>
- {transactionRef && (
- <button
- type="button"
- onClick={handleCopyRef}
- className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
- >
- {copiedRef ? 'Copied!' : 'Copy'}
- </button>
- )}
- </div>
- </div>
  </div>
 
  {/* Optional Receipt Image Preview */}
@@ -363,7 +353,7 @@ function HostPaymentVerificationModalContent({
  setShowRejectInput(false);
  }
  }}
- className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+ className="flex-1 min-h-[44px] px-4 rounded-full text-[13.5px] sm:text-sm font-bold bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 cursor-pointer disabled:opacity-50 transition-all active:scale-95"
  >
  {initialIntent === 'reject' ? 'Cancel' : 'Back'}
  </button>
@@ -371,7 +361,7 @@ function HostPaymentVerificationModalContent({
  type="button"
  disabled={isRejecting}
  onClick={handleReject}
- className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-sm"
+ className="flex-1 min-h-[44px] px-4 rounded-full text-[13.5px] sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/20 transition-all active:scale-95"
  >
  {isRejecting ? (
  <>
@@ -380,7 +370,7 @@ function HostPaymentVerificationModalContent({
  </>
  ) : (
  <>
- <X className="w-3.5 h-3.5 stroke-[2.5]" />
+ <X className="w-4 h-4 stroke-[2.5]" />
  <span>Confirm Reject</span>
  </>
  )}
@@ -402,7 +392,7 @@ function HostPaymentVerificationModalContent({
  onClose();
  }
  }}
- className="py-3 px-4 rounded-2xl font-semibold text-xs border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+ className="min-h-[44px] px-4 rounded-full font-bold text-[13.5px] sm:text-sm border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
  >
  Reject Payment
  </button>
@@ -411,7 +401,7 @@ function HostPaymentVerificationModalContent({
  type="button"
  disabled={isVerifying || !transactionRef}
  onClick={handleVerify}
- className="flex-1 py-3 px-4 rounded-2xl font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-md shadow-emerald-600/25 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+ className="flex-1 min-h-[44px] px-4 rounded-full font-bold text-[13.5px] sm:text-sm bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-md shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
  >
  {isVerifying ? (
  <>
@@ -428,27 +418,18 @@ function HostPaymentVerificationModalContent({
  </div>
  )}
  </div>
- </motion.div>
+ </div>
+ </InstantDialog>
 
- {/* ── Receipt Full Lightbox Modal (Blurred Background & Centered Image) ── */}
- <AnimatePresence>
+ {/* ── Receipt Full Lightbox Modal ── */}
  {isLightboxOpen && receiptUrl && (
- <motion.div
- initial={{ opacity: 0 }}
- animate={{ opacity: 1 }}
- exit={{ opacity: 0 }}
- transition={{ duration: 0.2 }}
- className="fixed inset-0 z-[100] bg-[#1f1b16]/85 flex items-center justify-center p-3 sm:p-6 cursor-pointer"
- onClick={() => setIsLightboxOpen(false)}
+ <InstantDialog
+ label="Payment Receipt Preview"
+ onDismiss={() => setIsLightboxOpen(false)}
+ backdrop="backdrop:bg-[#121418]/75 backdrop:backdrop-blur-sm"
+ className="w-[calc(100%-1.5rem)] max-w-2xl"
  >
- <motion.div
- initial={{ scale: 0.92, opacity: 0, y: 12 }}
- animate={{ scale: 1, opacity: 1, y: 0 }}
- exit={{ scale: 0.92, opacity: 0, y: 12 }}
- transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
- className="relative max-w-4xl max-h-[92vh] w-full bg-slate-900/95 rounded-3xl p-3 sm:p-5 border border-white/15 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col cursor-default"
- onClick={(e) => e.stopPropagation()}
- >
+ <div className="w-full max-h-[88dvh] flex flex-col rounded-[28px] bg-slate-900/95 border border-white/15 p-3 sm:p-5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.85)] overflow-hidden cursor-default">
  {/* Lightbox Header */}
  <div className="flex items-center justify-between px-2 py-1.5 border-b border-white/10 text-white text-xs font-medium shrink-0 mb-3">
  <div className="flex items-center gap-2.5">
@@ -503,18 +484,15 @@ function HostPaymentVerificationModalContent({
  <button
  type="button"
  onClick={() => setIsLightboxOpen(false)}
- className="px-4 py-1.5 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white font-medium text-xs cursor-pointer transition-colors shadow-sm"
+ className="px-4 py-1.5 rounded-full bg-[#0f766e] hover:bg-[#115e59] text-white font-semibold text-xs cursor-pointer transition-colors shadow-sm"
  >
  Close Preview
  </button>
  </div>
- </motion.div>
- </motion.div>
- )}
- </AnimatePresence>
  </div>
- </AnimatePresence>,
- document.body
+ </InstantDialog>
+ )}
+ </>
  );
 }
 

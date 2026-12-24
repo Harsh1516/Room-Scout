@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { Key, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
+import { useState } from 'react';
+import { Key, LogOut, ShieldCheck } from 'lucide-react';
 import { bookingsAPI, paymentsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { broadcastBookingChange } from '../../utils/bookingPayment';
 import { getCollectedPaidAmount, getRemainingBalance } from '../../utils/guestFilters';
-import { formatUtrNumber } from '../../utils/bookingDetailsHelpers';
+import { InstantDialog } from '../common/InstantDialog';
 
 const MODE_CONFIG = {
   checkin: {
@@ -70,18 +69,7 @@ export function CheckInVerificationModal({
     setBalanceUtr('');
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
-
-  if (!isOpen || !booking || typeof document === 'undefined') return null;
+  if (!isOpen || !booking) return null;
 
   const cfg = MODE_CONFIG[mode] || MODE_CONFIG.checkin;
   const { Icon } = cfg;
@@ -171,23 +159,15 @@ export function CheckInVerificationModal({
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
-      onClick={() => !isSubmitting && onClose()}
+  return (
+    <InstantDialog
+      label={cfg.title}
+      busy={isSubmitting}
+      onDismiss={onClose}
+      backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+      className="w-[calc(100%-2rem)] max-w-[380px] sm:max-w-[400px]"
     >
-      <div
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
-        style={{
-          backdropFilter: 'blur(4px)',
-          WebkitBackdropFilter: 'blur(4px)',
-        }}
-      />
-
-      <div
-        className="relative z-10 w-full max-w-[360px] bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.25)] border border-slate-200/90 p-5 sm:p-6 my-auto select-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] border border-slate-200/90 p-5 sm:p-6 select-none">
         <div className="flex flex-col items-center text-center pt-1">
           <div
             className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-3.5 ${cfg.iconBoxClass}`}
@@ -195,16 +175,16 @@ export function CheckInVerificationModal({
             <Icon className="w-5 h-5 stroke-[2.3]" />
           </div>
 
-          <h3 className="text-[17px] font-bold text-[#1f1b16] tracking-tight leading-snug">
+          <h3 className="text-[22px] sm:text-2xl font-bold text-[#1f1b16] tracking-tight leading-snug">
             {cfg.title}
           </h3>
 
-          <p className="text-xs sm:text-[13px] text-slate-500 font-medium mt-1.5 leading-relaxed">
-            {cfg.verb} <span className="font-semibold text-slate-800">{guestName}</span>
+          <p className="text-sm sm:text-[15px] text-slate-600 font-medium mt-2 leading-relaxed">
+            {cfg.verb} <span className="font-bold text-[#1f1b16]">{guestName}</span>
             {roomLabel ? (
               <>
                 {' '}
-                {cfg.preposition} <span className="font-semibold text-slate-800">{roomLabel}</span>
+                {cfg.preposition} <span className="font-bold text-[#1f1b16]">{roomLabel}</span>
               </>
             ) : null}
             ?
@@ -212,30 +192,30 @@ export function CheckInVerificationModal({
         </div>
 
         {showPendingBalanceInfo && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-2 text-left">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-600 font-medium">Advance Paid:</span>
-              <span className="font-mono font-bold text-emerald-700">
+          <div className="mt-4 p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-2.5 text-left">
+            <div className="flex items-center justify-between text-sm sm:text-[15px]">
+              <span className="text-slate-700 font-semibold">Advance Paid:</span>
+              <span className="font-mono text-lg sm:text-xl font-extrabold text-emerald-700">
                 ₹{paidSoFar.toLocaleString('en-IN')}
               </span>
             </div>
-            <div className="flex items-center justify-between text-xs pt-1.5 border-t border-amber-200/70">
+            <div className="flex items-center justify-between text-sm sm:text-[15px] pt-2.5 border-t border-amber-200/70">
               <span className="text-amber-900 font-bold">
                 Balance Due (of ₹{totalBookingAmount.toLocaleString('en-IN')}):
               </span>
-              <span className="font-mono text-sm font-black text-amber-800">
+              <span className="font-mono text-lg sm:text-xl font-black text-amber-800">
                 ₹{remainingBalance.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
         )}
 
-        <div className="flex items-center gap-2.5 mt-5">
+        <div className="flex items-center gap-3 mt-5">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="flex-1 min-h-[44px] px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            className="flex-1 min-h-[48px] px-4 py-2 rounded-full border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[15px] sm:text-base font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -244,7 +224,7 @@ export function CheckInVerificationModal({
             type="button"
             disabled={isSubmitting}
             onClick={handleConfirm}
-            className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+            className={`flex-1 min-h-[48px] px-4 py-2 rounded-full text-[15px] sm:text-base font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap ${
               mode === 'checkin' && remainingBalance > 0
                 ? 'bg-yellow-400 hover:bg-yellow-500 text-[#1f1b16]'
                 : `text-white ${cfg.confirmBtnClass}`
@@ -265,8 +245,7 @@ export function CheckInVerificationModal({
           </button>
         </div>
       </div>
-    </div>,
-    document.body
+    </InstantDialog>
   );
 }
 

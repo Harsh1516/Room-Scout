@@ -411,10 +411,13 @@ export async function getHostSubscriptionStatus(req, res, next) {
       .limit(3)
       .lean();
 
-    // Self-healing: If host has an active subscription or verified plan, but no payment history record exists
+    // Self-healing: If host has an active paid subscription or verified plan, but no payment history record exists
     // (e.g. direct admin activation, legacy record, or deleted request), auto-create and persist verified payment record!
-    if ((!history || history.length === 0) && (hasActiveSubscription || currentStatus === 'ACTIVE')) {
-      const fallbackAmount = Number(host.subscription?.amountPaid) || 40;
+    // Skip for free launch offer plans (amountPaid === 0 / planCode === 'custom') since no UPI payment was made.
+    const isFreeLaunchPlan =
+      host.subscription?.planCode === 'custom' && Number(host.subscription?.amountPaid || 0) === 0;
+    if ((!history || history.length === 0) && (hasActiveSubscription || currentStatus === 'ACTIVE') && !isFreeLaunchPlan) {
+      const fallbackAmount = Number(host.subscription?.amountPaid ?? 40);
       const fallbackPlanCode = host.subscription?.planCode || 'monthly';
       const fallbackDuration = Number(host.subscription?.durationMonths) || 1;
       const fallbackPlanLabel = host.subscription?.planLabel || `${fallbackDuration} Month(s)`;

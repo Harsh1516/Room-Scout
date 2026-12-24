@@ -34,12 +34,12 @@ export function validateUpiReference(ref) {
  * Builds standard UPI Payment URI for direct app opening / QR encoding
  */
 export function buildUpiPaymentUri({ upiId, payeeName, amount, bookingRef }) {
- const cleanUpi = String(upiId || '').trim();
+ const cleanUpi = String(upiId || '').trim().replace(/\s+/g, '');
  const cleanName = String(payeeName || 'Stay In').trim();
  const cleanAmount = Number(amount || 0).toFixed(2);
  const cleanNote = String(bookingRef || 'Room Reservation').trim().slice(0, 40);
 
- return `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(cleanName)}&am=${encodeURIComponent(cleanAmount)}&cu=INR&tn=${encodeURIComponent(cleanNote)}`;
+ return `upi://pay?pa=${encodeURIComponent(cleanUpi).replace(/%40/g, '@')}&pn=${encodeURIComponent(cleanName)}&am=${encodeURIComponent(cleanAmount)}&cu=INR&tn=${encodeURIComponent(cleanNote)}`;
 }
 
 /**

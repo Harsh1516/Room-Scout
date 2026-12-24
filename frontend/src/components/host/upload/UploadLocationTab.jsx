@@ -20,17 +20,28 @@ export function UploadLocationTab({
    value => value != null && String(value).trim() && Number.isFinite(Number(value))
  );
 
- // Start at 1 each time the map controls come into view. CSS handles the
- // sequence without running a timer or re-rendering the location fields.
+ const isAddressFilled = [
+   formData.roadArea,
+   formData.city,
+   formData.state,
+   formData.pincode,
+ ].every((value) => Boolean(value && String(value).trim()));
+
+ // Start at 1 each time the map controls come into view, unless address fields are already filled.
+ // CSS handles the sequence without running a timer or re-rendering the location fields.
  useEffect(() => {
    const steps = mapStepsRef.current;
    if (!steps) return;
+   if (isAddressFilled) {
+     steps.removeAttribute('data-visible');
+     return;
+   }
    const observer = new IntersectionObserver(([entry]) => {
      steps.toggleAttribute('data-visible', entry.isIntersecting);
    }, { rootMargin: '0px 0px -72px 0px' });
    observer.observe(steps);
    return () => observer.disconnect();
- }, []);
+ }, [isAddressFilled]);
 
  return (
  <div
@@ -145,9 +156,6 @@ export function UploadLocationTab({
         );
       })()}
 
- <p className="px-3 text-xs leading-5 text-slate-600">
-   Share a pin from Google Maps or Apple Maps, or paste latitude, longitude. Waze and OpenStreetMap links with pin coordinates also work.
- </p>
  {/* ── CARD 2 & 3: Two-Column Map & Address Layout ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
  {/* LEFT: Satellite / Interactive Map (7 cols on lg) */}
@@ -178,12 +186,7 @@ export function UploadLocationTab({
  />
  </div>
  ) : (
- <div className="w-full flex-1 flex flex-col items-center justify-center gap-3 py-5 px-4 text-center">
-   <p className="text-xs sm:text-sm text-slate-500 font-medium">
-     {hasPin
-       ? `Pinned: ${formatCoordinate(formData.latitude)}, ${formatCoordinate(formData.longitude)}`
-       : 'Open interactive map to pin your exact property location'}
-   </p>
+ <div className="w-full flex-1 flex flex-col items-center justify-center py-5 px-4 text-center">
    <button
      type="button"
      onClick={() => setShowMap(true)}
@@ -199,26 +202,11 @@ export function UploadLocationTab({
 
  {/* RIGHT: Address Input Form (5 cols on lg) */}
  <div className="lg:col-span-5 flex flex-col">
- {/* Mobile-Only Heading (Outside, Centered) */}
- <div className="md:hidden text-center px-1 mb-2">
- <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">
- Address Details
- </h2>
- </div>
-
  <section className="flex-1 rounded-2xl sm:rounded-3xl border shadow-lg flex flex-col justify-between space-y-4 transition-colors
  max-md:bg-white/85 max-md:backdrop-blur-xl max-md:border max-md:border-white/95 max-md:p-4.5 max-md:shadow-[0_12px_32px_-4px_rgba(14,116,144,0.07),0_2px_8px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,1)]
  md:bg-white md:border-slate-200/90 md:p-3.5 md:sm:p-4 md:shadow-black/5"
  >
  <div>
- {/* Desktop-Only Heading Inside Card (With Subtitle) */}
- <div className="hidden md:block pb-3 mb-4 border-b border-slate-100 text-center">
- <h3 className="text-xl sm:text-2xl font-medium text-[#1f1b16] tracking-tight">
- Address Details
- </h3>
- 
- </div>
-
  <div className="space-y-3.5 md:space-y-2.5">
  {/* Street / Road Area (Multi-line with auto-wrapping) */}
  <div className="space-y-1">

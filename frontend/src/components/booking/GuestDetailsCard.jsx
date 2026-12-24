@@ -348,7 +348,7 @@ export function GuestDetailsCard({
           Tip:
         </span>
         Add your Aadhar photo to{' '}
-        <span className="font-semibold text-[#1f1b16]">Menu &gt; Profile &gt; Account</span>{' '}
+        <span className="font-semibold text-[#1f1b16]">Profile &gt; Account</span>{' '}
         so you don&apos;t need to add Aadhar photo again for future bookings.
       </p>
     </CloudTipBubble>
