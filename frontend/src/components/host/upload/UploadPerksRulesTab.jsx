@@ -11,7 +11,6 @@ const SUGGESTED_FACILITIES = [
   'Geyser / Hot Water',
   'CCTV & Security',
   'Daily Housekeeping',
-  'Food / Mess Included',
   'Washing Machine',
   'Refrigerator',
   '2-Wheeler Parking',

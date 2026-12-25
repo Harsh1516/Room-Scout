@@ -1,7 +1,17 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSafeImgSrc } from '../../utils/imageUtils';
+import { bookingsAPI } from '../../services/api';
+import { getSocket } from '../../services/socket';
+import { useRoomBookingData } from '../../hooks/useRoomBookingData';
+import {
+  isMonthlyRateUnit,
+  isRoomMatchingCategory,
+  getUpcoming12Months,
+  getRoomBookedMonthsSet,
+  getRoomBookedSlotsSet,
+} from '../../utils/dateUtils';
 
 /**
  * Component-level Pricing Card for Property Detail Page.
@@ -74,6 +84,50 @@ export function PropertyRoomCategoriesCard({
   const [showPicsModal, setShowPicsModal] = useState(false);
   const [picsRateIdx, setPicsRateIdx] = useState(null);
   const [activeCategoryPicIdx, setActiveCategoryPicIdx] = useState(0);
+  const [stayBookings, setStayBookings] = useState([]);
+
+  const stayId = stay?._id || stay?.id || '';
+
+  const refreshStayBookings = useCallback(async () => {
+    if (!stayId) return;
+    try {
+      const data = await bookingsAPI.getBookingsByStay(stayId);
+      const list = Array.isArray(data) ? data : (data?.bookings || data?.data || []);
+      if (Array.isArray(list)) {
+        setStayBookings(list);
+      }
+    } catch {
+      /* ignore transient fetch errors */
+    }
+  }, [stayId]);
+
+  useEffect(() => {
+    refreshStayBookings();
+    if (!stayId) return;
+    const socket = getSocket();
+    const handleSync = (payload) => {
+      if (payload?.stayId && String(payload.stayId) !== String(stayId)) return;
+      refreshStayBookings();
+    };
+    socket.on('stay:availability_changed', handleSync);
+    socket.on('stay:updated', handleSync);
+    socket.on('booking:new', handleSync);
+    socket.on('booking:updated', handleSync);
+    socket.on('booking:status_changed', handleSync);
+    socket.on('booking:confirmed', handleSync);
+    socket.on('payment:verified', handleSync);
+    socket.on('payment:rejected', handleSync);
+    return () => {
+      socket.off('stay:availability_changed', handleSync);
+      socket.off('stay:updated', handleSync);
+      socket.off('booking:new', handleSync);
+      socket.off('booking:updated', handleSync);
+      socket.off('booking:status_changed', handleSync);
+      socket.off('booking:confirmed', handleSync);
+      socket.off('payment:verified', handleSync);
+      socket.off('payment:rejected', handleSync);
+    };
+  }, [stayId, refreshStayBookings]);
 
   const hasRoomRates = Array.isArray(stay?.roomRates) && stay.roomRates.length > 0;
 
@@ -89,6 +143,80 @@ export function PropertyRoomCategoriesCard({
       },
     ];
   }, [stay]);
+
+  const roomGrid = useMemo(() => {
+    if (!stay || !Array.isArray(stay.rooms)) return [];
+    const ratesList = Array.isArray(stay.roomRates) ? stay.roomRates : [];
+    return stay.rooms.map((rm, idx) => {
+      const rmType = String(rm.type || '').trim().toLowerCase();
+      const matchedRate = ratesList.find(
+        (rr) =>
+          (rm.rateId && rr._id && String(rr._id) === String(rm.rateId)) ||
+          (rmType && rr.type && String(rr.type).trim().toLowerCase() === rmType)
+      );
+      return {
+        _id: rm._id || rm.id || `room_${idx + 1}`,
+        id: rm.id || rm._id || `room_${idx + 1}`,
+        roomNumber: rm.roomNumber || `Room ${101 + idx}`,
+        type: rm.type || matchedRate?.type || 'Standard Room',
+        rateId: rm.rateId || matchedRate?._id || '',
+        categoryIndex: rm.categoryIndex,
+        rateUnit: rm.rateUnit || matchedRate?.rateUnit || stay.rateUnit || '/month',
+        capacity: Math.max(1, Math.min(10, Number(rm.capacity || matchedRate?.capacity) || 1)),
+      };
+    });
+  }, [stay]);
+
+  const {
+    allRoomsBookedSlots,
+    allRoomsBookedMonths,
+    allRoomsBookedMonthCounts,
+  } = useRoomBookingData({
+    id: stayId,
+    stay,
+    bookings: [],
+    stayBookings,
+    roomGrid,
+  });
+
+  const categoryAvailMap = useMemo(() => {
+    const map = {};
+    const todayISO = new Date().toISOString().split('T')[0];
+    const currentMonthKey = getUpcoming12Months()[0]?.monthKey;
+
+    displayRates.forEach((rate, idx) => {
+      const matchingRooms = roomGrid.filter((r) =>
+        isRoomMatchingCategory(r, rate, idx, displayRates)
+      );
+      const totalCount = matchingRooms.length;
+      const isCatMonthly = isMonthlyRateUnit(rate?.rateUnit || stay?.rateUnit);
+
+      const availableCount = matchingRooms.filter((rm) => {
+        if (isCatMonthly) {
+          const rmCap = Math.max(1, Number(rm.capacity) || rate?.capacity || 1);
+          const occupiedThisMonth = Number(
+            (currentMonthKey && allRoomsBookedMonthCounts && (
+              allRoomsBookedMonthCounts[rm._id]?.[currentMonthKey] ??
+              allRoomsBookedMonthCounts[rm.id]?.[currentMonthKey] ??
+              allRoomsBookedMonthCounts[String(rm.roomNumber)?.trim()]?.[currentMonthKey]
+            )) || 0
+          );
+          if (occupiedThisMonth > 0) {
+            return occupiedThisMonth < rmCap;
+          }
+          const bookedMonthsSet = getRoomBookedMonthsSet(rm, allRoomsBookedMonths);
+          return !(bookedMonthsSet && currentMonthKey && bookedMonthsSet.has(currentMonthKey));
+        } else {
+          const bookedDatesSet = getRoomBookedSlotsSet(rm, allRoomsBookedSlots);
+          return !(bookedDatesSet && bookedDatesSet.has(todayISO));
+        }
+      }).length;
+
+      map[idx] = { availableCount, totalCount };
+    });
+
+    return map;
+  }, [displayRates, roomGrid, stay?.rateUnit, allRoomsBookedMonthCounts, allRoomsBookedMonths, allRoomsBookedSlots]);
 
   const activeIndex =
     selectedRateIdx >= 0 && selectedRateIdx < displayRates.length ? selectedRateIdx : 0;
@@ -182,11 +310,12 @@ export function PropertyRoomCategoriesCard({
                 ? rate.price
                 : `₹${Number(rate.price || 0).toLocaleString('en-IN')}`;
               const rateUnit = rate.rateUnit || stay?.rateUnit || '/month';
+              const hasFoodIncluded = Boolean(stay?.foodIncluded);
 
               return (
                 <li
                   key={`${rateLabel}-${idx}`}
-                  className="relative pl-4 pr-2.5 py-2.5 sm:pl-5 sm:pr-3 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 bg-transparent hover:bg-white/10 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-[-2px] has-[button[role='radio']:focus-visible]:outline-white"
+                  className="relative pl-4 pr-2.5 py-3.5 sm:pl-5 sm:pr-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 bg-transparent hover:bg-white/10 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-[-2px] has-[button[role='radio']:focus-visible]:outline-white"
                 >
                   <button
                     type="button"
@@ -194,7 +323,7 @@ export function PropertyRoomCategoriesCard({
                     aria-checked={isSelected}
                     onClick={() => onSelectRateIdx?.(idx)}
                     onKeyDown={(e) => handleRadioKeyDown(e, idx)}
-                    className={`min-w-0 flex-1 flex items-center gap-2 sm:gap-3 text-left cursor-pointer select-none focus-visible:outline-none after:content-[''] after:absolute after:inset-0 transition-colors duration-150 ${
+                    className={`min-w-0 flex-1 flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer select-none focus-visible:outline-none after:content-[''] after:absolute after:inset-0 transition-colors duration-150 ${
                       isSelected ? 'text-white' : 'text-white/50'
                     }`}
                   >
@@ -207,35 +336,66 @@ export function PropertyRoomCategoriesCard({
                       }`}
                     />
 
-                    <span className="font-bold text-[14px] sm:text-[15.5px] tracking-tight truncate">
-                      {rateLabel}
-                    </span>
-
-                    <span
-                      aria-hidden="true"
-                      className={`w-px h-4 sm:h-5 shrink-0 transition-colors duration-150 ${
-                        isSelected ? 'bg-white/35' : 'bg-white/15'
-                      }`}
-                    />
-
-                    <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap shrink-0">
-                      <span className="font-extrabold text-[14px] sm:text-[16px] tracking-tight">
-                        {formattedPrice}
+                    <div className="min-w-0 flex-1 flex flex-col items-start gap-1.5">
+                      <span className="font-bold text-[15px] sm:text-[16px] tracking-tight truncate w-full">
+                        {rateLabel}
                       </span>
-                      <span
-                        className={`text-[11px] sm:text-xs font-semibold transition-colors duration-150 ${
-                          isSelected ? 'text-white/85' : 'text-white/40'
-                        }`}
-                      >
-                        {rateUnit}
-                      </span>
-                    </span>
+
+                      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                        <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap shrink-0">
+                          <span className="font-extrabold text-[14px] sm:text-[15.5px] tracking-tight">
+                            {formattedPrice}
+                          </span>
+                          <span
+                            className={`text-[11px] sm:text-xs font-semibold transition-colors duration-150 ${
+                              isSelected ? 'text-white/85' : 'text-white/40'
+                            }`}
+                          >
+                            {rateUnit}
+                          </span>
+                          {hasFoodIncluded && (
+                            <span
+                              className={`ml-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 ${
+                                isSelected ? 'text-emerald-300' : 'text-emerald-300/55'
+                              }`}
+                            >
+                              + Food
+                            </span>
+                          )}
+                        </span>
+
+                        {(() => {
+                          const stats = categoryAvailMap[idx];
+                          if (!stats || stats.totalCount <= 0) return null;
+                          const isFull = stats.availableCount === 0;
+                          return (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className={`w-px h-3.5 shrink-0 transition-colors duration-150 ${
+                                  isSelected ? 'bg-white/30' : 'bg-white/15'
+                                }`}
+                              />
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px] font-bold tracking-tight whitespace-nowrap border ${
+                                  isFull
+                                    ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                                    : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                                }`}
+                              >
+                                {isFull ? 'Full' : `${stats.availableCount} Available`}
+                              </span>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleOpenPics(idx)}
-                    className={`relative z-10 shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-full inline-flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 select-none shadow-sm ${
+                    className={`relative z-10 shrink-0 h-11 sm:h-12 px-4 sm:px-5 rounded-full inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer active:scale-95 select-none shadow-sm ${
                       isSelected
                         ? 'bg-black/75 hover:bg-black text-white'
                         : 'bg-black/45 hover:bg-black/75 text-white/55 hover:text-white'
@@ -245,7 +405,7 @@ export function PropertyRoomCategoriesCard({
                   >
                     <svg
                       aria-hidden="true"
-                      className="w-5 h-5 sm:w-6 sm:h-6"
+                      className="w-5 h-5 sm:w-[22px] sm:h-[22px]"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -256,6 +416,7 @@ export function PropertyRoomCategoriesCard({
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                       <circle cx="12" cy="12" r="3" />
                     </svg>
+                    <span className="text-[13px] sm:text-sm font-bold tracking-tight">Pic</span>
                   </button>
                 </li>
               );

@@ -14,6 +14,8 @@ import {
   deleteHost,
   getStats,
   impersonateAccount,
+  createUniversity,
+  deleteUniversity,
 } from '../controllers/adminController.js';
 import { protect, requireAdmin, requireSelfHostOrAdmin } from '../middleware/authMiddleware.js';
 import { adminLimiter } from '../middleware/rateLimitMiddleware.js';
@@ -53,6 +55,8 @@ router.route('/users').get(adminLimiter, requireAdmin, getUsers);
 router.route('/users/bulk-delete').post(adminLimiter, requireAdmin, bulkDeleteUsers);
 router.route('/users/:id').delete(adminLimiter, requireAdmin, validate({ params: idParamSchema }), deleteUser);
 router.route('/stats').get(adminLimiter, requireAdmin, getStats);
+router.route('/universities').post(adminLimiter, requireAdmin, createUniversity);
+router.route('/universities/:id').delete(adminLimiter, requireAdmin, validate({ params: idParamSchema }), deleteUniversity);
 router.route('/hosts/bulk-approve').put(adminLimiter, requireAdmin, bulkApproveHosts);
 router.route('/hosts/:id/approve').put(adminLimiter, requireAdmin, validate({ params: idParamSchema }), approveHost);
 router.route('/hosts/:id/disapprove').put(adminLimiter, requireAdmin, validate({ params: idParamSchema }), disapproveHost);

@@ -95,7 +95,6 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
 
  const amenitiesList = [
  { label: 'High-Speed Wi-Fi', icon: '' },
- { label: 'Food / Mess Included', icon: '' },
  { label: 'Air Conditioning', icon: '' },
  { label: '24/7 Power Backup', icon: '' },
  { label: 'CCTV & Security', icon: '' },

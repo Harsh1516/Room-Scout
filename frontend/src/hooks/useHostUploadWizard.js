@@ -20,7 +20,7 @@ import {
 // Match the visual order, including cards that share a wizard step.
 const uploadSections = [
   [1, 1, ['email', 'name', 'phone', 'managerName', 'managerPhone', 'managerEmail']],
-  [1, 'property', ['propertyName', 'propertyType', 'genderType']],
+  [1, 'property', ['propertyName', 'propertyType', 'genderType', 'foodMenuPhoto', 'foodPlans']],
   [2, 2, ['latitude', 'longitude', 'roadArea', 'city', 'state', 'pincode']],
   [3, 3, ['facilities']],
   [3, 'rules', ['rules']],
@@ -350,6 +350,9 @@ export function useHostUploadWizard({
               propertyName: prop.propertyName || prop.title || prev.propertyName || '',
               propertyType: prop.propertyType || prop.type || prev.propertyType || 'PG',
               genderType: prop.genderType || prev.genderType || 'Both',
+              foodIncluded: prop.foodIncluded !== undefined ? Boolean(prop.foodIncluded) : Boolean(prev.foodIncluded),
+              foodPlans: Array.isArray(prop.foodPlans) && prop.foodPlans.length > 0 ? prop.foodPlans : (prev.foodPlans || []),
+              foodMenuPhoto: prop.foodMenuPhoto || prev.foodMenuPhoto || '',
               hasManager: Boolean(prop.managerAssignment || prop.hasManager || prev.hasManager),
               managerName: prop.managerAssignment?.managerName || prev.managerName || '',
               managerPhone: prop.managerAssignment?.managerPhone || prev.managerPhone || '',
@@ -660,8 +663,17 @@ export function useHostUploadWizard({
 
       const submissionFormData = { ...workingData };
       delete submissionFormData.rating;
+      const validFoodPlans = Boolean(workingData.foodIncluded) && Array.isArray(workingData.foodPlans)
+        ? workingData.foodPlans
+            .map((fp) => ({
+              times: String(fp?.times || '').trim(),
+              price: Number(String(fp?.price || 0).replace(/[^0-9]/g, '')) || 0,
+            }))
+            .filter((fp) => fp.times && fp.price > 0)
+        : [];
       const res = await adminAPI.createHost({
         ...submissionFormData,
+        foodPlans: validFoodPlans,
         name: (workingData.name || '').trim(),
         email: (workingData.email || user?.email || '').trim().toLowerCase(),
         phone: formattedHostPhone,

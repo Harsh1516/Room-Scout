@@ -136,15 +136,15 @@ export function PropertyMediaSection({
 
           {/* Photo Counter Badge (min 14px font, high contrast) */}
           {allImages.length > 0 && (
-            <span className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 text-sm sm:text-base font-bold tracking-wider text-white bg-slate-950/90 backdrop-blur-md px-4.5 py-2 rounded-full border border-white/30 shadow-lg pointer-events-none z-10 select-none">
+            <span className="absolute bottom-11 right-3 sm:bottom-4 sm:right-4 text-sm sm:text-base font-bold tracking-wider text-white bg-slate-950/90 backdrop-blur-md px-4.5 py-2 rounded-full border border-white/30 shadow-lg pointer-events-none z-10 select-none">
               {activePhotoIdx + 1}/{allImages.length}
             </span>
           )}
         </div>
 
-        {/* Attached "Watch Video" button at the bottom of the image tab */}
+        {/* Attached "Watch Video" button at the bottom of the image tab (Desktop/Tablet) */}
         {stay?.instagramVideoUrl && (
-          <div className="flex justify-center pt-3 pb-3 sm:pt-2.5 sm:px-0 sm:pb-0 sm:block">
+          <div className="hidden sm:block pt-2.5 px-0 pb-0">
             <a
               href={stay.instagramVideoUrl}
               target="_blank"

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { InstantDialog } from './common/InstantDialog';
 
 // Famous Cities with Coordinates for Uttarakhand & North India
 const CITY_HOTSPOTS = [
@@ -207,11 +208,13 @@ export function MapPickerModal({ isOpen, onClose, onSelectLocation }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#121418]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
-
+    <InstantDialog
+      label="Choose Location"
+      onDismiss={onClose}
+      className="w-[calc(100vw-24px)] max-w-xl sm:max-w-2xl"
+    >
       {/* Modal Container with Left Panel Settings: Rounded [28px]/[36px], White, Border, Shadow */}
-      <div className="relative w-full max-w-xl sm:max-w-2xl bg-white text-[#1f1b16] rounded-[28px] sm:rounded-[36px] shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-hidden border border-slate-200/90 z-10 animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full bg-white text-[#1f1b16] rounded-[28px] sm:rounded-[36px] shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-hidden border border-slate-200/90">
         {/* Header: Centered Choose Location, No cross button (matching left panel) */}
         <div className="relative px-4 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-center bg-white">
           <h2 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none">
@@ -280,7 +283,7 @@ export function MapPickerModal({ isOpen, onClose, onSelectLocation }) {
           </div>
         </div>
       </div>
-    </div>
+    </InstantDialog>
   );
 }
 

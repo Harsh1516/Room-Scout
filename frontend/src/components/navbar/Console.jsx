@@ -109,7 +109,7 @@ export function Console({
   // Click outside to collapse smoothly
   useEffect(() => {
     function handleClickOutside(e) {
-      if (e.target.closest('.fixed.inset-0') || e.target.closest('[role="dialog"]')) return;
+      if (e.target.closest('.fixed.inset-0') || e.target.closest('[role="dialog"]') || e.target.closest('dialog')) return;
 
       if (consoleRef.current && !consoleRef.current.contains(e.target)) {
         closeSearch();

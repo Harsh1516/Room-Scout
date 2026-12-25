@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Utensils } from 'lucide-react';
 import { InstantDialog } from '../common/InstantDialog';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
@@ -131,14 +132,39 @@ export function PropertyOverviewSection({
  exit={{ opacity: 0, y: -8 }}
  transition={{ duration: 0.22, ease: 'easeOut' }}
  >
+ {activeCenterTab === 'property' && (
+   <div
+     aria-hidden="true"
+     className="sm:hidden pointer-events-none relative w-full -mt-28 h-28 bg-gradient-to-t from-black/75 via-black/35 to-transparent z-0"
+   />
+ )}
  {/* Main Unified Container */}
  <div className={`w-full min-h-[calc(100vh-280px)] px-4 pt-6 sm:p-8 lg:p-10 relative overflow-hidden transition-colors duration-300 ${
  activeCenterTab === 'host' || activeCenterTab === 'reviews'
  ? 'pb-6 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs sm:shadow-xl'
- : 'pb-28 sm:pb-8 lg:pb-10 bg-white rounded-none sm:rounded-3xl border-0 sm:border sm:border-slate-200 shadow-none sm:shadow-2xl'
+ : 'pb-28 sm:pb-8 lg:pb-10 bg-white rounded-t-[32px] sm:rounded-3xl -mt-9 sm:mt-0 z-10 border-0 sm:border sm:border-slate-200 shadow-[0_-10px_28px_rgba(0,0,0,0.16)] sm:shadow-2xl'
  }`}>
  {/* TAB 1: PROPERTY DETAILS VIEW */}
  {activeCenterTab === 'property' && (
+ <>
+ <div className="sm:hidden flex justify-center -mt-3 mb-3.5" aria-hidden="true">
+   <span className="w-11 h-1.5 rounded-full bg-slate-300/90" />
+ </div>
+ {stay?.instagramVideoUrl && (
+   <div className="sm:hidden flex justify-center mb-4">
+     <a
+       href={stay.instagramVideoUrl}
+       target="_blank"
+       rel="noreferrer"
+       className="inline-flex items-center justify-center gap-2 min-h-[42px] py-2 px-5.5 rounded-full bg-[#1f1b16] hover:opacity-90 text-white text-sm font-bold tracking-tight transition-all cursor-pointer shadow-md active:scale-95 select-none"
+     >
+       <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
+         <polygon points="5 3 19 12 5 21 5 3" />
+       </svg>
+       <span>Watch Video</span>
+     </a>
+   </div>
+ )}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start w-full">
  {/* Left Side: Explainer & Property Details (Pic 2 Left Side) */}
  <div className="lg:col-span-7 space-y-3.5 sm:space-y-4 text-left">
@@ -209,7 +235,13 @@ export function PropertyOverviewSection({
             </div>
           )}
 
-          <PropertyChecks facilities={actualAmenities} rules={houseRules} />
+          <PropertyChecks
+            facilities={actualAmenities}
+            rules={houseRules}
+            foodIncluded={Boolean(stay?.foodIncluded)}
+            foodPlans={Array.isArray(stay?.foodPlans) ? stay.foodPlans : []}
+            foodMenuPhoto={stay?.foodMenuPhoto || ''}
+          />
         </div>
 
         {/* Right Side: Embedded Price Option Card (Pic 2 Right Side) */}
@@ -222,6 +254,7 @@ export function PropertyOverviewSection({
  />
  </div>
  </div>
+ </>
  )}
 
  {/* TAB 2: HOST DETAILS VIEW (Directly visible without any requirement) */}
@@ -548,21 +581,47 @@ export function PropertyOverviewSection({
  );
 }
 
-function PropertyChecks({ facilities, rules }) {
+function PropertyChecks({
+  facilities,
+  rules,
+  foodIncluded = false,
+  foodPlans = [],
+  foodMenuPhoto = '',
+}) {
   const [activeModalTab, setActiveModalTab] = useState(null);
   const close = () => setActiveModalTab(null);
   const isRules = activeModalTab === 'rules';
-  const title = isRules ? 'Rules' : 'Facilities';
+  const isFood = activeModalTab === 'food';
+  const title = isFood ? 'Food Pricing & Menu' : (isRules ? 'Rules' : 'Facilities');
   const items = isRules ? rules : facilities;
+  const hasFoodDetails = Boolean(foodIncluded) && (foodPlans.length > 0 || Boolean(foodMenuPhoto));
 
   return (
     <>
-      <div className="flex items-center gap-2.5 sm:gap-3 pt-1 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-2.5 pt-1 flex-wrap">
+        {hasFoodDetails && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setActiveModalTab('food')}
+            className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-200 hover:border-emerald-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          >
+            <span className="button-flash-sweep pointer-events-none" />
+            <Utensils className="w-4 h-4 text-emerald-600 shrink-0 relative z-10" />
+            <span className="relative z-10">Food</span>
+            {foodPlans.length > 0 && (
+              <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors duration-200 inline-flex items-center justify-center">
+                {foodPlans.length}
+              </span>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('facilities')}
-          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
         >
           {/* Premium flash type sweep line passing from left to right */}
           <span className="button-flash-sweep pointer-events-none" />
@@ -571,7 +630,7 @@ function PropertyChecks({ facilities, rules }) {
             <circle cx="12" cy="12" r="9" />
             <path d="m9 12 2 2 4-4" />
           </svg>
-          <span className="relative z-10">Check Facilities</span>
+          <span className="relative z-10">Facilities</span>
           <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
             {facilities.length}
           </span>
@@ -581,7 +640,7 @@ function PropertyChecks({ facilities, rules }) {
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('rules')}
-          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 sm:px-4.5 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
         >
           {/* Premium flash type sweep line passing from left to right */}
           <span className="button-flash-sweep pointer-events-none" />
@@ -592,7 +651,7 @@ function PropertyChecks({ facilities, rules }) {
             <line x1="16" y1="13" x2="8" y2="13" />
             <line x1="16" y1="17" x2="8" y2="17" />
           </svg>
-          <span className="relative z-10">Check Rules</span>
+          <span className="relative z-10">Rules</span>
           <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
             {rules.length}
           </span>
@@ -624,7 +683,56 @@ function PropertyChecks({ facilities, rules }) {
             </div>
 
             <div className="overflow-y-auto overscroll-contain p-3.5 space-y-2.5 flex-1 bg-white">
-              {items.length ? items.map((item, idx) => (
+              {isFood ? (
+                <div className="space-y-3.5">
+                  {foodMenuPhoto && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Menu Photo
+                      </p>
+                      <a
+                        href={foodMenuPhoto}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50"
+                      >
+                        <img
+                          src={foodMenuPhoto}
+                          alt="Food Menu"
+                          className="w-full max-h-64 object-contain bg-slate-50"
+                        />
+                      </a>
+                    </div>
+                  )}
+
+                  {foodPlans.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Meal Pricing Plans
+                      </p>
+                      {foodPlans.map((fp, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-3 p-3 sm:p-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-semibold text-xs sm:text-sm text-slate-400">
+                              {idx + 1}.
+                            </span>
+                            <span className="text-[13px] sm:text-[14px] font-bold text-[#1f1b16]">
+                              {fp.times}
+                            </span>
+                          </div>
+                          <span className="text-[14px] sm:text-[15px] font-extrabold text-emerald-700">
+                            ₹{Number(fp.price || 0).toLocaleString('en-IN')}
+                            <span className="text-xs font-semibold text-slate-500">/month</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : items.length ? items.map((item, idx) => (
                 <div
                   key={idx}
                   className="flex items-center gap-3 p-3 sm:p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-colors shadow-2xs"

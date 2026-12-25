@@ -436,7 +436,7 @@ export function PropertyDetailPage({ onLoginClick }) {
         } min-h-screen transition-all duration-300`}
       >
         <div className={activeCenterTab === 'property' ? "grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 items-start" : "max-w-4xl mx-auto w-full"}>
-          <div className={activeCenterTab === 'property' ? "lg:col-span-4 w-full" : "hidden"}>
+          <div className={activeCenterTab === 'property' ? "sticky top-0 z-0 sm:static lg:col-span-4 w-full" : "hidden"}>
             <ErrorBoundary>
               <PropertyMediaSection
                 stay={stay}
@@ -451,7 +451,7 @@ export function PropertyDetailPage({ onLoginClick }) {
             </ErrorBoundary>
           </div>
 
-          <div className={activeCenterTab === 'property' ? "lg:col-span-8 w-full" : "w-full"}>
+          <div className={activeCenterTab === 'property' ? "relative z-10 lg:col-span-8 w-full" : "w-full"}>
             <ErrorBoundary>
               <PropertyOverviewSection
                 stay={stay}

@@ -9,6 +9,7 @@ import { AdminHostsTable } from '../components/admin/AdminHostsTable';
 import { AdminUsersTable } from '../components/admin/AdminUsersTable';
 import PlatformPaymentSettingsPage from './PlatformPaymentSettingsPage';
 import { AdminSubscriptionsView } from '../components/admin/AdminSubscriptionsView';
+import { AdminUniversitiesPanel } from '../components/admin/AdminUniversitiesPanel';
 
 // Instant local cache helpers to avoid any reload, flash, or blank state
 const getStoredAdminSubscriptions = () => {
@@ -866,6 +867,17 @@ export function AdminPage() {
         </svg>
       ),
     },
+    {
+      id: 'universities',
+      label: 'Universities',
+      count: null,
+      icon: (
+        <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M6 12v5c3 3 9 3 12 0v-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
   ];
 
   const handleTabKeyDown = (e, idx) => {
@@ -1670,6 +1682,16 @@ export function AdminPage() {
             hosts={hosts}
             formatDateTime={formatDateTime}
           />
+        </div>
+
+        {/* 5. Universities Tab Panel */}
+        <div
+          role="tabpanel"
+          aria-labelledby="admin-tab-universities"
+          hidden={activeTab !== 'universities'}
+          className={activeTab === 'universities' ? 'block w-full' : 'hidden'}
+        >
+          <AdminUniversitiesPanel />
         </div>
       </main>
       {/* END: MainContent */}

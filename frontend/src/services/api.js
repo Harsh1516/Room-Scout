@@ -299,6 +299,8 @@ export const staysAPI = {
 
  getStayById: (id) => request(`/stays/${id}`),
 
+ getUniversities: () => request('/stays/universities'),
+
  checkAvailability: (stayId, checkIn, checkOut) =>
  request(
  `/stays/${encodeURIComponent(stayId)}/availability?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`
@@ -628,6 +630,17 @@ export const adminAPI = {
  }),
 
  getStats: () => request('/enter/stats'),
+
+ createUniversity: (data) =>
+ request('/enter/universities', {
+ method: 'POST',
+ body: JSON.stringify(data),
+ }),
+
+ deleteUniversity: (id) =>
+ request(`/enter/universities/${encodeURIComponent(id)}`, {
+ method: 'DELETE',
+ }),
 
  impersonate: ({ email, role, id }) =>
  request('/enter/impersonate', {

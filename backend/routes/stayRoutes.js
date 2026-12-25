@@ -4,6 +4,7 @@ import {
   getStayById,
   getStayAvailability,
   getPublicStats,
+  getPublicUniversities,
   createStay,
   addReviewToStay,
   updateReviewInStay,
@@ -45,6 +46,9 @@ router.get('/:id/availability', validate({ params: idParamSchema }), getStayAvai
 
 // Public platform summary stats (stays count, online users booked count)
 router.get('/public-stats', getPublicStats);
+
+// Public nearby universities list
+router.get('/universities', getPublicUniversities);
 
 // Stay Catalog & Inventory Routes
 router.route('/')

@@ -66,6 +66,23 @@ const staySchema = new mongoose.Schema(
       enum: ['Boys', 'Girls', 'Both', 'Unisex', 'Family', 'Male', 'Female'],
       default: 'Both',
     },
+    foodIncluded: {
+      type: Boolean,
+      default: false,
+    },
+    foodPlans: {
+      type: [
+        {
+          times: { type: String, trim: true, default: '3 Time' },
+          price: { type: Number, default: 0 },
+        },
+      ],
+      default: [],
+    },
+    foodMenuPhoto: {
+      type: String,
+      default: '',
+    },
     description: {
       type: String,
       default: '',

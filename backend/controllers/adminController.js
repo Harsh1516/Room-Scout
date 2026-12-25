@@ -8,6 +8,7 @@ import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
 import { Wishlist } from '../models/Wishlist.js';
 import { Payment } from '../models/Payment.js';
+import { University } from '../models/University.js';
 import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { generateInviteToken, recordAuditLog } from '../utils/propertyManagerService.js';
 import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authMiddleware.js';
@@ -221,6 +222,9 @@ export const getHosts = async (req, res, next) => {
         propertyName: s.title || '',
         propertyType: s.type || '',
         genderType: s.genderType || '',
+        foodIncluded: Boolean(s.foodIncluded),
+        foodPlans: Array.isArray(s.foodPlans) ? s.foodPlans : [],
+        foodMenuPhoto: s.foodMenuPhoto || '',
         location: s.location || '',
         address: s.address || '',
         city: s.city || '',
@@ -357,6 +361,9 @@ export const getHostByEmail = async (req, res, next) => {
             propertyType: normalizedStay.type || '',
             type: normalizedStay.type || '',
             genderType: normalizedStay.genderType || '',
+            foodIncluded: Boolean(normalizedStay.foodIncluded),
+            foodPlans: Array.isArray(normalizedStay.foodPlans) ? normalizedStay.foodPlans : [],
+            foodMenuPhoto: normalizedStay.foodMenuPhoto || '',
             location: normalizedStay.location || '',
             address: normalizedStay.address || '',
             roadArea: normalizedStay.roadArea || '',
@@ -390,6 +397,9 @@ export const getHostByEmail = async (req, res, next) => {
             propertyType: '',
             type: '',
             genderType: '',
+            foodIncluded: false,
+            foodPlans: [],
+            foodMenuPhoto: '',
             location: '',
             address: '',
             roadArea: '',
@@ -443,6 +453,9 @@ export const createHost = async (req, res, next) => {
       propertyType,
       type,
       genderType,
+      foodIncluded,
+      foodPlans,
+      foodMenuPhoto,
       location,
       city,
       state,
@@ -689,6 +702,29 @@ export const createHost = async (req, res, next) => {
       title: resolvedTitle,
       type: resolvedType,
       genderType: resolvedGender,
+      foodIncluded:
+        ['pg', 'independent room'].includes(String(resolvedType || '').trim().toLowerCase())
+          ? (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
+          : false,
+      foodPlans:
+        ['pg', 'independent room'].includes(String(resolvedType || '').trim().toLowerCase()) &&
+        (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
+          ? (Array.isArray(foodPlans)
+              ? foodPlans
+                  .map((fp) => ({
+                    times: String(fp?.times || '').trim(),
+                    price: Number(String(fp?.price || 0).replace(/[^0-9]/g, '')) || 0,
+                  }))
+                  .filter((fp) => fp.times && fp.price > 0)
+              : (existingStay?.foodPlans || []))
+          : [],
+      foodMenuPhoto:
+        ['pg', 'independent room'].includes(String(resolvedType || '').trim().toLowerCase()) &&
+        (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
+          ? (foodMenuPhoto !== undefined
+              ? (foodMenuPhoto ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus') : '')
+              : (existingStay?.foodMenuPhoto || ''))
+          : '',
       location: resolvedLocation,
       address: resolvedAddress,
       roadArea: resolvedRoadArea,
@@ -875,6 +911,9 @@ export const createHost = async (req, res, next) => {
       propertyType: updatedStayObj?.type || resolvedType,
       type: updatedStayObj?.type || resolvedType,
       genderType: updatedStayObj?.genderType || resolvedGender,
+      foodIncluded: Boolean(updatedStayObj?.foodIncluded ?? stayPayload.foodIncluded),
+      foodPlans: Array.isArray(updatedStayObj?.foodPlans) ? updatedStayObj.foodPlans : (stayPayload.foodPlans || []),
+      foodMenuPhoto: updatedStayObj?.foodMenuPhoto || stayPayload.foodMenuPhoto || '',
       location: updatedStayObj?.location || resolvedLocation,
       address: updatedStayObj?.address || resolvedAddress,
       roadArea: updatedStayObj?.roadArea || resolvedRoadArea,
@@ -1475,6 +1514,38 @@ export const impersonateAccount = async (req, res, next) => {
     });
   } catch (error) {
     console.error('Impersonate Account Error:', error);
+    return next(error);
+  }
+};
+
+// @desc    Create a nearby university entry
+// @route   POST /api/enter/universities
+// @access  Private (Admin)
+export const createUniversity = async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const city = String(req.body?.city || '').trim();
+    if (!name || !city) {
+      return res.status(400).json({ success: false, message: 'University name and city are required.' });
+    }
+    const university = await University.create({ name, city });
+    return res.status(201).json({ success: true, university });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @desc    Delete a nearby university entry
+// @route   DELETE /api/enter/universities/:id
+// @access  Private (Admin)
+export const deleteUniversity = async (req, res, next) => {
+  try {
+    const deleted = await University.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'University not found.' });
+    }
+    return res.json({ success: true, message: 'University removed.' });
+  } catch (error) {
     return next(error);
   }
 };

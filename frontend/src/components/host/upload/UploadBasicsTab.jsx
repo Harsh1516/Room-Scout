@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { User, Phone, Mail, Building, Building2, Home, DoorOpen, BedDouble } from 'lucide-react';
+import { FoodIncludedToggle } from './FoodIncludedToggle';
 
 const PROPERTY_TYPES = [
   {
@@ -630,6 +631,18 @@ export function UploadBasicsTab({
               <p className="text-xs sm:text-sm text-rose-500 font-medium pl-1">{fieldErrors.genderType}</p>
             )}
           </div>
+
+          <FoodIncludedToggle
+            propertyType={formData.propertyType}
+            foodIncluded={Boolean(formData.foodIncluded)}
+            foodPlans={formData.foodPlans || []}
+            foodMenuPhoto={formData.foodMenuPhoto || ''}
+            fieldErrors={fieldErrors}
+            setFieldErrors={setFieldErrors}
+            onChange={(val) => setFormData((prev) => ({ ...prev, foodIncluded: val }))}
+            onFoodPlansChange={(plans) => setFormData((prev) => ({ ...prev, foodPlans: plans }))}
+            onFoodMenuPhotoChange={(photo) => setFormData((prev) => ({ ...prev, foodMenuPhoto: photo }))}
+          />
         </section>
       </div>
       )}

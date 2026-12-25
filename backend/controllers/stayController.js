@@ -4,6 +4,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { Stay, computeLowestStartingPrice } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
 import { Booking } from '../models/Booking.js';
+import { University } from '../models/University.js';
 import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.js';
 import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
@@ -498,6 +499,9 @@ export const createStay = async (req, res, next) => {
       address,
       roomRates,
       rooms,
+      foodIncluded,
+      foodPlans,
+      foodMenuPhoto,
     } = req.body;
 
     if (!title || !location || price === undefined) {
@@ -533,6 +537,23 @@ export const createStay = async (req, res, next) => {
       hostId,
       title: title.trim(),
       type: type || 'PG',
+      foodIncluded:
+        ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase())
+          ? Boolean(foodIncluded)
+          : false,
+      foodPlans:
+        ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && Array.isArray(foodPlans)
+          ? foodPlans
+              .map((fp) => ({
+                times: String(fp?.times || '').trim(),
+                price: Number(String(fp?.price || 0).replace(/[^0-9]/g, '')) || 0,
+              }))
+              .filter((fp) => fp.times && fp.price > 0)
+          : [],
+      foodMenuPhoto:
+        ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && foodMenuPhoto
+          ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus')
+          : '',
       location: location.trim(),
       address: address || '',
       roadArea: roadArea || '',
@@ -1134,6 +1155,28 @@ export const resetStayRevenue = async (req, res, next) => {
     });
   } catch (error) {
     console.error('Error resetting stay revenue:', error);
+    return next(error);
+  }
+};
+
+// @desc    Get nearby universities list (auto-seeds default if empty)
+// @route   GET /api/stays/universities
+// @access  Public
+export const getPublicUniversities = async (req, res, next) => {
+  try {
+    const count = await University.countDocuments();
+    if (count === 0) {
+      await University.create({
+        name: 'Graphic Era Hill University Bhimtal Campus',
+        city: 'Bhimtal',
+      });
+    }
+    const universities = await University.find({})
+      .sort({ createdAt: 1 })
+      .select('_id name city')
+      .lean();
+    return res.json({ success: true, universities });
+  } catch (error) {
     return next(error);
   }
 };
