@@ -117,8 +117,7 @@ export async function cancelUserBooking({ booking, onCancelled, onError }) {
  if (!bookingId) return;
 
  try {
- await bookingsAPI.updateBookingStatus(bookingId, { status: 'CANCELLED' }).catch(() => {});
- await bookingsAPI.deleteBooking(bookingId).catch(() => {});
+ await bookingsAPI.updateBookingStatus(bookingId, { status: 'CANCELLED' });
 
  toast.success(`Room ${booking.roomNumber || ''} cancelled`);
 

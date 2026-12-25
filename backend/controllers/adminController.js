@@ -1310,9 +1310,20 @@ export const getHostGuests = async (req, res, next) => {
     if (host?._id) scopeOr.push({ hostId: host._id });
     if (stayIds.length > 0) scopeOr.push({ stayId: { $in: stayIds } });
 
+    const now = new Date();
+    const tenMinsAgo = new Date(now.getTime() - 10 * 60 * 1000);
     const rawBookings = await Booking.find({
-      $or: scopeOr,
-      status: { $nin: ['CANCELLED', 'REJECTED'] },
+      $and: [
+        { $or: scopeOr },
+        {
+          $or: [
+            { status: { $nin: ['CANCELLED', 'REJECTED'] } },
+            { status: 'CANCELLED', paymentDeadline: { $gt: now } },
+            { status: 'CANCELLED', paymentDeadline: null, updatedAt: { $gt: tenMinsAgo } },
+            { status: 'CANCELLED', paymentDeadline: { $exists: false }, updatedAt: { $gt: tenMinsAgo } },
+          ],
+        },
+      ],
     })
       .sort({ createdAt: -1 })
       .lean();

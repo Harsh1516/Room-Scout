@@ -492,8 +492,9 @@ export function useBookingDetailsPage({ id, user, navigate, deleteBooking }) {
       await cancelUserBooking({
         booking,
         onCancelled: () => {
-          if (deleteBooking) deleteBooking(booking._id || booking.bookingReferenceId).catch(() => {});
-          toast.success('Reservation cancelled');
+          setBooking((prev) => (prev ? { ...prev, status: 'CANCELLED' } : prev));
+          window.dispatchEvent(new Event('stayhub_my_bookings_updated'));
+          window.dispatchEvent(new Event('stayhub_slots_updated'));
           setShowCancelModal(false);
           loadBookingData();
         },

@@ -153,24 +153,22 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   const rawStatus = String(guest.status || '').toUpperCase();
   const isOnline = guest.bookingSource === 'ONLINE' || guest.isOnline === true;
+  const isCancelled = rawStatus === 'CANCELLED';
   const isExtensionPending =
-    subTab === 'requests' && guest.activeExtension?.status === 'PENDING_VERIFICATION';
+    !isCancelled && subTab === 'requests' && guest.activeExtension?.status === 'PENDING_VERIFICATION';
   const extInfo = isExtensionPending ? guest.activeExtension : null;
   const isCheckedOut = rawStatus === 'CHECKED_OUT' || rawStatus === 'COMPLETED';
-  const isCheckedIn = !isCheckedOut && (rawStatus === 'CHECKED_IN' || (!isOnline && rawStatus === 'CONFIRMED'));
-  const isAwaitingPayment = rawStatus === 'AWAITING_PAYMENT' || rawStatus === 'PAYMENT_PENDING';
+  const isCheckedIn = !isCancelled && !isCheckedOut && (rawStatus === 'CHECKED_IN' || (!isOnline && rawStatus === 'CONFIRMED'));
+  const isAwaitingPayment = !isCancelled && (rawStatus === 'AWAITING_PAYMENT' || rawStatus === 'PAYMENT_PENDING');
   const submittedUtr = isExtensionPending
     ? String(extInfo?.transactionRef || '').trim()
     : String(guest.upiPayment?.transactionRef || guest.transactionRef || '').trim();
   const isPendingVerification =
-    isExtensionPending || guest.upiPayment?.verificationStatus === 'PENDING_VERIFICATION';
+    !isCancelled && (isExtensionPending || guest.upiPayment?.verificationStatus === 'PENDING_VERIFICATION');
   const hasPendingUtr = isPendingVerification && Boolean(submittedUtr);
   const showPaymentTimer = Boolean(
     !isExtensionPending &&
-    isOnline &&
-    isAwaitingPayment &&
-    !isPendingVerification &&
-    !hasPendingUtr &&
+    (isCancelled || (isOnline && isAwaitingPayment && !isPendingVerification && !hasPendingUtr)) &&
     !isCheckedIn &&
     !isCheckedOut &&
     guest.paymentDeadline
@@ -309,6 +307,13 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </span>
       );
     }
+  } else if (isCancelled) {
+    statusBadge = (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-300">
+        <X className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+        <span>Cancelled</span>
+      </span>
+    );
   } else if (isExtensionPending) {
     const formattedUtr = formatUtrNumber(submittedUtr);
     statusBadge = (
@@ -393,6 +398,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   const handleDetailsClick = (e) => {
     e.stopPropagation();
+    if (isCancelled) return;
     if (typeof onOpenModal === 'function') {
       onOpenModal(guest);
     } else if (typeof onSelectUserRequest === 'function') {
@@ -402,16 +408,29 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   return (
     <div
-      className={`w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] transition-all duration-200 gap-3.5 sm:gap-4 select-none ${
-        hasPendingUtr
-          ? 'border border-yellow-400'
-          : 'border border-slate-200/90'
+      aria-disabled={isCancelled || undefined}
+      className={`relative overflow-hidden w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 gap-3.5 sm:gap-4 select-none ${
+        isCancelled
+          ? 'border border-rose-300 opacity-80 pointer-events-none cursor-not-allowed'
+          : hasPendingUtr
+          ? 'border border-yellow-400 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)]'
+          : 'border border-slate-200/90 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)]'
       } ${
-        isSlotSelected
+        !isCancelled && isSlotSelected
           ? `ring-2 ring-blue-500/80 bg-blue-50/10 ${hasPendingUtr ? '' : 'border-blue-400'}`
           : ''
       }`}
     >
+      {isCancelled && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full z-20"
+          preserveAspectRatio="none"
+        >
+          <line x1="0" y1="0" x2="100%" y2="100%" stroke="rgba(225, 29, 72, 0.55)" strokeWidth="2.5" />
+          <line x1="100%" y1="0" x2="0" y2="100%" stroke="rgba(225, 29, 72, 0.55)" strokeWidth="2.5" />
+        </svg>
+      )}
       {/* ── Top Row: User Avatar + Name & Room/Category on Left, Live Timer in Center, Status Badge on Right ── */}
       <div className="flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: User Identity */}
@@ -515,8 +534,10 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <button
             type="button"
+            disabled={isCancelled}
             onClick={(e) => {
               e.stopPropagation();
+              if (isCancelled) return;
               if (typeof onOpenSlotModal === 'function') {
                 onOpenSlotModal(guest);
               } else if (typeof onSelectSlot === 'function') {
@@ -525,7 +546,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 onSelectUserRequest(guest);
               }
             }}
-            className={`${CARD_ACTION_BTN_BASE} border transition-all ${
+            className={`${CARD_ACTION_BTN_BASE} border transition-all disabled:opacity-50 ${
               isSlotSelected
                 ? 'bg-gradient-to-r from-slate-900 to-slate-800 text-white border-slate-900 shadow-md shadow-slate-900/15'
                 : 'bg-gradient-to-b from-white to-slate-50 hover:from-slate-50 hover:to-slate-100 text-slate-800 border-slate-300/80 shadow-[0_2px_8px_rgba(15,23,42,0.07)] ring-1 ring-inset ring-white'
@@ -538,8 +559,9 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
           {/* Signature Detail View Icon Button on the right side of Slot */}
           <button
             type="button"
+            disabled={isCancelled}
             onClick={handleDetailsClick}
-            className={`${CARD_ICON_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs`}
+            className={`${CARD_ICON_BTN_BASE} border border-blue-600 text-blue-600 hover:bg-blue-50/70 shadow-2xs disabled:opacity-50`}
             title="View booking details"
             aria-label="View booking details"
           >
@@ -550,7 +572,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         {/* Bottom Right Corner: Quick Action */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
           {/* Quick Action: Accept / Reject UTR (with confirmation modal) OR Approve Request */}
-          {subTab === 'requests' && (!isCheckedIn || isExtensionPending) && (
+          {!isCancelled && subTab === 'requests' && (!isCheckedIn || isExtensionPending) && (
             hasPendingUtr && (typeof onVerifyPayment === 'function' || onAcceptUtr) ? (
               <div className="flex items-center gap-2">
                 <button

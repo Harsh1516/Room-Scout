@@ -1289,9 +1289,16 @@ export const getHostBookings = async (req, res, next) => {
       }
     ).catch(() => {});
 
+    const now = new Date();
+    const tenMinsAgo = new Date(now.getTime() - 10 * 60 * 1000);
     const bookings = await Booking.find({
       ...scopeFilter,
-      status: { $nin: ['CANCELLED', 'REJECTED'] },
+      $or: [
+        { status: { $nin: ['CANCELLED', 'REJECTED'] } },
+        { status: 'CANCELLED', paymentDeadline: { $gt: now } },
+        { status: 'CANCELLED', paymentDeadline: null, updatedAt: { $gt: tenMinsAgo } },
+        { status: 'CANCELLED', paymentDeadline: { $exists: false }, updatedAt: { $gt: tenMinsAgo } },
+      ],
     })
       .sort({ createdAt: -1 })
       .lean();
@@ -1824,6 +1831,9 @@ export const updateBookingStatus = async (req, res, next) => {
     }
 
     if (req.body.status === 'REJECTED' || req.body.status === 'CANCELLED') {
+      if (req.body.status === 'CANCELLED' && !booking.paymentDeadline) {
+        updateFields.paymentDeadline = new Date(Date.now() + 10 * 60 * 1000);
+      }
       const hasPaid =
         booking.paymentStatus === 'PAID' ||
         booking.paymentStatus === 'PARTIALLY_PAID' ||

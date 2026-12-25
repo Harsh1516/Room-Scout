@@ -64,11 +64,9 @@ export function useRoomBookingActions({
  await cancelUserBooking({
  booking: userPendingBookingForSelectedRoom,
  onCancelled: () => {
- if (deleteBooking) {
- deleteBooking(userPendingBookingForSelectedRoom._id || userPendingBookingForSelectedRoom.bookingReferenceId).catch(() => {});
- }
+ window.dispatchEvent(new Event('stayhub_my_bookings_updated'));
+ window.dispatchEvent(new Event('stayhub_slots_updated'));
  fetchStayBookings();
- toast.success(`Cancelled: Room ${selectedRoom?.roomNumber || ''}`);
  },
  });
  } catch (err) {

@@ -185,7 +185,13 @@ export function HostUsersVisitedSection({
  if (activeRoomNumbers.size > 0 && (!gRoomNum || !activeRoomNumbers.has(gRoomNum))) return false;
  if (isPendingExt) return true;
  const st = String(g.status || '').toUpperCase();
- if (st === 'REJECTED' || st === 'CANCELLED' || st === 'EXPIRED' || st === 'CONFIRMED' || st === 'CHECKED_IN') return false;
+ if (st === 'CANCELLED') {
+   const dl = g.paymentDeadline ? new Date(g.paymentDeadline).getTime() : 0;
+   if (dl) return dl > Date.now();
+   const upd = g.updatedAt ? new Date(g.updatedAt).getTime() : 0;
+   return Boolean(upd && Date.now() - upd < 10 * 60 * 1000);
+ }
+ if (st === 'REJECTED' || st === 'EXPIRED' || st === 'CONFIRMED' || st === 'CHECKED_IN') return false;
  return (
  st === 'PENDING HOST APPROVAL' ||
  st === 'PENDING' ||

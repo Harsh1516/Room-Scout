@@ -162,26 +162,17 @@ export function UserMonthlySlotCard({
     <div
       className="w-full flex flex-col bg-transparent border-0 rounded-none shadow-none overflow-visible select-none host-page-scope host-font-scope font-body-md antialiased"
     >
-      {/* Centered Room No. Banner matching HostScheduleCalendar */}
-      <div className="px-2.5 sm:px-4 pt-3 sm:pt-3.5 pb-2.5 border-b border-slate-100 relative z-10 w-full">
-        <div className="flex items-center justify-center relative w-full gap-2">
-          <div className="inline-flex items-center justify-center py-0.5 select-none min-w-0">
-            <h2 className="text-[17px] sm:text-lg md:text-xl font-black tracking-tight leading-none flex items-center gap-1.5 truncate">
-              <span className="text-black">Room No.</span>
-              <span className="text-slate-400 font-semibold">{cleanRoomNum || (roomDisplay || 'Room')}</span>
-            </h2>
+      {/* Desktop Occupancy Pill (when nightly) */}
+      {!isMonthly && selectedRoomFreeStat && (() => {
+        const pct = selectedRoomFreeStat.percentFull ?? Math.max(0, 100 - (selectedRoomFreeStat.percentFree ?? 0));
+        return (
+          <div className="hidden md:flex items-center justify-end px-2.5 sm:px-4 pt-3 sm:pt-3.5 pb-2 border-b border-slate-100 relative z-10 w-full">
+            <span className="h-8 sm:h-9 px-3.5 sm:px-4 text-[13.5px] sm:text-[14.5px] rounded-full font-bold tracking-tight text-white bg-[#1a74e8] inline-flex items-center select-none shadow-sm shrink-0">
+              {pct}% Full
+            </span>
           </div>
-
-          {!isMonthly && selectedRoomFreeStat && (() => {
-            const pct = selectedRoomFreeStat.percentFull ?? Math.max(0, 100 - (selectedRoomFreeStat.percentFree ?? 0));
-            return (
-              <span className="hidden md:flex md:absolute md:right-0 h-8 sm:h-9 px-3.5 sm:px-4 text-[13.5px] sm:text-[14.5px] rounded-full font-bold tracking-tight text-white bg-[#1a74e8] items-center select-none shadow-sm shrink-0">
-                {pct}% Full
-              </span>
-            );
-          })()}
-        </div>
-      </div>
+        );
+      })()}
 
       <div className="w-full px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold text-[#0b0b0b]">
 
