@@ -598,8 +598,26 @@ export const createBooking = async (req, res, next) => {
     const isPerPerson = isPerPersonPricing(stay, targetRoom || rateMatch);
     const effectiveMultiplier = isPerPerson ? safePersons : 1;
     const baseAmount = roomBaseRate * unitCount * effectiveMultiplier;
-    // Security: Always enforce server-computed room total instead of trusting client-supplied totalAmount
-    const serverTotal = baseAmount;
+
+    let selectedFoodPlan = null;
+    let foodAmount = 0;
+    if (stay.foodIncluded && Array.isArray(stay.foodPlans) && stay.foodPlans.length > 0) {
+      const requestedTimes = String(body.foodPlan?.times || '').trim().toLowerCase();
+      const matchedPlan =
+        (requestedTimes
+          ? stay.foodPlans.find(
+              (fp) => String(fp?.times || '').trim().toLowerCase() === requestedTimes && Number(fp?.price) > 0
+            )
+          : null) || stay.foodPlans.find((fp) => Number(fp?.price) > 0);
+      if (matchedPlan) {
+        const foodUnitPrice = Number(matchedPlan.price) || 0;
+        selectedFoodPlan = { times: matchedPlan.times, price: foodUnitPrice };
+        foodAmount = foodUnitPrice * (isMonthly ? unitCount : 1) * safePersons;
+      }
+    }
+
+    // Security: Always enforce server-computed room + food total instead of trusting client-supplied totalAmount
+    const serverTotal = baseAmount + foodAmount;
 
     const deposit = 0;
     const maintenance = 0;
@@ -682,6 +700,7 @@ export const createBooking = async (req, res, next) => {
       bookedDates: isMonthly ? [] : (Array.isArray(body.bookedDates) && body.bookedDates.length > 0 ? body.bookedDates : (timings.cleanDates || [])),
       bookedMonths: isMonthly ? (Array.isArray(body.bookedMonths) && body.bookedMonths.length > 0 ? body.bookedMonths : (timings.cleanMonths || [])) : [],
       personCount: Number(body.personCount) || 1,
+      foodPlan: selectedFoodPlan || { times: '', price: 0 },
       totalAmount: serverTotal,
       pricingSnapshot: {
         basePrice: roomBaseRate,

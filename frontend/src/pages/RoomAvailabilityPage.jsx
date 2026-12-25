@@ -113,6 +113,20 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  const [guestEmail, setGuestEmail] = useState(() => user?.email || '');
  const [guestGender, setGuestGender] = useState(() => user?.gender || 'Male');
  const [personCount, setPersonCount] = useState(1);
+ const [selectedFoodPlan, setSelectedFoodPlan] = useState(null);
+
+ useEffect(() => {
+   if (stay?.foodIncluded && Array.isArray(stay?.foodPlans) && stay.foodPlans.length > 0) {
+     setSelectedFoodPlan((prev) => {
+       if (prev?.times && stay.foodPlans.some((fp) => fp.times === prev.times)) {
+         return prev;
+       }
+       return stay.foodPlans[0];
+     });
+   } else {
+     setSelectedFoodPlan(null);
+   }
+ }, [stay?._id, stay?.foodIncluded, stay?.foodPlans]);
  const [guestAadharPhoto, setGuestAadharPhoto] = useState(() => user?.aadharPhoto || '');
  const [submitting, setSubmitting] = useState(false);
 
@@ -739,6 +753,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
     guestGender,
     personCount,
     setPersonCount,
+    selectedFoodPlan,
     guestAadharPhoto,
     setSubmitting,
     selectedSlotIndices,
@@ -863,6 +878,8 @@ export function RoomAvailabilityPage({ onLoginClick }) {
         setGuestPhone={setGuestPhone}
         personCount={personCount}
         setPersonCount={handlePersonCountChange}
+        selectedFoodPlan={selectedFoodPlan}
+        setSelectedFoodPlan={setSelectedFoodPlan}
         maxAllowedPersons={maxAllowedPersons}
         guestAadharPhoto={guestAadharPhoto}
         setGuestAadharPhoto={setGuestAadharPhoto}

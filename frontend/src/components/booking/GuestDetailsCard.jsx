@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Cloud, Minus, Plus } from 'lucide-react';
+import { Cloud, Minus, Plus, Utensils } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPerPersonPricing } from '../../utils/priceUtils';
 import { computeReservationDetails } from '../../utils/reservationPricing';
@@ -108,6 +108,8 @@ export function GuestDetailsCard({
   setGuestPhone = () => {},
   personCount = 1,
   setPersonCount = () => {},
+  selectedFoodPlan = null,
+  setSelectedFoodPlan = null,
   maxAllowedPersons = 1,
   guestAadharPhoto = '',
   setGuestAadharPhoto = () => {},
@@ -160,6 +162,16 @@ export function GuestDetailsCard({
     [selectedMonthIndices]
   );
 
+  const effectiveFoodPlanForCalc = useMemo(() => {
+    if (isHost && isUserRequestSelection && requestedUserBooking?.foodPlan?.times) {
+      return requestedUserBooking.foodPlan;
+    }
+    if (stay?.foodIncluded && Array.isArray(stay?.foodPlans) && stay.foodPlans.length > 0) {
+      return selectedFoodPlan?.times ? selectedFoodPlan : stay.foodPlans[0];
+    }
+    return null;
+  }, [isHost, isUserRequestSelection, requestedUserBooking?.foodPlan, stay?.foodIncluded, stay?.foodPlans, selectedFoodPlan]);
+
   const computedReservationDetails = useMemo(() => {
     if (reservationDetailsProp) return reservationDetailsProp;
     return computeReservationDetails({
@@ -176,6 +188,7 @@ export function GuestDetailsCard({
       userRequestedSlots,
       personCount,
       isPerPerson,
+      selectedFoodPlan: effectiveFoodPlanForCalc,
     });
   }, [
     reservationDetailsProp,
@@ -192,6 +205,7 @@ export function GuestDetailsCard({
     userRequestedSlots,
     personCount,
     isPerPerson,
+    effectiveFoodPlanForCalc,
   ]);
 
   const isPendingBooking = !isHost && Boolean(computedReservationDetails?.isPending);
@@ -531,6 +545,52 @@ export function GuestDetailsCard({
                 </button>
               </div>
             </div>
+
+            {!isHost &&
+              !isPendingBooking &&
+              Boolean(stay?.foodIncluded) &&
+              Array.isArray(stay?.foodPlans) &&
+              stay.foodPlans.length > 0 &&
+              typeof setSelectedFoodPlan === 'function' && (() => {
+                const activeFoodPlan = selectedFoodPlan?.times ? selectedFoodPlan : stay.foodPlans[0];
+                return (
+                <div className="rounded-2xl bg-slate-100/90 border border-slate-200/90 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                      Food Plan
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-700">
+                      {activeFoodPlan.times} • ₹{Number(activeFoodPlan.price || 0).toLocaleString('en-IN')}
+                      {isMonthly ? '/mo' : ''}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {stay.foodPlans.map((plan, idx) => {
+                      const isPlanSelected = activeFoodPlan?.times === plan.times;
+                      return (
+                        <button
+                          key={`${plan.times}-${idx}`}
+                          type="button"
+                          onClick={() => setSelectedFoodPlan(plan)}
+                          className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-xl text-[12.5px] font-semibold transition-all cursor-pointer active:scale-95 border ${
+                            isPlanSelected
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                          }`}
+                        >
+                          <span>{plan.times}</span>
+                          <span className={isPlanSelected ? 'text-emerald-100' : 'text-slate-500'}>
+                            ₹{Number(plan.price || 0).toLocaleString('en-IN')}
+                            {isMonthly ? '/mo' : ''}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                );
+              })()}
 
             <GuestPayableCard
               inputId={paidInputId}

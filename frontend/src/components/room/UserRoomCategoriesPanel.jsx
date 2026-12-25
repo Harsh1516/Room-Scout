@@ -285,7 +285,7 @@ function UserCategoryRoomCarousel({
             <div className="flex items-start justify-start w-full z-20 min-h-[26px]">
               <div className="flex flex-col items-start leading-none">
                 <span
-                  className={`text-[11px] sm:text-[11.5px] font-black tracking-wider leading-none uppercase ${
+                  className={`text-[10px] sm:text-[10.5px] font-black tracking-wide leading-none uppercase whitespace-nowrap ${
                     isMonthly
                       ? (isCardBooked || isCardPartial)
                         ? isCardSelected
@@ -308,7 +308,7 @@ function UserCategoryRoomCarousel({
                  }`}
                >
                  {isMonthly
-                   ? `${availInRoom} AVAIL`
+                   ? `${availInRoom} AVAILABLE`
                    : `${roomPercentFull}% FULL.`}
                </span>
                <span
@@ -626,7 +626,7 @@ export function UserRoomCategoriesPanel({
               }`}
               title={`${stats.availableCount}/${stats.totalCount} Available`}
             >
-              {stats.availableCount}/{stats.totalCount} Avail
+              {stats.availableCount}/{stats.totalCount} Available
             </span>
           ) : (
             <span

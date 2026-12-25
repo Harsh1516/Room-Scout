@@ -147,6 +147,7 @@ export function computeReservationDetails({
   userRequestedSlots,
   personCount = 1,
   isPerPerson = false,
+  selectedFoodPlan = null,
 }) {
   if (isMonthly && sortedSelectedMonths.length > 0 && upcomingMonths.length > 0) {
     const firstM = upcomingMonths[sortedSelectedMonths[0]];
@@ -155,8 +156,12 @@ export function computeReservationDetails({
       const unitPrice = resolveNumericPrice(selectedRoom, stay);
       const count = sortedSelectedMonths.length;
       const safePersons = Math.max(1, Number(personCount) || 1);
-      const totalPrice = unitPrice * count * (isPerPerson ? safePersons : 1);
+      const roomTotal = unitPrice * count * (isPerPerson ? safePersons : 1);
+      const foodUnitPrice = selectedFoodPlan?.times ? parsePriceAmount(selectedFoodPlan.price) : 0;
+      const foodTotal = foodUnitPrice > 0 ? foodUnitPrice * count * safePersons : 0;
+      const totalPrice = roomTotal + foodTotal;
       const personBreakdown = isPerPerson && safePersons > 1 ? ` × ${safePersons} persons` : '';
+      const foodBreakdown = foodTotal > 0 ? ` + ₹${foodTotal.toLocaleString('en-IN')} Food (${selectedFoodPlan.times})` : '';
       return {
         isMonthly: true,
         isPending: false,
@@ -165,7 +170,7 @@ export function computeReservationDetails({
         checkInTime: '12:00 PM',
         checkOutDate: formatMonthLabel(lastM),
         checkOutTime: '11:59 AM',
-        priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} month${count > 1 ? 's' : ''}${personBreakdown}`,
+        priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} month${count > 1 ? 's' : ''}${personBreakdown}${foodBreakdown}`,
         unitPrice,
         totalPrice,
       };
@@ -183,8 +188,12 @@ export function computeReservationDetails({
       const unitPrice = resolveNumericPrice(selectedRoom, stay);
       const count = sortedSelected.length;
       const safePersons = Math.max(1, Number(personCount) || 1);
-      const totalPrice = unitPrice * count * (isPerPerson ? safePersons : 1);
+      const roomTotal = unitPrice * count * (isPerPerson ? safePersons : 1);
+      const foodUnitPrice = selectedFoodPlan?.times ? parsePriceAmount(selectedFoodPlan.price) : 0;
+      const foodTotal = foodUnitPrice > 0 ? foodUnitPrice * safePersons : 0;
+      const totalPrice = roomTotal + foodTotal;
       const personBreakdown = isPerPerson && safePersons > 1 ? ` × ${safePersons} persons` : '';
+      const foodBreakdown = foodTotal > 0 ? ` + ₹${foodTotal.toLocaleString('en-IN')} Food (${selectedFoodPlan.times})` : '';
 
       return {
         isMonthly: false,
@@ -194,7 +203,7 @@ export function computeReservationDetails({
         checkInTime: '12:00 PM',
         checkOutDate: `${nextDayName}, ${nextMonthDay ? nextMonthDay.replace('Sep', 'Sept') : ''}`,
         checkOutTime: '11:59 AM',
-        priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} night${count > 1 ? 's' : ''}${personBreakdown}`,
+        priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} night${count > 1 ? 's' : ''}${personBreakdown}${foodBreakdown}`,
         unitPrice,
         totalPrice,
       };

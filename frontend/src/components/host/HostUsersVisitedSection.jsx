@@ -610,6 +610,7 @@ export function HostUsersVisitedSection({
  isUpdatingSlot={isRemovingModalOccupant}
  handleRemoveOccupant={handleRemoveOccupant}
  handleStartEditFromModal={() => setIsModalEditing(true)}
+ hostProperty={hostProperty}
  />
  )}
 

@@ -218,13 +218,17 @@ export function UserMonthlySlotCard({
                         className={`group relative aspect-square w-full p-2.5 sm:p-3 rounded-2xl select-none flex flex-col justify-between items-center text-center outline-none overflow-hidden bg-white ${
                           isSelected
                             ? 'border-2 border-black cursor-pointer'
+                            : isUserMonthRequested
+                            ? 'border-2 border-blue-600 animate-blue-border-blink cursor-not-allowed'
                             : isHighlightedMonth
                             ? `border border-orange-500 ${isSlotDisabled ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}`
                             : 'border border-slate-200 hover:border-slate-300 cursor-pointer'
                         }`}
                       >
                         <span className={`relative z-10 text-xs sm:text-sm font-bold px-3 py-1 rounded-full tracking-wide truncate max-w-[130px] leading-tight ${
-                          isHighlightedMonth
+                          isUserMonthRequested
+                            ? 'bg-blue-50 text-blue-600 border border-blue-200/90 font-bold'
+                            : isHighlightedMonth
                             ? 'bg-orange-50 text-orange-600 border border-orange-200/80 font-bold'
                             : 'bg-blue-50/70 text-blue-700 border border-blue-100 font-bold'
                         }`}>
@@ -425,7 +429,7 @@ export function UserMonthlySlotCard({
                                       isBooked
                                         ? `${capsuleBg} cursor-not-allowed`
                                         : isUserRequested
-                                        ? `${capsuleBg} cursor-not-allowed`
+                                        ? `${capsuleBg} animate-blue-border-blink cursor-not-allowed`
                                         : isSelected
                                         ? 'bg-emerald-600 text-white font-normal cursor-pointer border-2 border-emerald-600 rounded-full z-10 shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 hover:border-emerald-700 transition-colors'
                                         : 'text-slate-700 hover:bg-slate-100 flex items-center justify-center font-normal transition-colors cursor-pointer rounded-full'

@@ -677,6 +677,8 @@ export default function HostWeeklySlotSchedule({
  isUpdatingSlot={isUpdatingSlot}
  handleRemoveOccupant={handleRemoveOccupant}
  handleStartEditFromModal={handleStartEditFromModal}
+ hostProperty={hostProperty}
+ selectedRoomCard={selectedRoomCard}
  />
  )}
  </div>

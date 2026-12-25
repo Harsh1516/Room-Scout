@@ -193,7 +193,9 @@ export function NightlyScheduleGrid({
                           else if (isSeparateNextBooking && dayOfWeek !== 6) boundaryGap = 'pr-1';
                         }
 
-                        const lightBorderTone = isBlinkingUserDay
+                        const lightBorderTone = isUserReqSelected
+                          ? 'border-blue-600 animate-blue-border-blink z-10'
+                          : isBlinkingUserDay
                           ? 'border-red-500 animate-red-white-border z-10'
                           : 'border-orange-500';
 
@@ -204,7 +206,7 @@ export function NightlyScheduleGrid({
                               hasNext: hasNextInRow || wrapsToNextRow,
                             })
                           : isUserReqSelected
-                          ? buildCapsuleTrackClass('border-sky-400', {
+                          ? buildCapsuleTrackClass('border-blue-600 animate-blue-border-blink z-10', {
                               isRange: true,
                               hasPrev: hasPrevInRow || wrapsFromPrevRow,
                               hasNext: hasNextInRow || wrapsToNextRow,

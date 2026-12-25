@@ -104,6 +104,10 @@ const bookingSchema = new mongoose.Schema(
       default: 1,
       min: 1,
     },
+    foodPlan: {
+      times: { type: String, trim: true, default: '' },
+      price: { type: Number, default: 0, min: 0 },
+    },
     totalAmount: {
       type: Number,
       required: true,

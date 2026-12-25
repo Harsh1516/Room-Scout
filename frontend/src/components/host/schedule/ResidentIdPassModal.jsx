@@ -37,6 +37,8 @@ export function ResidentIdPassModal({
  isUpdatingSlot,
  handleRemoveOccupant,
  handleStartEditFromModal,
+ hostProperty = null,
+ selectedRoomCard = null,
 }) {
  const {
  previewUrl,
@@ -453,7 +455,9 @@ export function ResidentIdPassModal({
  </span>
  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
  <span className={`text-lg sm:text-xl font-extrabold tracking-tight tabular-nums leading-none block ${amountTextColor}`}>
- {`₹${(isUpiVerificationPending
+ {`₹${(isPendingApproval
+ ? occTotalTariff
+ : isUpiVerificationPending
  ? Number(selectedOccupantForModal.upiPayment?.expectedAmount || occTotalTariff)
  : isAdvanceBooking
  ? occCollectedPaid
@@ -462,7 +466,7 @@ export function ResidentIdPassModal({
  </span>
  {amountStatusPill}
  </div>
- {isAdvanceBooking && (
+ {isAdvanceBooking && !isPendingApproval && (
  <span className="text-[11px] text-amber-700 font-medium block mt-0.5">
  Total: ₹{occTotalTariff.toLocaleString('en-IN')} • Rest at check-in
  </span>
@@ -508,6 +512,112 @@ export function ResidentIdPassModal({
  </div>
  </div>
  )}
+
+ {/* Expanded Pricing Breakdown (Room + Food Plan + Total) */}
+ {(() => {
+   const rawFoodPlan = selectedOccupantForModal.foodPlan || selectedOccupantForModal.booking?.foodPlan;
+   const snapshot = selectedOccupantForModal.pricingSnapshot || selectedOccupantForModal.booking?.pricingSnapshot;
+   const persons = Math.max(1, Number(selectedOccupantForModal.personCount || 1));
+   const rawMonths = Array.isArray(selectedOccupantForModal.bookedMonths) ? selectedOccupantForModal.bookedMonths.length : 0;
+   const rawDates = Array.isArray(selectedOccupantForModal.bookedDates) ? selectedOccupantForModal.bookedDates.length : 0;
+   const unitCount = Math.max(1, Number(snapshot?.unitCount) || (isMonthlyOcc ? rawMonths : rawDates) || 1);
+   const unitLabel = isMonthlyOcc
+     ? `${unitCount} ${unitCount === 1 ? 'Month' : 'Months'}`
+     : `${unitCount} ${unitCount === 1 ? 'Night' : 'Nights'}`;
+
+   let foodPlan = rawFoodPlan?.times && Number(rawFoodPlan?.price) > 0 ? rawFoodPlan : null;
+
+   // Fallback: if booking was created before foodPlan was stored, infer from hostProperty room rate & foodPlans
+   if (!foodPlan && hostProperty?.foodIncluded && Array.isArray(hostProperty?.foodPlans) && hostProperty.foodPlans.length > 0) {
+     const occRoomNum = String(selectedOccupantForModal.roomNumber || '').replace(/[^0-9]/g, '');
+     const occRoomType = String(selectedOccupantForModal.roomType || roomTypeDisplay || '').trim().toLowerCase();
+     const matchedRoom =
+       selectedRoomCard ||
+       (Array.isArray(hostProperty.rooms)
+         ? hostProperty.rooms.find((r) => String(r.roomNumber || '').replace(/[^0-9]/g, '') === occRoomNum)
+         : null);
+     const matchedRate = Array.isArray(hostProperty.roomRates)
+       ? hostProperty.roomRates.find((rr) => String(rr.type || '').trim().toLowerCase() === occRoomType)
+       : null;
+     const inferredUnitRoomPrice =
+       Number(snapshot?.basePrice) ||
+       Number(String(matchedRoom?.price || matchedRate?.price || hostProperty?.price || 0).replace(/[^0-9]/g, '')) ||
+       0;
+     const inferredRoomBase =
+       snapshot?.baseAmount !== undefined
+         ? Number(snapshot.baseAmount)
+         : inferredUnitRoomPrice * unitCount;
+     const diff = occTotalTariff - inferredRoomBase;
+     const foodMultiplier = (isMonthlyOcc ? unitCount : 1) * persons;
+     if (diff > 0 && foodMultiplier > 0) {
+       const perUnitFood = diff / foodMultiplier;
+       const matchedPlan = hostProperty.foodPlans.find((fp) => Number(fp?.price || 0) === perUnitFood);
+       if (matchedPlan) {
+         foodPlan = matchedPlan;
+       }
+     }
+   }
+
+   const foodUnitPrice = Number(foodPlan?.price || 0);
+   const hasFoodPlan = Boolean(foodPlan?.times) && foodUnitPrice > 0;
+   const foodTotal = hasFoodPlan ? foodUnitPrice * (isMonthlyOcc ? unitCount : 1) * persons : 0;
+   const roomTotal = snapshot?.baseAmount !== undefined
+     ? Number(snapshot.baseAmount)
+     : Math.max(0, occTotalTariff - foodTotal);
+   const roomBasePrice = Number(snapshot?.basePrice) || (unitCount > 0 ? Math.round(roomTotal / unitCount) : roomTotal);
+
+   if (occTotalTariff <= 0 && !hasFoodPlan) return null;
+
+   return (
+     <div className="p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 space-y-2 shadow-2xs">
+       <div className="flex items-center justify-between">
+         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+           Pricing Details
+         </span>
+         <span className="text-[11px] font-semibold text-slate-500">
+           {unitLabel}{persons > 1 ? ` • ${persons} Persons` : ''}
+         </span>
+       </div>
+       <div className="space-y-1.5 text-[13px]">
+         <div className="flex items-center justify-between gap-2 text-slate-700">
+           <span>
+             Room Rent{' '}
+             <span className="text-xs text-slate-500">
+               (₹{roomBasePrice.toLocaleString('en-IN')} × {unitLabel}
+               {roomTotal > roomBasePrice * unitCount && persons > 1 ? ` × ${persons}` : ''})
+             </span>
+           </span>
+           <span className="font-semibold text-[#1f1b16] tabular-nums shrink-0">
+             ₹{roomTotal.toLocaleString('en-IN')}
+           </span>
+         </div>
+
+         {hasFoodPlan && (
+           <div className="flex items-center justify-between gap-2 text-emerald-800">
+             <span>
+               Food ({foodPlan.times}){' '}
+               <span className="text-xs text-emerald-700/80">
+                 (₹{foodUnitPrice.toLocaleString('en-IN')}
+                 {isMonthlyOcc ? ` × ${unitLabel}` : ''}
+                 {persons > 1 ? ` × ${persons}` : ''})
+               </span>
+             </span>
+             <span className="font-semibold text-emerald-700 tabular-nums shrink-0">
+               + ₹{foodTotal.toLocaleString('en-IN')}
+             </span>
+           </div>
+         )}
+
+         <div className="pt-1.5 border-t border-slate-200/90 flex items-center justify-between gap-2 font-bold text-[#1f1b16]">
+           <span>Total Payable</span>
+           <span className="text-sm font-extrabold tabular-nums">
+             ₹{occTotalTariff.toLocaleString('en-IN')}
+           </span>
+         </div>
+       </div>
+     </div>
+   );
+ })()}
 
  {/* Payment Records Saved on Resident ID Pass */}
  {(() => {

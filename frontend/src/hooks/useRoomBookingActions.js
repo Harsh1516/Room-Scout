@@ -43,6 +43,7 @@ export function useRoomBookingActions({
   guestGender,
   personCount,
   setPersonCount,
+  selectedFoodPlan = null,
   guestAadharPhoto,
   setSubmitting,
   selectedSlotIndices,
@@ -333,6 +334,7 @@ export function useRoomBookingActions({
     selectedSlotIndices,
     upcomingWeek,
     allKnownBookings,
+    selectedFoodPlan,
   });
 
  setSubmitting(true);
@@ -451,6 +453,7 @@ export function useRoomBookingActions({
     selectedSlotIndices,
     upcomingWeek,
     allKnownBookings,
+    selectedFoodPlan,
   });
 
  setSubmitting(true);

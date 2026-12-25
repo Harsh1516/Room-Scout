@@ -17,6 +17,7 @@ export function buildBookingPayload({
   selectedSlotIndices,
   upcomingWeek,
   allKnownBookings,
+  selectedFoodPlan = null,
 }) {
   const allExistingRefs = new Set(
     allKnownBookings.map((b) => String(b.bookingReferenceId || '')).filter(Boolean)
@@ -37,6 +38,16 @@ export function buildBookingPayload({
     typeof rawPrice === 'number' ? rawPrice : Number(String(rawPrice).replace(/[^0-9]/g, '')) || 0;
   const isPerPerson = isPerPersonPricing(stay, selectedRoom);
   const effectiveMultiplier = isPerPerson ? safePersons : 1;
+  const fallbackFoodPlan =
+    stay?.foodIncluded && Array.isArray(stay?.foodPlans) && stay.foodPlans.length > 0
+      ? selectedFoodPlan?.times
+        ? selectedFoodPlan
+        : stay.foodPlans[0]
+      : null;
+  const normalizedFoodPlan =
+    fallbackFoodPlan?.times && Number(fallbackFoodPlan?.price) > 0
+      ? { times: String(fallbackFoodPlan.times).trim(), price: Number(fallbackFoodPlan.price) || 0 }
+      : null;
 
   if (isMonthly) {
     const sortedMonthIndices = [...selectedMonthIndices].sort((a, b) => a - b);
@@ -52,7 +63,8 @@ export function buildBookingPayload({
     const checkOutLabel = `${lastMonth.daysInMonth} ${lastMonth.monthShort} ${lastMonth.year} (11:59 PM)`;
 
     const chosenMonthKeys = sortedMonthIndices.map((idx) => upcomingMonths[idx]?.monthKey);
-    const computedTotal = unitPrice * sortedMonthIndices.length * effectiveMultiplier;
+    const foodTotal = normalizedFoodPlan ? normalizedFoodPlan.price * sortedMonthIndices.length * safePersons : 0;
+    const computedTotal = unitPrice * sortedMonthIndices.length * effectiveMultiplier + foodTotal;
     const durationDisplay = `${sortedMonthIndices.length} Month${sortedMonthIndices.length > 1 ? 's' : ''}`;
 
     return {
@@ -66,6 +78,7 @@ export function buildBookingPayload({
       roomNumber: selectedRoom.roomNumber,
       roomType: selectedRoom.type,
       price: selectedRoom.price,
+      foodPlan: normalizedFoodPlan,
       totalAmount: computedTotal,
       durationDisplay: durationDisplay,
       rateUnit: selectedRoom.rateUnit || displayCategoryUnit || '/month',
@@ -129,7 +142,8 @@ export function buildBookingPayload({
     nextMonthDay ? nextMonthDay.replace('Sep', 'Sept') : ''
   } (11:59 AM)`;
 
-  const computedTotal = unitPrice * selectedSlotIndices.length * effectiveMultiplier;
+  const foodTotal = normalizedFoodPlan ? normalizedFoodPlan.price * safePersons : 0;
+  const computedTotal = unitPrice * selectedSlotIndices.length * effectiveMultiplier + foodTotal;
   const durationDisplay = `${selectedSlotIndices.length} Night${selectedSlotIndices.length > 1 ? 's' : ''}`;
 
   return {
@@ -143,6 +157,7 @@ export function buildBookingPayload({
     roomNumber: selectedRoom.roomNumber,
     roomType: selectedRoom.type,
     price: selectedRoom.price,
+    foodPlan: normalizedFoodPlan,
     totalAmount: computedTotal,
     durationDisplay: durationDisplay,
     rateUnit: selectedRoom.rateUnit,

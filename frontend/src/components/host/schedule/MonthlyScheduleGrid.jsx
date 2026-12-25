@@ -92,10 +92,8 @@ export function MonthlyScheduleGrid({
               selectedBookedGuest?.bookingSource === 'ONLINE'
             );
 
-            const isBlinkingUserMonth = Boolean(
-              (isSelected && isUserRequestSelection) ||
-              (forceLight && isSelectedBookedMonth)
-            );
+            const isRequestedUserMonth = Boolean(isSelected && isUserRequestSelection);
+            const isBlinkingUserMonth = Boolean(forceLight && isSelectedBookedMonth);
             const showBookedMonthHighlight = hasAnyBooked || (forceLight && isSelectedBookedMonth);
 
             return (
@@ -115,6 +113,8 @@ export function MonthlyScheduleGrid({
                     ? isSelectedMonthOnline
                       ? 'animate-slot-flash border-2 border-orange-500 font-medium shadow-md cursor-pointer'
                       : 'animate-booked-slot-flash border-2 border-orange-500 font-medium shadow-md cursor-pointer'
+                    : isRequestedUserMonth
+                    ? 'border-2 border-blue-600 animate-blue-border-blink z-10 cursor-pointer'
                     : isBlinkingUserMonth
                     ? 'border-2 border-red-500 animate-red-white-border z-10 cursor-pointer'
                     : isLocked
@@ -139,6 +139,8 @@ export function MonthlyScheduleGrid({
                   className={`relative z-10 text-xs sm:text-sm font-bold px-3 py-1 rounded-full tracking-wide truncate max-w-[95%] leading-tight ${
                     isLocked
                       ? 'bg-slate-100 text-slate-500 border border-slate-200/80'
+                      : isRequestedUserMonth
+                      ? 'bg-blue-50 text-blue-600 border border-blue-200/90'
                       : isSelected && !isUserRequestSelection
                       ? 'bg-slate-900 text-white shadow-xs'
                       : showBookedMonthHighlight
@@ -150,6 +152,8 @@ export function MonthlyScheduleGrid({
                     ? (roomCapacity > 1 ? `${roomCapacity}/${roomCapacity} Booked` : (primaryOccupant?.userName ? primaryOccupant.userName.split(' ')[0] : 'Booked'))
                     : isLocked
                     ? ' Locked'
+                    : isRequestedUserMonth
+                    ? 'Requested'
                     : isSelected && !isUserRequestSelection
                     ? 'Stay'
                     : isPartiallyBooked
