@@ -132,8 +132,9 @@ export const isPaidGuest = (g) => {
 
 /**
  * Matches a host guest/booking record against a search query by guest name,
- * phone number, room number/type, booking reference ID, or entry pass code
- * (supporting both compact "12345678" and spaced/dashed "1234 5678" formats).
+/**
+ * Matches a guest/booking record by entry pass code or UTR / transaction reference
+ * (supporting both compact and spaced/dashed formats).
  */
 export const matchesGuestSearchQuery = (g, rawQuery) => {
  const q = String(rawQuery || '').trim().toLowerCase();
@@ -149,16 +150,18 @@ export const matchesGuestSearchQuery = (g, rawQuery) => {
  }
 
  return [
-  g.userName,
-  g.fullName,
-  g.guestName,
-  g.userPhone,
-  g.phone,
-  g.guestPhone,
-  g.roomNumber,
-  g.roomType,
-  g.bookingId,
-  g.bookingReferenceId,
-  g._id,
- ].some((val) => String(val || '').toLowerCase().includes(q));
+  g.upiPayment?.transactionRef,
+  g.transactionRef,
+  g.utr,
+  g.utrNumber,
+  g.paymentId,
+  ...(Array.isArray(g.paymentRecords) ? g.paymentRecords.map((r) => r?.transactionRef || r?.utr) : []),
+  ...(Array.isArray(g.upiPaymentHistory) ? g.upiPaymentHistory.map((r) => r?.transactionRef || r?.utr) : []),
+  ...(Array.isArray(g.paymentLedger) ? g.paymentLedger.map((r) => r?.transactionRef || r?.utr) : []),
+ ].some((val) => {
+  const str = String(val || '').toLowerCase();
+  if (!str) return false;
+  if (str.includes(q)) return true;
+  return Boolean(compactQ) && str.replace(/[\s-]+/g, '').includes(compactQ);
+ });
 };

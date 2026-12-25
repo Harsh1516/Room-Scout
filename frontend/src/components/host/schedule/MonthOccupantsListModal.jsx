@@ -114,19 +114,19 @@ export function MonthOccupantsListModal({
  >
  <div className="max-h-[90dvh] flex flex-col bg-white text-[#1f1b16] rounded-[28px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] border border-slate-200/90 overflow-hidden select-none">
  {/* Header (matching GuestDetailsCard) */}
- <div className="flex items-center justify-center px-4 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 bg-white relative z-10">
- <h3 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+ <div className="flex items-center justify-center px-4 py-3 sm:py-3.5 border-b border-slate-100 shrink-0 bg-white relative z-10">
+ <h3 className="text-[20px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
  Occupants
  </h3>
  </div>
 
  {/* Occupants List Body */}
  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-0 bg-white">
- <div className="flex items-center justify-between gap-2 w-full pb-1 text-[15px] leading-tight font-semibold">
- <span className="font-medium text-[15px] text-slate-600 truncate">
+ <div className="flex items-center justify-between gap-2 w-full pb-1 text-[13px] leading-tight font-semibold">
+ <span className="font-medium text-[13px] text-slate-600 truncate">
  {cleanRoomName || 'Room'}{roomTypeDisplay ? ` • ${roomTypeDisplay}` : ''}
  </span>
- <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
+ <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-black bg-black text-white tracking-wide shrink-0 shadow-xs">
  {isLoading && !occupants.length ? 'Loading...' : `${occupants.length} ${occupants.length === 1 ? 'Guest' : 'Guests'}`}
  </span>
  </div>
@@ -156,15 +156,15 @@ export function MonthOccupantsListModal({
  onSelectOccupant(occ);
  }
  }}
- className="p-3.5 sm:p-4 rounded-2xl bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 transition-all duration-150 ease-out cursor-pointer group select-none active:scale-[0.99]"
+ className="p-3 sm:p-3.5 rounded-2xl bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 transition-all duration-150 ease-out cursor-pointer group select-none active:scale-[0.99]"
  title={`Click to open Resident ID Pass for ${name}`}
  >
  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
- <h4 className="text-[15px] sm:text-base font-semibold text-[#1f1b16] group-hover:text-[#1f1b16] transition-colors truncate leading-snug">
+ <h4 className="text-[14px] sm:text-[15px] font-semibold text-[#1f1b16] group-hover:text-[#1f1b16] transition-colors truncate leading-snug">
  {name}
  </h4>
  <div className="flex items-center justify-center px-1">
- <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
+ <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${
  isOnline
  ? 'text-purple-600 bg-purple-50/80 border-purple-200/80'
  : 'text-[#9c6644] bg-[#9c6644]/10 border-[#9c6644]/25'
@@ -174,7 +174,7 @@ export function MonthOccupantsListModal({
  </div>
  <div className="flex justify-end items-center">
  {paid > 0 ? (
- <span className="text-[21px] sm:text-[23px] font-extrabold text-emerald-600 tracking-tight tabular-nums leading-none">
+ <span className="text-[17px] sm:text-[19px] font-extrabold text-emerald-600 tracking-tight tabular-nums leading-none">
  {`₹${paid.toLocaleString('en-IN')}`}
  </span>
  ) : (
@@ -183,13 +183,13 @@ export function MonthOccupantsListModal({
  </div>
  </div>
 
- <div className="flex items-center justify-between gap-2 mt-1.5">
- <div className="text-[15px] font-medium text-slate-500 truncate min-w-0">
+ <div className="flex items-center justify-between gap-2 mt-1">
+ <div className="text-[12.5px] sm:text-[13px] font-medium text-slate-500 truncate min-w-0">
  {stayMonths}
  </div>
- <span className="text-[15px] font-semibold text-amber-600 flex items-center transition-colors group-hover:text-amber-700 leading-none whitespace-nowrap shrink-0">
+ <span className="text-[12.5px] sm:text-[13px] font-semibold text-amber-600 flex items-center transition-colors group-hover:text-amber-700 leading-none whitespace-nowrap shrink-0">
  <span>View Pass</span>
- <span className="text-[18px] font-medium ml-0.5 leading-none">›</span>
+ <span className="text-[15px] font-medium ml-0.5 leading-none">›</span>
  </span>
  </div>
  </div>
@@ -211,7 +211,7 @@ export function MonthOccupantsListModal({
  </span>
  </button>
 
- <span className="text-[15px] sm:text-base font-normal text-slate-700 tracking-normal">
+ <span className="text-[13px] sm:text-sm font-normal text-slate-700 tracking-normal">
  Page {safePage} of {totalPages}
  </span>
 

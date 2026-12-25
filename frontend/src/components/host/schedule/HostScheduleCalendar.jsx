@@ -508,19 +508,11 @@ export function HostScheduleCalendar({
  ref={calendarCardRef}
  className={`w-full flex-1 flex flex-col select-none relative min-h-0 bg-transparent border-0 shadow-none ${forceLight ? 'pb-2' : 'pb-20 sm:pb-24'}`}
  >
-		{/* Room Detail Banner & Occupant + Add Guest Actions */}
-		{(!forceLight || typeof onOpenAddGuestModal === 'function') && (
+		{/* Occupant + Add Guest Actions */}
+		{typeof onOpenAddGuestModal === 'function' && (
 		<div className={`px-2.5 sm:px-4 py-2 sm:py-2.5 border-b relative z-10 w-full ${forceLight ? 'border-slate-100 bg-transparent' : 'max-xl:border-slate-100 max-xl:bg-transparent xl:border-white/15 xl:bg-white/10'}`}>
-			<div className="flex items-center justify-between w-full gap-2">
-				<div className="inline-flex items-center justify-center py-1 select-none min-w-0">
-					<h2 className="text-[16px] sm:text-lg md:text-xl font-black tracking-tight leading-none flex items-center gap-1.5 truncate">
-						<span className={forceLight ? 'text-black' : 'max-xl:text-black xl:text-white'}>Room No.</span>
-						<span className={`${forceLight ? 'text-slate-400' : 'max-xl:text-slate-400 xl:text-sky-100'} font-semibold`}>{cleanRoomNum || 'Room'}</span>
-					</h2>
-				</div>
-
-				{typeof onOpenAddGuestModal === 'function' && (
-					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+			<div className="flex items-center justify-center w-full gap-2">
+				<div className="flex items-center gap-2 shrink-0">
 						<button
 							type="button"
 							onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
@@ -556,7 +548,6 @@ export function HostScheduleCalendar({
 							<span className="leading-none tracking-tight">Add Guest</span>
 						</button>
 					</div>
-				)}
 			</div>
 		</div>
 		)}

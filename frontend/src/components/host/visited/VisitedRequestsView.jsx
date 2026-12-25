@@ -880,7 +880,7 @@ export function VisitedRequestsView({
                 setSearchQuery(e.target.value);
                 setCurrentPage(0);
               }}
-              placeholder="Search guest, phone, room, pass code..."
+              placeholder="Search UTR, pass code..."
               className="w-full min-h-[48px] sm:min-h-[52px] pl-11 pr-10 py-3 sm:py-3.5 rounded-2xl text-sm sm:text-[15px] font-medium bg-white text-[#1f1b16] border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 placeholder:text-slate-400 placeholder:font-normal transition-all shadow-2xs"
             />
             {searchQuery && (
