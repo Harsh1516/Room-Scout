@@ -17,6 +17,8 @@ import {
   shouldApplyFreeLaunchOffer,
   buildFreeOfferHostFields,
   buildFreeOfferStayFields,
+  hasActivePaidPlan,
+  ROOM_COUNT_LOCKED_MESSAGE,
 } from '../utils/freeOfferUtils.js';
 import { isBookingRequestExpired } from './bookingController.js';
 import {
@@ -648,6 +650,17 @@ export const createHost = async (req, res, next) => {
       floor: rm.floor || 'Floor 1',
       status: rm.status || 'Available',
     }));
+
+    if (!isAdmin && existingStay && rooms !== undefined && hasActivePaidPlan(host)) {
+      const existingRoomsCount = Array.isArray(existingStay.rooms) ? existingStay.rooms.length : 0;
+      if (cleanedRooms.length !== existingRoomsCount) {
+        return res.status(403).json({
+          success: false,
+          code: 'ROOM_COUNT_LOCKED_ACTIVE_PLAN',
+          message: ROOM_COUNT_LOCKED_MESSAGE,
+        });
+      }
+    }
 
     const finalTotalRooms = cleanedRooms.length > 0 ? cleanedRooms.length : (existingStay?.totalRooms || 1);
     const finalAvailRooms =

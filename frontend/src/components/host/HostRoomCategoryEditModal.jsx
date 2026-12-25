@@ -4,6 +4,7 @@ import { Plus, Minus } from 'lucide-react';
 import HostCategoryMediaFeatures from './HostCategoryMediaFeatures';
 import { InstantDialog } from '../common/InstantDialog';
 import { toast } from '../../context/ToastContext';
+import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
 import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,
@@ -48,6 +49,7 @@ export function HostRoomCategoryEditModal({
   currentMonthKey,
   compact,
   effectiveShowAvailability,
+  isRoomCountLocked = false,
 }) {
   const [formErrors, setFormErrors] = useState({});
   const [customPromptOpen, setCustomPromptOpen] = useState(false);
@@ -297,6 +299,10 @@ export function HostRoomCategoryEditModal({
         };
 
         const handleLocalAddRoomCard = (targetCategory) => {
+          if (isRoomCountLocked) {
+            toast.error(ROOM_COUNT_LOCKED_MESSAGE);
+            return;
+          }
           const cat = targetCategory || activeRate;
           if (!cat || !String(cat.type || '').trim()) {
             toast.error('Please enter a room category name first.');
@@ -362,6 +368,10 @@ export function HostRoomCategoryEditModal({
         };
 
         const handleLocalRemoveRoomCard = (roomId, roomData) => {
+          if (isRoomCountLocked) {
+            toast.error(ROOM_COUNT_LOCKED_MESSAGE);
+            return;
+          }
           clearFormError('rooms');
           const card = roomData && typeof roomData === 'object' ? roomData : null;
           const targetId = card?._id || roomId;

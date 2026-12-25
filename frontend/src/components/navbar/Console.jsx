@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { motion, AnimatePresence, useAnimationControls } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { WhatControl } from './controls/WhatControl';
 import { WhereControl } from './controls/WhereControl';
@@ -30,15 +30,75 @@ export function Console({
  const consoleRef = useRef(null);
  const [isExpanded, setIsExpanded] = useState(false);
   const [isDrawerMounted, setIsDrawerMounted] = useState(false);
+  const [dropdownPortalEl, setDropdownPortalEl] = useState(null);
   const isExpandedRef = useRef(false);
+  const hasAnimatedOpenRef = useRef(false);
+  const shiftXRef = useRef(0);
+  const drawerInnerRef = useRef(null);
+  const searchBtnRef = useRef(null);
+  const navElRef = useRef(null);
+  const navControls = useAnimationControls();
 
-  useEffect(() => {
-    isExpandedRef.current = isExpanded;
-    if (isExpanded) {
-      setIsDrawerMounted(true);
+  useLayoutEffect(() => {
+    if (!isDrawerMounted || !isExpanded) return;
+    const btnW = searchBtnRef.current?.offsetWidth || 126;
+    const drawerW = drawerInnerRef.current?.offsetWidth || 194;
+    const expandedW = drawerW + 10 + btnW + 10;
+
+    if (!hasAnimatedOpenRef.current) {
+      hasAnimatedOpenRef.current = true;
+      navControls.start({
+        width: expandedW,
+        x: 0,
+        transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
+      });
+    } else {
+      navControls.set({ width: expandedW, x: 0 });
     }
-    onExpandedChange?.(isExpanded);
-  }, [isExpanded, onExpandedChange]);
+  }, [isDrawerMounted, isExpanded, selectedType, selectedLocation, selectedWho, navControls]);
+
+  const openSearch = () => {
+    const btnW = searchBtnRef.current?.offsetWidth || 126;
+    const collapsedW = btnW + 10;
+    const currentLeft = navElRef.current?.getBoundingClientRect().left;
+    const centeredLeft = (window.innerWidth - collapsedW) / 2;
+    const exactShiftX =
+      typeof currentLeft === 'number' ? Math.round(currentLeft - centeredLeft) : 0;
+
+    shiftXRef.current = exactShiftX;
+    hasAnimatedOpenRef.current = false;
+    isExpandedRef.current = true;
+    navControls.set({ width: collapsedW, x: exactShiftX });
+    setIsExpanded(true);
+    setIsDrawerMounted(true);
+    onExpandedChange?.(true);
+  };
+
+  const closeSearch = () => {
+    if (!isExpandedRef.current) return;
+    isExpandedRef.current = false;
+    hasAnimatedOpenRef.current = false;
+    setIsExpanded(false);
+    setShowWhatPicker?.(false);
+    setShowWherePicker?.(false);
+    setShowWhoPicker?.(false);
+
+    const btnW = searchBtnRef.current?.offsetWidth || 126;
+    const collapsedW = btnW + 10;
+    navControls
+      .start({
+        width: collapsedW,
+        x: shiftXRef.current,
+        transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
+      })
+      .then(() => {
+        if (!isExpandedRef.current) {
+          setIsDrawerMounted(false);
+          onExpandedChange?.(false);
+          navControls.set({ width: 'auto', x: 0 });
+        }
+      });
+  };
 
  // Notify parent whenever search console active state changes
   useEffect(() => {
@@ -52,10 +112,7 @@ export function Console({
       if (e.target.closest('.fixed.inset-0') || e.target.closest('[role="dialog"]')) return;
 
       if (consoleRef.current && !consoleRef.current.contains(e.target)) {
-        setIsExpanded(false);
-        setShowWhatPicker?.(false);
-        setShowWherePicker?.(false);
-        setShowWhoPicker?.(false);
+        closeSearch();
       }
     }
 
@@ -75,7 +132,7 @@ export function Console({
  if (handleClearFilters) {
  handleClearFilters();
  }
- setIsExpanded(false);
+ closeSearch();
  window.scrollTo({ top: 0, behavior: 'smooth' });
  navigate('/explore');
  };
@@ -97,39 +154,19 @@ export function Console({
 
  return (
  <div ref={consoleRef} className="relative select-none w-max">
- <nav
-        className="relative flex items-center p-1 rounded-full bg-white/50 border border-white/65 shadow-sm select-none max-w-[calc(100vw-16px)] sm:max-w-none w-max min-w-[130px] sm:min-w-[145px] h-[54px] sm:h-[56px] min-h-[54px] transition-shadow"
- style={{ borderRadius: 9999 }}
+ <motion.nav
+        ref={navElRef}
+        animate={navControls}
+        initial={false}
+        style={{ borderRadius: 9999 }}
+        className="relative flex items-center p-1 rounded-full bg-white/50 border border-white/65 shadow-sm overflow-hidden select-none max-w-[calc(100vw-16px)] sm:max-w-none min-w-[130px] sm:min-w-[145px] h-[54px] sm:h-[56px] min-h-[54px] will-change-[transform,width] transform-gpu"
  >
- {/* 1. Expandable 3-Segment Controls (What, Where, Who) */}
- <AnimatePresence
- initial={false}
- onExitComplete={() => {
- if (!isExpandedRef.current) {
- setIsDrawerMounted(false);
- }
- }}
+ {/* 1. Expandable 3-Segment Controls (What, Where, Who) — static card uncovered by Search sliding right */}
+ {isDrawerMounted && (
+ <div
+ ref={drawerInnerRef}
+ className="absolute left-1 top-1 bottom-1 z-0 flex items-center bg-white rounded-full shrink-0 shadow-2xs"
  >
- {isExpanded && (
- <motion.div
- key="controls-drawer"
- initial={{ width: 0, opacity: 0, marginRight: 0, overflow: 'hidden' }}
- animate={{
- width: 'auto',
- opacity: 1,
- marginRight: 10,
- transitionEnd: { overflow: 'visible' },
- }}
- exit={{
- width: 0,
- opacity: 0,
- marginRight: 0,
- overflow: 'hidden',
- }}
- transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
- className="flex items-center h-full shrink-0"
- >
- <div className="flex items-center h-full bg-white rounded-full shrink-0 shadow-2xs">
  {/* 1. What: Stay Type Selector */}
  <WhatControl
  selectedType={selectedType}
@@ -141,6 +178,7 @@ export function Console({
  setShowWhoPicker(false);
  }}
  onClose={() => setShowWhatPicker(false)}
+ dropdownPortal={dropdownPortalEl}
  />
 
  <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-slate-200 shrink-0 pointer-events-none" />
@@ -157,6 +195,7 @@ export function Console({
  }}
  onClose={() => setShowWherePicker(false)}
  onOpenMapModal={onOpenMapModal}
+ dropdownPortal={dropdownPortalEl}
  />
 
  <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-slate-200 shrink-0 pointer-events-none" />
@@ -172,25 +211,25 @@ export function Console({
  setShowWherePicker(false);
  }}
  onClose={() => setShowWhoPicker(false)}
+ dropdownPortal={dropdownPortalEl}
  />
  </div>
- </motion.div>
  )}
- </AnimatePresence>
 
- {/* 2. Interactive Search Button */}
+ {/* 2. Interactive Search Button — rides the right corner of the expanding console */}
         <button
+          ref={searchBtnRef}
           type="button"
           disabled={isSearching}
           onClick={() => {
             if (!isExpanded) {
-              setIsExpanded(true);
+              openSearch();
             } else {
               handleSearch();
             }
           }}
           title={!isExpanded ? 'Click to expand search options' : (canSearch ? 'Search verified stays' : 'Select filters or search')}
-          className="relative font-bold min-w-[125px] sm:min-w-[140px] h-full px-4 sm:px-5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white border border-[#2563EB] shadow-xs rounded-full shrink-0 select-none flex items-center justify-center gap-2 sm:gap-2.5 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 transition-[background-color,border-color,color,transform,box-shadow] duration-150 whitespace-nowrap"
+          className={`${isDrawerMounted ? 'absolute right-1 top-1 bottom-1' : 'relative h-full'} z-10 font-bold min-w-[125px] sm:min-w-[140px] px-4 sm:px-5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white shadow-xs rounded-full shrink-0 select-none flex items-center justify-center gap-2 sm:gap-2.5 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap`}
         >
           {/* Search Magnifying Glass or Spinner */}
           <svg
@@ -227,7 +266,13 @@ export function Console({
             </span>
           ) : null}
         </button>
- </nav>
+ </motion.nav>
+
+ {/* Centered Dropdown Anchor aligned to the complete console width */}
+ <div
+   ref={setDropdownPortalEl}
+   className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 sm:mt-3.5 z-50 flex justify-center"
+ />
 
  {/* Premium Floating Cross Reset Button Centered Below the Console */}
  <AnimatePresence>

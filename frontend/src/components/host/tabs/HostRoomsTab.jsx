@@ -28,6 +28,7 @@ export function HostRoomsTab({
 	handleSelectRoomCard,
 	handleAddRoomCard,
 	handleRemoveRoomCard,
+	isRoomCountLocked = false,
 	handleUpdateRoomNumber,
 	handleUpdateRoomCapacity,
 	isCurrentRoomSaved,
@@ -134,6 +135,7 @@ export function HostRoomsTab({
 									onUpdateRoomCapacity={handleUpdateRoomCapacity}
 									compact={true}
 									roundedTop={false}
+									isRoomCountLocked={isRoomCountLocked}
 								/>
 							</ErrorBoundary>
 						</section>

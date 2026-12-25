@@ -5,6 +5,20 @@ import { invalidateStayCache } from './stayCache.js';
 export const FREE_OFFER_EXPIRES_AT = new Date('2027-06-01T00:00:00.000Z');
 export const FREE_OFFER_PLAN_LABEL = 'Free Launch Offer (Until 1 Jun 2027)';
 export const FREE_OFFER_REF = 'FREE_OFFER_JUNE_2027';
+export const ROOM_COUNT_LOCKED_MESSAGE =
+  'Room count cannot be changed while your paid plan is active. You can add or remove rooms after your current plan ends.';
+
+/**
+ * Returns true if the host (or subscription object) has an active admin-approved
+ * paid subscription plan (ACTIVE, unexpired, amountPaid > 0, and not the free launch offer).
+ */
+export function hasActivePaidPlan(hostOrSub, now = new Date()) {
+  const sub = hostOrSub?.subscription ? hostOrSub.subscription : hostOrSub;
+  if (!sub || sub.status !== 'ACTIVE') return false;
+  if (!sub.expiresAt || new Date(sub.expiresAt) <= now) return false;
+  if (sub.lastPaymentRef === FREE_OFFER_REF) return false;
+  return Number(sub.amountPaid || 0) > 0;
+}
 
 const ELIGIBLE_TYPE_REGEX = /^(pg|independent room)$/i;
 

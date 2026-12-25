@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { adminAPI, bookingsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { isSameRoom, isRoomMatchingCategory } from '../../utils/dateUtils';
+import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
 import { saveHostPropertyToCache } from './useHostDashboardData';
 
 export function useHostRoomManagement({
@@ -16,6 +17,7 @@ export function useHostRoomManagement({
  broadcastStayUpdate,
  showToast,
  user,
+ isRoomCountLocked = false,
 }) {
  const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
  const [collapsedCategories, setCollapsedCategories] = useState(() => {
@@ -454,13 +456,17 @@ export function useHostRoomManagement({
  const currentRates = Array.isArray(hostProperty.roomRates) ? [...hostProperty.roomRates] : [];
  const removed = currentRates[index];
  if (!removed) return;
+ const roomsToRemove = (Array.isArray(hostProperty.rooms) ? hostProperty.rooms : []).filter((r) =>
+ isRoomMatchingCategory(r, removed, index, hostProperty.roomRates)
+ );
+ if (isRoomCountLocked && roomsToRemove.length > 0) {
+ showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+ return;
+ }
  currentRates.splice(index, 1);
 
  const removedType = (removed.type || '').trim().toLowerCase();
 
- const roomsToRemove = (Array.isArray(hostProperty.rooms) ? hostProperty.rooms : []).filter((r) =>
- isRoomMatchingCategory(r, removed, index, hostProperty.roomRates)
- );
  const removedRoomNumbers = roomsToRemove.map((r) => r.roomNumber).filter(Boolean);
  const removedRawNumbers = new Set(
  removedRoomNumbers.map((num) => String(num).replace(/[^0-9]/g, ''))
@@ -541,6 +547,10 @@ export function useHostRoomManagement({
  };
 
  const handleAddRoomCard = (targetCategory) => {
+ if (isRoomCountLocked) {
+ showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+ return;
+ }
  const cat = targetCategory || activeCategory;
  if (!cat || !cat.type || !cat.type.trim()) {
  showToast('Please enter a room category name first.', 'error');
@@ -705,6 +715,10 @@ export function useHostRoomManagement({
  };
 
  const handleRemoveRoomCard = async (roomId, roomObj) => {
+ if (isRoomCountLocked) {
+ showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+ return;
+ }
  const baseHost = latestHostPropertyRef.current || hostProperty;
  if (!baseHost) return;
  const currentRooms = Array.isArray(baseHost.rooms) ? [...baseHost.rooms] : [];

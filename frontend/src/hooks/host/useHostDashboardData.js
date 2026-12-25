@@ -642,13 +642,13 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
 
  // Tab Guard: If property is awaiting initial admin approval, lock navigation strictly to 'property' tab
  useEffect(() => {
- if (!loading && hostProperty) {
+ if (hasInitialFetched && !loading && hostProperty?._id) {
  const isApprovedHost = hostProperty?.status === 'Approved';
  if (!isApprovedHost && activeTab !== 'property') {
  setActiveTab('property');
  }
  }
- }, [hostProperty, activeTab, loading, setActiveTab]);
+ }, [hasInitialFetched, hostProperty, activeTab, loading, setActiveTab]);
 
  // Auto-refresh guests when switching to 'users' tab
  const prevActiveTabRef = useRef(activeTab);

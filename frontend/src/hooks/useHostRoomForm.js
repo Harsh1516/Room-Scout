@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { isRoomMatchingCategory } from '../utils/dateUtils';
+import { ROOM_COUNT_LOCKED_MESSAGE } from '../utils/subscriptionLock';
 
-export function useHostRoomForm({ formData, setFormData, showToast = () => {} }) {
+export function useHostRoomForm({ formData, setFormData, showToast = () => {}, isRoomCountLocked = false }) {
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
   const [selectedRoomCardId, setSelectedRoomCardId] = useState(null);
   const [selectedRoomNumber, setSelectedRoomNumber] = useState(null);
@@ -38,6 +39,17 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
 
   const handleRemoveCategory = (index, options = {}) => {
     const { silent = false } = options || {};
+    if (isRoomCountLocked && !silent) {
+      const currentRates = Array.isArray(formData?.roomRates) ? formData.roomRates : [];
+      const targetRate = currentRates[index];
+      const hasRoomsInCategory = targetRate && (Array.isArray(formData?.rooms) ? formData.rooms : []).some((r) =>
+        isRoomMatchingCategory(r, targetRate, index, currentRates)
+      );
+      if (hasRoomsInCategory) {
+        showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+        return;
+      }
+    }
     setFormData((prev) => {
       const currentRates = Array.isArray(prev.roomRates) ? [...prev.roomRates] : [];
       const removed = currentRates[index];
@@ -211,6 +223,10 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
   };
 
   const handleAddRoomCard = (targetCategory) => {
+    if (isRoomCountLocked) {
+      showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+      return;
+    }
     let createdRoomUid = null;
     let createdRoomNumber = null;
 
@@ -293,6 +309,10 @@ export function useHostRoomForm({ formData, setFormData, showToast = () => {} })
   };
 
   const handleRemoveRoomCard = (roomId, roomData) => {
+    if (isRoomCountLocked) {
+      showToast(ROOM_COUNT_LOCKED_MESSAGE, 'error');
+      return;
+    }
     const card = roomData && typeof roomData === 'object' ? roomData : null;
     const targetRoomNumber = card?.roomNumber || (typeof roomId === 'string' && !roomId.startsWith('room_') ? roomId : null);
     const targetId = card?._id || roomId;

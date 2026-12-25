@@ -142,7 +142,7 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
   }, [mobileMenuOpen]);
 
  return (
- <div className={`fixed top-2.5 sm:top-5 right-4 sm:right-6 z-50 flex items-center gap-2 sm:gap-2.5 h-[54px] sm:h-[56px] transition-all duration-300 ${isHidden ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 pointer-events-auto'}`}>
+ <div className={`fixed top-2.5 sm:top-5 right-4 sm:right-6 z-50 flex items-center gap-2 sm:gap-2.5 h-[54px] sm:h-[56px] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isHidden ? 'pointer-events-none translate-x-[calc(100%+64px)]' : 'pointer-events-auto translate-x-0'}`}>
  {/* ===================================================================== */}
  {/* DESKTOP ACTIONS ROW (SHOWN ON md+ SCREENS) */}
  {/* ===================================================================== */}

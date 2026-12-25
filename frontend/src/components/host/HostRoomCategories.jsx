@@ -1,6 +1,8 @@
 import { useMemo, useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
+import { toast } from '../../context/ToastContext';
+import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
 import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,
@@ -39,6 +41,7 @@ export default function HostRoomCategories({
   getCategoryRequestTotal = null,
   isUploadForm = false,
   showAvailability = true,
+  isRoomCountLocked = false,
 }) {
   const effectiveShowAvailability = !isUploadForm && showAvailability !== false;
  const normType = String(propertyType || 'PG').trim().toUpperCase();
@@ -260,6 +263,10 @@ export default function HostRoomCategories({
 										type="button"
 										onClick={(e) => {
 											e.stopPropagation();
+											if (isRoomCountLocked && (stats.totalCount || 0) > 0) {
+												toast.error(ROOM_COUNT_LOCKED_MESSAGE);
+												return;
+											}
 											setConfirmDeleteCatIdx(index);
 										}}
 										className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0 active:scale-95"
@@ -347,6 +354,7 @@ export default function HostRoomCategories({
         currentMonthKey={currentMonthKey}
         compact={compact}
         effectiveShowAvailability={effectiveShowAvailability}
+        isRoomCountLocked={isRoomCountLocked}
       />
 
       {confirmDeleteCatIdx !== null && roomRates[confirmDeleteCatIdx] && typeof document !== 'undefined' && createPortal(

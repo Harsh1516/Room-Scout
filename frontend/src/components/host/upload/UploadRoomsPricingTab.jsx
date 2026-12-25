@@ -23,6 +23,7 @@ export function UploadRoomsPricingTab({
  onRemoveRoomCard,
  onUpdateRoomNumber,
  onUpdateRoomCapacity,
+ isRoomCountLocked = false,
 }) {
  const descLength = (formData.description || '').length;
  const addRoomTypeBtnClass = 'min-h-[46px] sm:min-h-[48px] px-6 sm:px-7 py-2.5 rounded-full bg-[#1f1b16] hover:bg-black active:scale-95 text-white font-bold text-[14px] sm:text-[15px] tracking-tight border border-black/10 shadow-[0_6px_16px_rgba(31,27,22,0.22)] transition-all cursor-pointer inline-flex items-center justify-center gap-2 shrink-0 select-none';
@@ -116,6 +117,7 @@ export function UploadRoomsPricingTab({
  onUpdateRoomNumber={onUpdateRoomNumber}
  onUpdateRoomCapacity={onUpdateRoomCapacity}
  compact={true}
+ isRoomCountLocked={isRoomCountLocked}
  />
  </ErrorBoundary>
  </div>

@@ -5,7 +5,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import { ChevronLeft, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { adminAPI, staysAPI, paymentsAPI } from '../services/api';
+import { adminAPI, staysAPI, paymentsAPI, subscriptionsAPI } from '../services/api';
+import { hasActivePaidPlan } from '../utils/subscriptionLock';
 import { Left } from '../components/navbar/Left';
 import { Login } from '../components/navbar/Login';
 import { toast } from '../context/ToastContext';
@@ -226,6 +227,32 @@ export function HostUploadPage() {
       (passed.propertyName || passed.title)
     );
   });
+  const [hostSubscription, setHostSubscription] = useState(() => {
+    if (location.state?.hostProperty?.subscription) {
+      return location.state.hostProperty.subscription;
+    }
+    try {
+      const raw = localStorage.getItem('stayhub_host_subscription_cache');
+      return raw ? JSON.parse(raw)?.subscription || null : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!isEditing) return;
+    let mounted = true;
+    subscriptionsAPI.getMySubscription()
+      .then((res) => {
+        if (mounted && res?.success && res.subscription) {
+          setHostSubscription(res.subscription);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [isEditing]);
+  const isRoomCountLocked = isEditing && hasActivePaidPlan(hostSubscription);
   const [hasUploadedProperty, setHasUploadedProperty] = useState(() => {
     const passed = location.state?.hostProperty;
     return Boolean(
@@ -510,6 +537,7 @@ export function HostUploadPage() {
     formData,
     setFormData,
     showToast,
+    isRoomCountLocked,
   });
 
   const {
@@ -723,6 +751,7 @@ export function HostUploadPage() {
                     onRemoveRoomCard={handleRemoveRoomCard}
                     onUpdateRoomNumber={handleUpdateRoomNumber}
                     onUpdateRoomCapacity={handleUpdateRoomCapacity}
+                    isRoomCountLocked={isRoomCountLocked}
                   />
                 </div>
               </ScrollSectionCard>

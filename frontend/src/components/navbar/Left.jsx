@@ -80,7 +80,7 @@ export function Left({
 
  if (showBrand && showBack) {
     return (
-      <div className={`fixed top-2.5 sm:top-5 left-2.5 sm:left-6 z-50 flex items-center gap-2 select-none h-[54px] sm:h-[56px] transition-all duration-300 ${isHidden ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 pointer-events-auto translate-y-0'}`}>
+      <div className={`fixed top-2.5 sm:top-5 left-2.5 sm:left-6 z-50 flex items-center gap-2 select-none h-[54px] sm:h-[56px] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isHidden ? 'pointer-events-none -translate-x-[calc(100%+64px)]' : 'pointer-events-auto translate-x-0'}`}>
         {/* Back Button */}
         <button
           type="button"
@@ -129,7 +129,7 @@ export function Left({
     return (
       <>
         {/* Navbar Leftmost Stays Category Button (with hanging Stay In glass logo) + Desktop Actions */}
-        <div className={`fixed top-2.5 sm:top-5 left-7 sm:left-10 z-50 flex items-center gap-2 select-none h-[54px] sm:h-[56px] transition-all duration-300 ${isHidden ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 pointer-events-auto translate-y-0'}`}>
+        <div className={`fixed top-2.5 sm:top-5 left-7 sm:left-10 z-50 flex items-center gap-2 select-none h-[54px] sm:h-[56px] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isHidden ? 'pointer-events-none -translate-x-[calc(100%+64px)]' : 'pointer-events-auto translate-x-0'}`}>
           {/* Stays Button + Hanging Golden Chain & Shining Glass Logo Capsule */}
           <div className="relative flex flex-col items-center shrink-0">
             <button
@@ -200,7 +200,7 @@ export function Left({
   }
 
  return (
-    <div className={`fixed top-2.5 sm:top-5 left-2.5 sm:left-6 z-50 flex items-center gap-2 select-none font-body-md h-[54px] sm:h-[56px] transition-all duration-300 ${isHidden ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 pointer-events-auto translate-y-0'}`}>
+    <div className={`fixed top-2.5 sm:top-5 left-2.5 sm:left-6 z-50 flex items-center gap-2 select-none font-body-md h-[54px] sm:h-[56px] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isHidden ? 'pointer-events-none -translate-x-[calc(100%+64px)]' : 'pointer-events-auto translate-x-0'}`}>
       {/* Back Button */}
       <button
         type="button"

@@ -135,7 +135,7 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  delay: shouldReduceMotion ? 0 : 0.12,
  ease: [0.16, 1, 0.3, 1],
  }}
- className={`fixed top-2.5 sm:top-5 pointer-events-auto max-w-[calc(100vw-16px)] sm:max-w-none flex justify-center will-change-transform h-[54px] sm:h-[56px] min-h-[54px] w-max transition-[left,transform] duration-200 ${
+ className={`fixed top-2.5 sm:top-5 pointer-events-auto max-w-[calc(100vw-16px)] sm:max-w-none flex justify-center will-change-transform h-[54px] sm:h-[56px] min-h-[54px] w-max ${
    isConsoleExpanded
      ? 'left-1/2 -translate-x-1/2 z-50'
      : 'left-[88px] sm:left-[104px] md:left-1/2 md:-translate-x-1/2 z-40'
