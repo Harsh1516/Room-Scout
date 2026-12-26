@@ -103,26 +103,28 @@ export function StayCinematicShowcase({
          ══════════════════════════════════════════════════════════════ */}
       <div className="relative w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto bg-[#1c1d27] text-white rounded-t-none rounded-b-[36px] sm:rounded-b-[44px] overflow-hidden shadow-2xl">
         
-        {/* 1. ORIGINAL PHOTO CONTAINER (Full bleed to top behind navbar) */}
-        <div className="relative w-full h-[390px] sm:h-[450px] rounded-t-none overflow-hidden group select-none" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        {/* Mobile header clearance gives the full photograph room below the fixed navbar. */}
+        <div aria-hidden="true" className="h-[68px] sm:hidden" />
+        {/* 1. ORIGINAL PHOTO CONTAINER (Responsive 4:3 on mobile) */}
+        <div className="relative w-full aspect-[4/3] sm:aspect-auto sm:h-[450px] rounded-t-none overflow-hidden group select-none" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
           <div className={`absolute inset-0 bg-slate-900 animate-pulse transition-opacity duration-300 ${coverLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100'}`} />
           <img
             src={coverImage}
             alt={fullTitle}
             decoding="async"
             onLoad={() => setCoverLoaded(true)}
-            className={`w-full h-full object-cover object-center select-none scale-105 origin-center transition-opacity duration-300 ${coverLoaded ? 'opacity-100' : 'opacity-0'}`}
+            className={`w-full h-full object-cover object-center select-none transition-opacity duration-300 ${coverLoaded ? 'opacity-100' : 'opacity-0'}`}
             draggable={false}
           />
 
           {/* Smooth dark gradient at top of photo for seamless navbar blending */}
-          <div className="absolute inset-x-0 top-0 h-36 sm:h-44 bg-gradient-to-b from-black/85 via-black/45 to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-x-0 top-0 h-12 sm:h-44 bg-gradient-to-b from-black/25 via-transparent to-transparent sm:from-black/85 sm:via-black/45 pointer-events-none z-10" />
 
           {/* Smooth dark gradient at bottom of photo for title legibility */}
-          <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[#1c1d27] via-[#1c1d27]/75 to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-x-0 bottom-0 h-10 sm:h-52 bg-gradient-to-t from-[#1c1d27] via-[#1c1d27]/15 to-transparent sm:via-[#1c1d27]/75 pointer-events-none z-10" />
 
-          {/* Stay Title: completely inside the original photo area */}
-          <div className="absolute bottom-3 sm:bottom-4 left-4 sm:left-6 right-4 sm:right-6 z-20 pointer-events-none text-left">
+          {/* Desktop stay title; mobile title is below the photo to keep it unobstructed. */}
+          <div className="hidden sm:block absolute bottom-4 left-6 right-6 z-20 pointer-events-none text-left">
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.02] drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
               <div>{titleLine1}</div>
               <div className="flex items-baseline gap-2.5 mt-0.5">
@@ -135,7 +137,7 @@ export function StayCinematicShowcase({
           </div>
 
           {/* Stay Index Counter Badge */}
-          <div className="absolute top-[76px] sm:top-[86px] left-3.5 sm:left-5 z-20 pointer-events-auto">
+          <div className="absolute top-3.5 sm:top-[86px] left-3.5 sm:left-5 z-20 pointer-events-auto">
             <span className="inline-flex items-center px-6 py-2.5 sm:px-8 sm:py-3.5 rounded-full bg-black/65 backdrop-blur-md text-white font-black text-base sm:text-xl tracking-wider border-2 border-white/25 shadow-2xl">
               <span>{activeIndex + 1} / {stays.length}</span>
             </span>
@@ -179,8 +181,20 @@ export function StayCinematicShowcase({
         */}
         <div className="relative w-full bg-[#1c1d27] px-4 sm:px-6 pt-0 pb-4 sm:pb-5 flex flex-col gap-1 z-20">
           
+          {/* Mobile title stays in the dark details panel instead of covering the image. */}
+          <div className="sm:hidden pt-3 pb-2 text-left">
+            <h1 className="text-4xl font-black text-white tracking-tight leading-[1.02]">
+              <div>{titleLine1}</div>
+              <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
+                <span>{titleLine2 || titleLine1}</span>
+                <span className="text-slate-400 font-extrabold text-2xl tracking-normal">
+                  ({totalRoomsCount} {totalRoomsCount === 1 ? 'Room' : 'Rooms'} - {overallStayOccupancy})
+                </span>
+              </div>
+            </h1>
+          </div>
           {/* Subtitle: Hotel Living sitting just below stay name */}
-          <div className="flex flex-col text-left -mt-2.5 sm:-mt-3 mb-1.5 sm:mb-2">
+          <div className="flex flex-col text-left mt-0 sm:-mt-3 mb-1.5 sm:mb-2">
             <p className="italic text-lg sm:text-xl md:text-2xl font-semibold text-slate-200 tracking-wide drop-shadow-lg">
               {currentStay.tagline || (currentStay.type ? `${currentStay.type} Living` : 'Hotel Living')}
             </p>
