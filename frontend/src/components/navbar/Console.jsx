@@ -229,7 +229,7 @@ export function Console({
             }
           }}
           title={!isExpanded ? 'Click to expand search options' : (canSearch ? 'Search verified stays' : 'Select filters or search')}
-          className={`${isDrawerMounted ? 'absolute right-1 top-1 bottom-1' : 'relative h-full'} z-10 font-bold min-w-[125px] sm:min-w-[140px] px-4 sm:px-5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white shadow-xs rounded-full shrink-0 select-none flex items-center justify-center gap-2 sm:gap-2.5 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap`}
+          className={`${isDrawerMounted ? 'absolute right-1 top-1 bottom-1' : 'relative h-full'} z-10 font-bold min-w-[125px] sm:min-w-[140px] px-4 sm:px-5 bg-[#00A6FF] hover:bg-[#0095E8] active:bg-[#0084D1] text-white shadow-[0_6px_18px_-3px_rgba(0,166,255,0.45)] rounded-full shrink-0 select-none flex items-center justify-center gap-2 sm:gap-2.5 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A6FF] focus-visible:ring-offset-2 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap`}
         >
           {/* Search Magnifying Glass or Spinner */}
           <svg

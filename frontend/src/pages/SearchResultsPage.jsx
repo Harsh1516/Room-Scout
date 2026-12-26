@@ -19,8 +19,8 @@ function MapSkeletonLoader() {
 const STAY_TYPE_OPTIONS = ['All', 'PG', 'Hostel', 'Flat', 'Independent Room', 'Hotel', 'HomeStay'];
 const GENDER_OPTIONS = [
   { label: 'All', value: 'All' },
-  { label: 'Boys', value: 'Boys' },
-  { label: 'Girls', value: 'Girls' },
+  { label: 'Male', value: 'Male' },
+  { label: 'Female', value: 'Female' },
   { label: 'Male & Female', value: 'Both' },
   { label: 'Family', value: 'Family' },
 ];
@@ -118,7 +118,7 @@ export function SearchResultsPage({
  const hasStays = !isLoading && stays.length > 0;
 
  return (
- <div className={`relative w-full min-h-screen ${hasStays ? 'pt-0 pb-14 px-0' : 'pt-[100px] sm:pt-[116px] pb-14 px-4'} flex flex-col justify-start bg-[#fcfcfd] text-slate-900 transition-colors`}>
+ <div className={`relative w-full min-h-screen ${hasStays ? 'pt-0 pb-0 px-0' : 'pt-[100px] sm:pt-[116px] pb-14 px-4'} flex flex-col justify-start bg-[#fcfcfd] text-slate-900 transition-colors`}>
       {/* ── Fixed Screen Ambient Light Glass Canvas ── */}
       <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9]/70 to-[#ffffff]" />
@@ -202,7 +202,7 @@ export function SearchResultsPage({
 
         {/* Search Results Display */}
         {!isLoading && stays.length > 0 && (
-          <div className="w-full">
+          <div className="w-full pt-[65px] sm:pt-[77px]">
             <StayCinematicShowcase
               stays={stays}
               activeIndex={showcaseIndex}
@@ -495,7 +495,7 @@ export function SearchResultsPage({
         <button
           type="button"
           onClick={() => setIsMapModalOpen(true)}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-14 sm:h-16 inline-flex items-center justify-center gap-3 px-8 sm:px-10 rounded-full border border-white/25 bg-black/50 hover:bg-black/70 text-white text-base sm:text-lg font-black shadow-[0_8px_30px_rgba(0,0,0,0.22)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="fixed bottom-6 right-4 sm:right-6 z-40 h-14 sm:h-16 inline-flex items-center justify-center gap-3 px-6 sm:px-8 rounded-full border border-white/25 bg-black/50 hover:bg-black/70 text-white text-base sm:text-lg font-black shadow-[0_8px_30px_rgba(0,0,0,0.22)] transition-all cursor-pointer select-none active:scale-95 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           title="Open Map View"
         >
           <svg aria-hidden="true" className="w-5.5 h-5.5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

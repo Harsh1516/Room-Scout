@@ -1,4 +1,6 @@
 import { useStayShowcase } from '../../hooks/useStayShowcase';
+import { useWishlist } from '../../context/WishlistContext';
+import { WishlistHeartButton } from './WishlistHeartButton';
 
 /**
  * StayCinematicShowcase Component:
@@ -78,7 +80,11 @@ export function StayCinematicShowcase({
     onActiveIndexChange,
   });
 
+  const { isInWishlist, toggleWishlist } = useWishlist();
+
   if (!stays || stays.length === 0 || !currentStay) return null;
+
+  const isSaved = isInWishlist(currentStay._id);
 
   const city = currentStay.city || currentStay.location || 'Bhimtal';
   const state = currentStay.state || 'Uttarakhand';
@@ -95,31 +101,35 @@ export function StayCinematicShowcase({
       onMouseEnter={() => onHover && onHover(currentStay._id)}
       onMouseLeave={() => onLeave && onLeave()}
     >
-      {/* ══════════════════════════════════════════════════════════════
-          1. DARK PHOTO HERO SECTION:
-          - Original photo at top: 100% transparent and clear
-          - Bottom blur portion: Starts right from bottom border of original photo
-          - Stay name shown right from the start of the bottom blur area
-         ══════════════════════════════════════════════════════════════ */}
-      <div className="relative w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto bg-[#1c1d27] text-white rounded-t-none rounded-b-[36px] sm:rounded-b-[44px] overflow-hidden shadow-2xl">
+      {/* ── Sticky Stay Hero + Poster + CTA (stays pinned while Room Configurations slides over) ── */}
+      <div className="sticky [@media(max-height:540px)]:relative [@media(max-height:540px)]:!top-auto top-[65px] sm:top-[77px] z-10 w-full flex flex-col items-center">
+        {/* ══════════════════════════════════════════════════════════════
+            1. DARK PHOTO HERO SECTION:
+            - Original photo at top: 100% transparent and clear
+            - Bottom blur portion: Starts right from bottom border of original photo
+            - Stay name shown right from the start of the bottom blur area
+           ══════════════════════════════════════════════════════════════ */}
+        <div className="relative w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto bg-[#1c1d27] text-white rounded-t-none rounded-b-[36px] sm:rounded-b-[44px] overflow-hidden shadow-2xl">
         
-        {/* 1. ORIGINAL PHOTO CONTAINER (Full bleed to top behind navbar) */}
-        <div className="relative w-full h-[390px] sm:h-[450px] rounded-t-none overflow-hidden group select-none" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-          <div className={`absolute inset-0 bg-slate-900 animate-pulse transition-opacity duration-300 ${coverLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100'}`} />
+        {/* 1. ORIGINAL PHOTO CONTAINER (Natural aspect, flat top edge, no zoom or flash) */}
+        <div className="relative w-full rounded-t-none overflow-hidden group select-none" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
           <img
             src={coverImage}
             alt={fullTitle}
             decoding="async"
-            onLoad={() => setCoverLoaded(true)}
-            className={`w-full h-full object-cover object-center select-none scale-105 origin-center transition-opacity duration-300 ${coverLoaded ? 'opacity-100' : 'opacity-0'}`}
+            className="w-full h-auto max-h-[450px] object-cover object-top block select-none"
             draggable={false}
           />
 
-          {/* Smooth dark gradient at top of photo for seamless navbar blending */}
-          <div className="absolute inset-x-0 top-0 h-36 sm:h-44 bg-gradient-to-b from-black/85 via-black/45 to-transparent pointer-events-none z-10" />
-
           {/* Smooth dark gradient at bottom of photo for title legibility */}
-          <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[#1c1d27] via-[#1c1d27]/75 to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-x-0 bottom-0 h-32 sm:h-40 bg-gradient-to-t from-[#1c1d27] via-[#1c1d27]/75 to-transparent pointer-events-none z-10" />
+
+          {/* Top-Right Wishlist Toggle Button */}
+          <WishlistHeartButton
+            isSaved={isSaved}
+            onToggle={() => toggleWishlist(currentStay)}
+            className="absolute top-[18px] right-4 sm:top-5 sm:right-5 z-20 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#181926]/80 hover:bg-[#181926]/95 border border-white/35 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+          />
 
           {/* Stay Title: completely inside the original photo area */}
           <div className="absolute bottom-3 sm:bottom-4 left-4 sm:left-6 right-4 sm:right-6 z-20 pointer-events-none text-left">
@@ -132,13 +142,6 @@ export function StayCinematicShowcase({
                 </span>
               </div>
             </h1>
-          </div>
-
-          {/* Stay Index Counter Badge */}
-          <div className="absolute top-[76px] sm:top-[86px] left-3.5 sm:left-5 z-20 pointer-events-auto">
-            <span className="inline-flex items-center px-6 py-2.5 sm:px-8 sm:py-3.5 rounded-full bg-black/65 backdrop-blur-md text-white font-black text-base sm:text-xl tracking-wider border-2 border-white/25 shadow-2xl">
-              <span>{activeIndex + 1} / {stays.length}</span>
-            </span>
           </div>
 
           {/* Navigation Arrows inside Photo */}
@@ -177,17 +180,20 @@ export function StayCinematicShowcase({
             - Starts right from the bottom border of original photo
             - Contains Hotel Living subtitle at top with comfortable breathing space
         */}
-        <div className="relative w-full bg-[#1c1d27] px-4 sm:px-6 pt-0 pb-4 sm:pb-5 flex flex-col gap-1 z-20">
+        <div className="relative w-full bg-[#1c1d27] px-4 sm:px-6 pt-0 pb-5 sm:pb-6 flex flex-col justify-between gap-1 z-20">
           
-          {/* Subtitle: Hotel Living sitting just below stay name */}
-          <div className="flex flex-col text-left -mt-2.5 sm:-mt-3 mb-1.5 sm:mb-2">
-            <p className="italic text-lg sm:text-xl md:text-2xl font-semibold text-slate-200 tracking-wide drop-shadow-lg">
+          {/* Subtitle: Hotel Living on left, Stay Index Counter Badge on right */}
+          <div className="flex items-center justify-between gap-2 text-left -mt-2.5 sm:-mt-3 mb-1.5 sm:mb-2">
+            <p className="italic text-lg sm:text-xl md:text-2xl font-semibold text-slate-200 tracking-wide drop-shadow-lg truncate">
               {currentStay.tagline || (currentStay.type ? `${currentStay.type} Living` : 'Hotel Living')}
             </p>
+            <span className="shrink-0 inline-flex items-center px-4 py-1 sm:px-5 sm:py-1.5 rounded-full bg-purple-600 text-white font-black text-sm sm:text-base tracking-wider border border-purple-400/50 shadow-lg select-none">
+              {activeIndex + 1} / {stays.length}
+            </span>
           </div>
 
-          {/* Row with Left Spacer (for poster top half) and Right Line 1 & Line 2 */}
-          <div className="relative pt-0 pb-0 flex items-start gap-4 sm:gap-6">
+          {/* Row with Left Spacer (for poster top half) and Right Line 1 & Line 2 (anchored to bottom border) */}
+          <div className="relative mt-auto pt-4 sm:pt-5 pb-0 flex items-start gap-4 sm:gap-6">
             {/* Spacer for left poster top half */}
             <div className="w-48 sm:w-60 md:w-68 shrink-0 pointer-events-none" />
 
@@ -258,15 +264,13 @@ export function StayCinematicShowcase({
           - Vertical midpoint is the photo bottom border
          ══════════════════════════════════════════════════════════════ */}
       <div className="relative w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto px-4 sm:px-6 pointer-events-none z-30">
-        <div className="absolute left-4 sm:left-6 top-2.5 sm:top-3 -translate-y-1/2 pointer-events-auto">
+        <div className="absolute left-4 sm:left-6 top-0 -translate-y-1/2 pointer-events-auto">
           <div className="relative w-48 sm:w-60 md:w-68 h-72 sm:h-84 md:h-96 rounded-3xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.6)] border-2 border-white/40 bg-slate-800">
-            <div className={`absolute inset-0 bg-slate-800 animate-pulse transition-opacity duration-300 ${posterLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100'}`} />
             <img
               src={posterImage}
               alt="Poster"
               decoding="async"
-              onLoad={() => setPosterLoaded(true)}
-              className={`w-full h-full object-cover scale-110 select-none transition-opacity duration-300 ${posterLoaded ? 'opacity-100' : 'opacity-0'}`}
+              className="w-full h-full object-cover select-none"
               draggable={false}
             />
             {/* Top-Left Circular Yellow Rating Tag */}
@@ -294,13 +298,13 @@ export function StayCinematicShowcase({
           - Add sign removed completely
           - Clear gap above Explore Stay button
          ══════════════════════════════════════════════════════════════ */}
-      <div className="w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto px-4 sm:px-6 pt-0 pb-12 flex flex-col gap-3.5 bg-transparent">
+      <div className="w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto px-4 sm:px-6 pt-0 pb-8 flex flex-col gap-3.5 bg-transparent">
         
         {/* Lower Half of Split Row (On White Page Background)
             - pt-5 sm:pt-6 provides EXACT same gap from the border as Joined Date (pb-5 sm:pb-6)
             - items-start ensures location starts immediately with exact symmetric gap
         */}
-        <div className="relative flex items-start gap-4 sm:gap-6 pt-5 sm:pt-6 pb-16 sm:pb-20 z-20">
+        <div className="relative flex items-start gap-4 sm:gap-6 pt-5 sm:pt-6 pb-10 sm:pb-12 z-20">
           {/* Spacer for left poster bottom half */}
           <div className="w-48 sm:w-60 md:w-68 shrink-0 pointer-events-none" />
 
@@ -313,10 +317,10 @@ export function StayCinematicShowcase({
               return (
                 <>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`${naturalPillBase} bg-slate-100 border-slate-300 text-slate-900`}>
+                    <span className={`${naturalPillBase} bg-[#E0F2FE] border-[#7DD3FC] text-slate-900`}>
                       <svg
                         aria-hidden="true"
-                        className="w-4 h-4 shrink-0 text-slate-600"
+                        className="w-4 h-4 shrink-0 text-sky-700"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -329,10 +333,10 @@ export function StayCinematicShowcase({
                       </svg>
                       <span className="truncate">{hostDisplayName}</span>
                     </span>
-                    <span className={`${naturalPillBase} bg-slate-100 border-slate-300 text-slate-900`}>
+                    <span className={`${naturalPillBase} bg-[#EDE9FE] border-[#C4B5FD] text-slate-900`}>
                       <svg
                         aria-hidden="true"
-                        className="w-4 h-4 shrink-0 text-slate-600"
+                        className="w-4 h-4 shrink-0 text-violet-700"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -372,24 +376,36 @@ export function StayCinematicShowcase({
           </div>
         </div>
 
-        {/* Clear Margin Container ensuring Details button is completely below the poster box */}
-        <div className="pt-6 sm:pt-8 flex flex-col gap-5 sm:gap-6">
-        {/* ── Minimal Premium Black CTA Button (Full Rounded Border, Text Only) ── */}
-        <button
-          type="button"
-          onClick={() => onStayClick && onStayClick(currentStay)}
-          className="group relative overflow-hidden w-fit mx-auto py-3.5 sm:py-4 px-8 sm:px-10 rounded-full bg-black hover:bg-zinc-900 active:bg-zinc-800 text-white font-black text-base sm:text-xl md:text-2xl tracking-wide shadow-lg shadow-black/25 border-2 border-black flex items-center justify-center transition-all cursor-pointer active:scale-95 select-none mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-        >
-          <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light" />
-          <span className="relative z-10">Details</span>
-        </button>
+        {/* Clear Margin Container ensuring Open Detail button is completely below the poster box */}
+        <div className="pt-4 sm:pt-6 flex flex-col gap-5 sm:gap-6">
+          {/* ── Minimal Premium Black CTA Button (Full Rounded Border, Text Only) ── */}
+          <button
+            type="button"
+            onClick={() => onStayClick && onStayClick(currentStay)}
+            className="group relative overflow-hidden w-fit mx-auto py-3.5 sm:py-4 px-8 sm:px-10 rounded-full bg-black hover:bg-zinc-900 active:bg-zinc-800 text-white font-black text-base sm:text-xl md:text-2xl tracking-wide shadow-lg shadow-black/25 border-2 border-black flex items-center justify-center transition-all cursor-pointer active:scale-95 select-none mt-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light" />
+            <span className="relative z-10">Open Detail</span>
+          </button>
+        </div>
+      </div>
+      </div>
 
-        {/* ── Other Room Configurations (Table Format: Room Type, Price per cycle, % Full) ── */}
-        {roomConfigurations.length > 0 && (
-          <div className="w-full rounded-3xl p-5 sm:p-6 bg-slate-50/70 border border-gray-200 shadow-2xs flex flex-col gap-3.5">
-            <span className="text-[15px] sm:text-[16px] font-black uppercase tracking-wider text-slate-800">
-              room configurations
-            </span>
+      {/* ── Full-Width White Room Configurations Sheet (Slides UP over sticky showcase) ── */}
+      {roomConfigurations.length > 0 && (
+        <div className="w-full relative z-20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none relative w-full h-16 -mb-9 bg-gradient-to-t from-black/30 via-black/10 to-transparent z-0"
+          />
+          <section className="relative z-10 w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-10px_28px_rgba(0,0,0,0.16)] px-4 sm:px-6 pt-6 sm:pt-7 pb-24 sm:pb-28">
+            <div className="w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto flex flex-col gap-5">
+              <div className="flex justify-center -mt-3 -mb-1" aria-hidden="true">
+                <span className="w-11 h-1.5 rounded-full bg-slate-300/90" />
+              </div>
+              <h2 className="text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+                Room Configurations
+              </h2>
             <div className="w-full overflow-x-auto">
               <table className="w-full text-left border-collapse border-spacing-0">
                 <thead>
@@ -421,10 +437,9 @@ export function StayCinematicShowcase({
               </table>
             </div>
           </div>
-        )}
-
-      </div>
-      </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

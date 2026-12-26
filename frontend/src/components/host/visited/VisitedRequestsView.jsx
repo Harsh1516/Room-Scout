@@ -771,11 +771,14 @@ export function VisitedRequestsView({
 				</section>
 
 				{/* ────────────────── MID TAB: REQUESTS / DEPARTURES CARDS (SLIDING WINDOW MATCHING PIC 2) ────────────────── */}
-      <section
-        className={`${
-          activeSlotGuest ? 'hidden lg:flex' : 'flex'
-        } relative z-20 w-full flex-1 min-w-0 flex-col bg-white rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-[32px] shadow-[0_-12px_36px_rgba(0,0,0,0.08),0_-4px_14px_rgba(0,0,0,0.04)] lg:shadow-md pt-5 sm:pt-6 pb-32 lg:pb-8 px-3 sm:px-5 lg:px-6 mt-2 lg:mt-0 max-lg:min-h-screen lg:min-h-0 lg:overflow-y-auto lg:overscroll-y-contain select-none`}
-      >
+      <div className={`${activeSlotGuest ? 'hidden lg:flex' : 'flex'} relative z-20 w-full flex-1 min-w-0 flex-col mt-2 lg:mt-0`}>
+        <div
+          aria-hidden="true"
+          className="lg:hidden pointer-events-none relative w-full h-14 -mb-8 bg-gradient-to-t from-black/25 via-black/10 to-transparent z-0"
+        />
+        <section
+          className="relative z-10 w-full flex-1 min-w-0 flex flex-col bg-white rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-[32px] shadow-[0_-10px_28px_rgba(0,0,0,0.18)] lg:shadow-md pt-5 sm:pt-6 pb-32 lg:pb-8 px-3 sm:px-5 lg:px-6 max-lg:min-h-screen lg:min-h-0 lg:overflow-y-auto lg:overscroll-y-contain select-none"
+        >
         {/* Drag Handle + Centered Title + Active Room Filter Chip */}
         <div className="flex flex-col items-center justify-center mb-4 sm:mb-5 w-full text-center shrink-0">
           <div className="w-10 h-1 bg-slate-300/80 rounded-full mb-2.5" />
@@ -1029,7 +1032,8 @@ export function VisitedRequestsView({
             </div>
           )}
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* ────────────────── RIGHT TAB: EXACT ROOM SLOT SCHEDULE (PIC 2) ────────────────── */}
  <div className={`${!activeSlotGuest ? 'hidden lg:flex' : 'flex'} w-full flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y lg:flex-initial lg:w-[380px] xl:w-[410px] 2xl:w-[440px] lg:shrink-0 lg:self-start lg:h-fit lg:max-h-full lg:overflow-visible flex-col transition-all duration-300 max-lg:pb-4`}>

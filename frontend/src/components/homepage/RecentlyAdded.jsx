@@ -140,7 +140,7 @@ export function RecentlyAdded({ onStayClick, onBookClick }) {
   }, [loadStays]);
 
   return (
-    <section className="w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-12px_36px_rgba(0,0,0,0.08),0_-4px_14px_rgba(0,0,0,0.04)] pt-3.5 sm:pt-5 pb-8 sm:pb-16 px-4 sm:px-8 lg:px-16 2xl:px-24 relative z-20" id="listings">
+    <section className="w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-10px_28px_rgba(0,0,0,0.16),0_0_28px_rgba(0,0,0,0.12)] pt-3.5 sm:pt-5 pb-8 sm:pb-16 px-4 sm:px-8 lg:px-16 2xl:px-24 relative z-20" id="listings">
       {/* Top-Center Sheet Grabber Bar */}
       <div
         aria-hidden="true"

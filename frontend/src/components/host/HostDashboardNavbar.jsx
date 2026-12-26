@@ -325,13 +325,13 @@ export function HostDashboardNavbar({
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
             style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
-            className={centerPillClass}
+            className="relative inline-flex items-center justify-center gap-2 min-w-[204px] sm:min-w-[220px] px-6 sm:px-7 py-2.5 h-[54px] sm:h-[56px] !bg-transparent text-white text-[15px] sm:text-base font-bold tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all hover:brightness-110"
             title="View Active Subscription Plan"
             aria-label={planDisplayText}
           >
-            <WavyPurplePillBg width={196} height={54} lobes={10} gradId="planMobilePurpleGrad" daysLeft={daysLeft} />
+            <WavyPurplePillBg width={216} height={54} lobes={10} gradId="planMobilePurpleGrad" daysLeft={daysLeft} />
             <svg
-              className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-100 fill-purple-200/30 stroke-[2] shrink-0"
+              className="relative z-10 w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-[2.2] shrink-0"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -455,13 +455,13 @@ export function HostDashboardNavbar({
             onClick={() => navigate('/host/subscription')}
             data-no-hover="true"
             style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
-            className="relative inline-flex items-center justify-center gap-2 px-6 sm:px-7 h-[60px] sm:h-[62px] !bg-transparent text-white text-sm sm:text-base font-semibold hover:brightness-110 transition-all cursor-pointer select-none active:scale-95 shrink-0"
+            className="relative inline-flex items-center justify-center gap-2.5 min-w-[236px] px-7 h-[60px] sm:h-[62px] !bg-transparent text-white text-base font-bold hover:brightness-110 transition-all cursor-pointer select-none active:scale-95 shrink-0"
             title="View Subscription & Plan Details"
             aria-label={planDisplayText}
           >
-            <WavyPurplePillBg width={214} height={60} lobes={10} gradId="planDesktopPurpleGrad" daysLeft={daysLeft} />
+            <WavyPurplePillBg width={236} height={60} lobes={10} gradId="planDesktopPurpleGrad" daysLeft={daysLeft} />
             <svg
-              className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-current stroke-[2] shrink-0"
+              className="relative z-10 w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-current stroke-[2] shrink-0"
               viewBox="0 0 24 24"
             >
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -550,8 +550,12 @@ export function HostDashboardNavbar({
       )}
 
       {/* ── 4. MOBILE CENTER CAPSULE (Fixed at bottom on mobile screens with IDENTICAL CAPSULE PILL WIDTHS) ── */}
+      <div
+        aria-hidden="true"
+        className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 h-24 sm:h-28 z-40 bg-gradient-to-t from-black/30 via-black/10 to-transparent"
+      />
       <div className="md:hidden fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center items-center select-none pb-[env(safe-area-inset-bottom,0px)]">
-        <nav className={`pointer-events-auto relative grid ${hostProperty?.propertyRole === 'PROPERTY_MANAGER' || hostProperty?.isManager ? 'grid-cols-3' : 'grid-cols-4'} p-1 sm:p-1.5 h-[54px] sm:h-[56px] min-h-[54px] rounded-full border border-slate-200/90 shadow-[0_8px_30px_rgba(0,0,0,0.12)] bg-white/95 backdrop-blur-md gap-1 select-none w-[340px] sm:w-[370px] max-w-[calc(100vw-32px)] items-center`}>
+        <nav className={`pointer-events-auto relative grid ${hostProperty?.propertyRole === 'PROPERTY_MANAGER' || hostProperty?.isManager ? 'grid-cols-3' : 'grid-cols-4'} p-1 sm:p-1.5 h-[54px] sm:h-[56px] min-h-[54px] rounded-full border border-slate-200/90 shadow-[0_0_28px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.14)] bg-white/95 backdrop-blur-md gap-1 select-none w-[340px] sm:w-[370px] max-w-[calc(100vw-32px)] items-center`}>
           {/* Mobile Tab 1: Property (Hidden for Property Managers) */}
           {hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
           <button

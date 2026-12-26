@@ -1,4 +1,5 @@
 import React from 'react';
+import { WishlistHeartButton } from '../common/WishlistHeartButton';
 
 /**
  * Component-level Left Panel for Property Detail Page:
@@ -113,25 +114,13 @@ export function PropertyMediaSection({
             )}
           </div>
 
-          {/* Top-Right Heart Save Button (min 48x48px tap target) */}
+          {/* Top-Right Heart Save Button (offset below fixed mobile header, top-right on desktop) */}
           {onToggleSave && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSave();
-              }}
-              className="hidden sm:flex absolute top-3 right-3 z-20 w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-slate-900/80 hover:bg-slate-900 text-white items-center justify-center transition-all active:scale-90 cursor-pointer border border-white/20 shadow-lg"
-              title={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-              aria-label="Toggle wishlist"
-            >
-              <svg
-                className={`w-6 h-6 ${isSaved ? 'text-rose-500 fill-current' : 'text-white fill-none stroke-current stroke-[2.2]'}`}
-                viewBox="0 0 24 24"
-              >
-                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-              </svg>
-            </button>
+            <WishlistHeartButton
+              isSaved={isSaved}
+              onToggle={onToggleSave}
+              className="flex absolute top-[70px] right-3 sm:top-3 sm:right-3 z-20 w-12 h-12 min-w-[48px] min-h-[48px] sm:w-14 sm:h-14 sm:min-w-[56px] sm:min-h-[56px] rounded-full bg-slate-950/80 hover:bg-slate-950 border border-white/25 shadow-[0_2px_14px_rgba(0,0,0,0.35)]"
+            />
           )}
 
           {/* Photo Counter Badge (min 14px font, high contrast) */}

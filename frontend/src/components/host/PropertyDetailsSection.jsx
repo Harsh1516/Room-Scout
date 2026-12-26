@@ -4,6 +4,7 @@ import { staysAPI } from '../../services/api';
 import { getCollectedPaidAmount, isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
 import { isRoomMatchingCategory, isRoomOccupiedInMonth } from '../../utils/dateUtils';
 import { computeStayRating } from '../../utils/ratingUtils';
+import { resolveGenderPolicy } from '../../utils/genderUtils';
 
 function ManagerDialog({ manager, propertyName, saving, onSave, onDismiss }) {
   const dialogRef = useRef(null);
@@ -215,13 +216,7 @@ export function PropertyDetailsSection({
     : typeof hostProperty?.gender === 'string'
     ? hostProperty.gender
     : 'Both';
-  const genderType = (() => {
-    const trimmed = String(rawGender || '').trim();
-    if (!trimmed) return 'Male & Female';
-    const lower = trimmed.toLowerCase();
-    if (lower === 'both' || lower === 'unisex') return 'Male & Female';
-    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
-  })();
+  const genderType = resolveGenderPolicy(rawGender, { variant: 'short' }).label;
   const ratingStats = computeStayRating(hostProperty);
   const rating = ratingStats.formatted || 'New';
 
@@ -370,7 +365,7 @@ export function PropertyDetailsSection({
       {/* ── 1. Top Section (Fixed / Sticky Property Overview) ── */}
       <div className="sticky [@media(max-height:540px)]:relative [@media(max-height:540px)]:!top-auto top-[70px] sm:top-[88px] z-10 w-full pt-1 sm:pt-2 pb-6 px-4 flex flex-col items-center pointer-events-auto">
         <div className="w-full max-w-md sm:max-w-lg mx-auto">
-          <div className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-7 bg-white border border-black/[0.05] shadow-[0_12px_36px_-8px_rgba(0,0,0,0.06),0_2px_8px_-2px_rgba(0,0,0,0.03)] relative overflow-hidden">
+          <div className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-7 bg-white border border-black/[0.06] shadow-[0_14px_38px_-6px_rgba(0,0,0,0.20),0_4px_14px_-2px_rgba(0,0,0,0.12)] relative overflow-hidden">
             {/* Top ambient highlight */}
             <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
 
@@ -486,12 +481,13 @@ export function PropertyDetailsSection({
                 <button
                   type="button"
                   onClick={onEditDetails}
-                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
+                  className="relative overflow-hidden w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light" />
+                  <svg className="relative z-10 w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                   </svg>
-                  <span>Edit</span>
+                  <span className="relative z-10">Edit</span>
                 </button>
               ) : (
                 <button
@@ -581,7 +577,12 @@ export function PropertyDetailsSection({
       </div>
 
       {/* ── 2. Bottom Section: White Rounded Window (Rooms & Revenue Analysis) ── */}
-      <section className="relative z-20 w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-12px_36px_rgba(0,0,0,0.08),0_-4px_14px_rgba(0,0,0,0.04)] pt-6 sm:pt-8 pb-36 sm:pb-40 px-4 sm:px-6 lg:px-8 mt-2 min-h-screen">
+      <div className="relative z-20 w-full mt-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none relative w-full h-14 -mb-8 bg-gradient-to-t from-black/25 via-black/10 to-transparent z-0"
+        />
+        <section className="relative z-10 w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-10px_28px_rgba(0,0,0,0.18)] pt-6 sm:pt-8 pb-36 sm:pb-40 px-4 sm:px-6 lg:px-8 min-h-screen">
         {/* Section Header */}
         <div className="flex flex-col items-center justify-center mb-6 sm:mb-8 w-full text-center">
           <div className="w-10 h-1 bg-slate-300/80 rounded-full mb-3" />
@@ -594,176 +595,128 @@ export function PropertyDetailsSection({
           </span>
         </div>
 
-        {/* Analytics Content */}
-        <div className="w-full max-w-4xl mx-auto space-y-4 sm:space-y-5">
-          {/* Primary 3 KPI Cards: Total Rooms, Booked Rooms, Total Revenue */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
-            {/* Total Rooms */}
-            <div className="min-w-0 rounded-3xl p-3 sm:p-5 bg-[#F7F9FC] border border-slate-200/80 flex flex-col gap-2 sm:gap-3">
-              <div className="flex min-h-7 items-center justify-between gap-1">
-                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-normal sm:tracking-wider text-slate-500">Total Rooms</span>
-                <span className="size-7 sm:size-8 shrink-0 max-[380px]:hidden rounded-full bg-white border border-slate-200/70 flex items-center justify-center text-slate-700 shadow-2xs">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <path d="M9 3v18" />
-                  </svg>
-                </span>
-              </div>
-              <div>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 font-mono tracking-tight leading-none">
-                  {analytics.totalRooms}
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 font-medium">
-                  {analytics.totalBeds} total {analytics.totalBeds === 1 ? 'bed' : 'beds'} capacity
-                </p>
-              </div>
+        {/* Analytics Content (Clean Unboxed Layout) */}
+        <div className="w-full max-w-2xl mx-auto divide-y divide-slate-200/75">
+          {/* 1. Primary Metrics Strip */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4 py-4 sm:py-5 text-center sm:text-left">
+            <div className="min-w-0">
+              <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-slate-500 block">
+                Total Rooms
+              </span>
+              <p className="text-[24px] sm:text-[28px] font-bold text-slate-900 font-mono tracking-tight leading-tight mt-1">
+                {analytics.totalRooms}
+              </p>
+              <span className="text-[13px] sm:text-sm text-slate-500 font-medium">
+                {analytics.totalBeds} {analytics.totalBeds === 1 ? 'bed' : 'beds'}
+              </span>
             </div>
 
-            {/* Booked Rooms */}
-            <div className="min-w-0 rounded-3xl p-3 sm:p-5 bg-[#F4FBF7] border border-emerald-200/80 flex flex-col gap-2 sm:gap-3">
-              <div className="flex min-h-7 items-center justify-between gap-1">
-                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-normal sm:tracking-wider text-emerald-700">Booked Rooms</span>
-                <span className="size-7 sm:size-8 shrink-0 max-[380px]:hidden rounded-full bg-white border border-emerald-200/70 flex items-center justify-center text-emerald-600 shadow-2xs">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </span>
-              </div>
-              <div>
-                <div className="flex items-baseline gap-2">
-                  <p className="text-2xl sm:text-3xl font-bold text-emerald-800 font-mono tracking-tight leading-none">
-                    {analytics.bookedRooms}
-                  </p>
-                  <span className="text-xs font-semibold text-emerald-600">
-                    / {analytics.totalRooms}
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-emerald-700/80 mt-1.5 font-medium">
-                  {analytics.availableRooms} {analytics.availableRooms === 1 ? 'room' : 'rooms'} available
-                </p>
-              </div>
+            <div className="min-w-0 border-x border-slate-200/70 px-2 sm:px-4">
+              <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-emerald-700 block">
+                Booked
+              </span>
+              <p className="text-[24px] sm:text-[28px] font-bold text-emerald-700 font-mono tracking-tight leading-tight mt-1">
+                {analytics.bookedRooms}
+                <span className="text-sm font-semibold text-slate-400">/{analytics.totalRooms}</span>
+              </p>
+              <span className="text-[13px] sm:text-sm text-emerald-700/85 font-medium">
+                {analytics.availableRooms} free
+              </span>
             </div>
 
-            {/* Total Revenue */}
-            <div className="col-span-2 sm:col-span-1 rounded-3xl p-4 sm:p-5 bg-[#111827] text-white border border-slate-800 flex flex-col justify-between gap-3 shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Total Revenue</span>
-                <span className="w-8 h-8 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-emerald-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                  </svg>
-                </span>
-              </div>
-              <div>
-                <p className="text-2xl sm:text-3xl font-bold text-white font-mono tracking-tight leading-none">
-                  ₹{analytics.totalRevenue.toLocaleString('en-IN')}
-                </p>
-                <p className="text-xs text-slate-400 mt-1.5 font-medium">
-                  Across {analytics.totalBookingsCount} verified {analytics.totalBookingsCount === 1 ? 'payment' : 'payments'}
-                </p>
-              </div>
+            <div className="min-w-0 sm:pl-2">
+              <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-slate-500 block">
+                Revenue
+              </span>
+              <p className="text-[22px] sm:text-[28px] font-bold text-slate-900 font-mono tracking-tight leading-tight mt-1 truncate">
+                ₹{analytics.totalRevenue.toLocaleString('en-IN')}
+              </p>
+              <span className="text-[13px] sm:text-sm text-slate-500 font-medium">
+                {analytics.totalBookingsCount} paid
+              </span>
             </div>
           </div>
 
-          {/* Room Occupancy & Revenue Split Breakdown */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            {/* Occupancy Progress Card */}
-            <div className="rounded-3xl p-4 sm:p-5 bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Room Occupancy</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Active occupied vs available inventory</p>
-                </div>
-                <span className="text-lg font-bold font-mono text-slate-900">{analytics.occupancyPct}%</span>
-              </div>
-              <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                  style={{ width: `${Math.min(100, Math.max(0, analytics.occupancyPct))}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Booked: {analytics.bookedRooms}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Vacant: {analytics.availableRooms}
-                </span>
-              </div>
+          {/* 2. Occupancy Progress */}
+          <div className="py-4 sm:py-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[16px] sm:text-[17px] font-bold text-slate-900">Room Occupancy</span>
+              <span className="text-[15px] sm:text-base font-mono font-bold text-slate-900">{analytics.occupancyPct}%</span>
             </div>
-
-            {/* Revenue Channel Split Card */}
-            <div className="rounded-3xl p-4 sm:p-5 bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Revenue Breakdown</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Online Direct UPI vs Offline Counter</p>
-                </div>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-                  {analytics.onlineCount + analytics.offlineCount} txns
-                </span>
-              </div>
-              <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
-                {analytics.totalRevenue > 0 ? (
-                  <>
-                    <div
-                      className="h-full bg-indigo-600 transition-all duration-500"
-                      style={{ width: `${analytics.onlineShare}%` }}
-                    />
-                    <div
-                      className="h-full bg-teal-500 transition-all duration-500"
-                      style={{ width: `${analytics.offlineShare}%` }}
-                    />
-                  </>
-                ) : (
-                  <div className="h-full w-full bg-slate-200" />
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 px-3 py-2">
-                  <span className="text-indigo-700 font-semibold block">Online ({analytics.onlineCount})</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">
-                    ₹{analytics.onlineRevenue.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <div className="rounded-2xl bg-teal-50/70 border border-teal-100 px-3 py-2">
-                  <span className="text-teal-700 font-semibold block">Offline ({analytics.offlineCount})</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">
-                    ₹{analytics.offlineRevenue.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
+            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, analytics.occupancyPct))}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[13px] sm:text-sm font-medium text-slate-500">
+              <span>Booked: <strong className="text-slate-800">{analytics.bookedRooms}</strong></span>
+              <span>Vacant: <strong className="text-slate-800">{analytics.availableRooms}</strong></span>
             </div>
           </div>
 
-          {/* Room Categories Summary (if configured) */}
+          {/* 3. Revenue Breakdown */}
+          <div className="py-4 sm:py-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[16px] sm:text-[17px] font-bold text-slate-900">Revenue Breakdown</span>
+              <span className="text-[14px] sm:text-[15px] font-semibold text-slate-500">
+                {analytics.onlineCount + analytics.offlineCount} txns
+              </span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+              {analytics.totalRevenue > 0 ? (
+                <>
+                  <div
+                    className="h-full bg-indigo-600 transition-all duration-500"
+                    style={{ width: `${analytics.onlineShare}%` }}
+                  />
+                  <div
+                    className="h-full bg-teal-500 transition-all duration-500"
+                    style={{ width: `${analytics.offlineShare}%` }}
+                  />
+                </>
+              ) : (
+                <div className="h-full w-full bg-slate-200" />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[13px] sm:text-sm font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
+                Online ({analytics.onlineCount}): <strong className="font-mono text-slate-900">₹{analytics.onlineRevenue.toLocaleString('en-IN')}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+                Offline ({analytics.offlineCount}): <strong className="font-mono text-slate-900">₹{analytics.offlineRevenue.toLocaleString('en-IN')}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* 4. Room Categories Summary (Unboxed rows) */}
           {analytics.categoryBreakdown.length > 0 && (
-            <div className="rounded-3xl p-4 sm:p-5 bg-[#F8FAFC] border border-slate-200/80">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-slate-900">Room Categories</h3>
-                <span className="text-xs font-medium text-slate-500">
+            <div className="py-4 sm:py-5 space-y-2">
+              <div className="flex items-center justify-between pb-1">
+                <span className="text-[16px] sm:text-[17px] font-bold text-slate-900">Room Categories</span>
+                <span className="text-[13px] sm:text-sm font-medium text-slate-500">
                   {analytics.categoryBreakdown.length} {analytics.categoryBreakdown.length === 1 ? 'category' : 'categories'}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="divide-y divide-slate-100">
                 {analytics.categoryBreakdown.map((cat) => (
                   <div
                     key={cat.name}
-                    className="flex items-center justify-between rounded-2xl bg-white border border-slate-200/70 px-3.5 py-2.5"
+                    className="flex items-center justify-between py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">{cat.name}</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[15px] sm:text-base font-semibold text-slate-900 truncate">{cat.name}</p>
+                      <p className="text-[13px] sm:text-sm text-slate-500 mt-0.5">
                         {cat.booked} booked &bull; {Math.max(0, cat.total - cat.booked)} free
                       </p>
                     </div>
                     <div className="text-right shrink-0 ml-3">
-                      <span className="text-xs font-mono font-bold text-slate-800 block">
+                      <span className="text-[15px] sm:text-base font-mono font-bold text-slate-900 block">
                         ₹{cat.price.toLocaleString('en-IN')}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-medium">
+                      <span className="text-[13px] sm:text-sm text-slate-500 font-medium">
                         {cat.total} {cat.total === 1 ? 'room' : 'rooms'}
                       </span>
                     </div>
@@ -773,27 +726,28 @@ export function PropertyDetailsSection({
             </div>
           )}
 
-          {/* Quick Actions to Manage Rooms or View Paid Records */}
+          {/* 5. Quick Actions */}
           {typeof onSwitchTab === 'function' && (
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-2 gap-3 pt-5">
               <button
                 type="button"
                 onClick={() => onSwitchTab('room')}
-                className="w-full py-3 px-4 rounded-2xl bg-[#F4F6F9] hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95"
+                className="w-full py-3.5 px-4 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-sm sm:text-[15px] font-semibold transition-all cursor-pointer active:scale-95"
               >
                 Manage Rooms
               </button>
               <button
                 type="button"
                 onClick={() => onSwitchTab('paid')}
-                className="w-full py-3 px-4 rounded-2xl bg-[#1f1b16] hover:bg-black text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95"
+                className="w-full py-3.5 px-4 rounded-full bg-[#1f1b16] hover:bg-black text-white text-sm sm:text-[15px] font-semibold transition-all cursor-pointer active:scale-95"
               >
                 View Paid Records
               </button>
             </div>
           )}
         </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

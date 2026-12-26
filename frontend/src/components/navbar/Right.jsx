@@ -301,9 +301,10 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
             <line x1="7" y1="7" x2="17" y2="17" />
           </svg>
         ) : (
-          <svg className="w-8 h-8 sm:w-[34px] sm:h-[34px] text-slate-700 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="3.5" y1="8.5" x2="20.5" y2="8.5" />
-            <line x1="3.5" y1="15.5" x2="20.5" y2="15.5" />
+          <svg className="w-8 h-8 sm:w-[34px] sm:h-[34px] text-slate-700 stroke-[2.6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="4" y1="6.5" x2="20" y2="6.5" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17.5" x2="20" y2="17.5" />
           </svg>
         )}
  </button>

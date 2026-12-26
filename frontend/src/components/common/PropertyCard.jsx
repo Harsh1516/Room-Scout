@@ -3,6 +3,7 @@ import { useWishlist } from '../../context/WishlistContext';
 import { getStayPricing } from '../../utils/priceUtils';
 import { getOptimizedImageUrl } from '../../utils/imageOptimizer';
 import { computeStayRating } from '../../utils/ratingUtils';
+import { resolveGenderPolicy } from '../../utils/genderUtils';
 
 /**
  * PropertyCard Component
@@ -27,34 +28,9 @@ export const PropertyCard = memo(function PropertyCard({
  const pricing = getStayPricing(stay);
 
  // Resolve Gender policy / preference
-  const rawGender = stay.genderType || stay.gender || stay.targetGender || '';
-  const normalizedGender = String(rawGender).toLowerCase().trim();
-
-  let genderLabel = 'Both (Boys & Girls)';
-  let genderCategory = 'both';
-
-  if (['boys', 'male', 'boy', 'men'].includes(normalizedGender)) {
-    genderLabel = 'Boys Only';
-    genderCategory = 'boys';
-  } else if (['girls', 'female', 'girl', 'women'].includes(normalizedGender)) {
-    genderLabel = 'Girls Only';
-    genderCategory = 'girls';
-  } else if (['family', 'families'].includes(normalizedGender)) {
-    genderLabel = 'Family';
-    genderCategory = 'family';
-  } else if (['both', 'unisex', 'co-ed', 'coed', 'all'].includes(normalizedGender)) {
-    genderLabel = 'Both (Boys & Girls)';
-    genderCategory = 'both';
-  } else if (rawGender) {
-    genderLabel = rawGender;
-    genderCategory = 'custom';
-  } else if (stay.title && /bachelor|boys/i.test(stay.title)) {
-    genderLabel = 'Boys Only';
-    genderCategory = 'boys';
-  } else if (stay.title && /girls|female/i.test(stay.title)) {
-    genderLabel = 'Girls Only';
-    genderCategory = 'girls';
-  }
+  const { category: genderCategory, label: genderLabel } = resolveGenderPolicy(stay, {
+    useTitleFallback: true,
+  });
 
  const propertyType = stay.type || stay.propertyType || stay.category || 'PG';
 
@@ -144,13 +120,13 @@ export const PropertyCard = memo(function PropertyCard({
             </span>
             <span className="text-slate-300 text-[10px] sm:text-xs select-none">•</span>
             <span className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[13px] font-semibold text-slate-700">
-              {genderCategory === 'boys' ? (
+              {genderCategory === 'male' ? (
                 <svg className="w-3.5 h-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="10" cy="14" r="5" />
                   <line x1="19" y1="5" x2="13.6" y2="10.4" />
                   <polyline points="15 5 19 5 19 9" />
                 </svg>
-              ) : genderCategory === 'girls' ? (
+              ) : genderCategory === 'female' ? (
                 <svg className="w-3.5 h-3.5 text-pink-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="9" r="5" />
                   <line x1="12" y1="14" x2="12" y2="21" />

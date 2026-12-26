@@ -4,6 +4,7 @@ import { haptic } from '../utils/haptics';
 import { bookingsAPI } from '../services/api';
 import { getSocket } from '../services/socket';
 import { computeStayRating } from '../utils/ratingUtils';
+import { resolveGenderPolicy } from '../utils/genderUtils';
 import {
   getUpcoming12Months,
   getUpcoming30Days,
@@ -434,16 +435,7 @@ export function useStayShowcase({
   }, [currentStay, getRoomTypeAvailability]);
 
   // Gender label computation
-  const genderLabel = useMemo(() => {
-    const raw = currentStay?.genderType || currentStay?.gender || currentStay?.targetGender || '';
-    if (!raw) return 'Male & Female';
-    const l = raw.toLowerCase().trim();
-    if (l === 'girls' || l === 'female') return 'Female only';
-    if (l === 'boys' || l === 'male') return 'Male only';
-    if (l === 'both' || l === 'unisex') return 'Male & Female';
-    if (l === 'family') return 'Family';
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  }, [currentStay]);
+  const genderLabel = useMemo(() => resolveGenderPolicy(currentStay).label, [currentStay]);
 
   // Host Name computation: "Host - Host Name (in camel case only)"
   const hostDisplayName = useMemo(() => {

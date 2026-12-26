@@ -538,7 +538,7 @@ export const createStay = async (req, res, next) => {
       title: title.trim(),
       type: type || 'PG',
       foodIncluded:
-        ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase())
+        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(type || 'PG').trim().toLowerCase())
           ? Boolean(foodIncluded)
           : false,
       foodPlans:
@@ -551,7 +551,7 @@ export const createStay = async (req, res, next) => {
               .filter((fp) => fp.times && fp.price > 0)
           : [],
       foodMenuPhoto:
-        ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && foodMenuPhoto
+        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && foodMenuPhoto
           ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus')
           : '',
       location: location.trim(),

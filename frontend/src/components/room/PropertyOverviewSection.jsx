@@ -4,6 +4,7 @@ import { InstantDialog } from '../common/InstantDialog';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
 import { normalizeReviewStarRating } from '../../utils/ratingUtils';
+import { resolveGenderPolicy } from '../../utils/genderUtils';
 
 /**
  * Component-level Center/Mid Panel for Property Detail Page:
@@ -221,17 +222,20 @@ export function PropertyOverviewSection({
               {(stay?.type || stay?.category) && stay?.genderType && (
                 <span className="text-slate-300 font-bold select-none">•</span>
               )}
-              {stay?.genderType && (
-                <span className={`text-[15px] sm:text-base font-bold select-none ${
-                  /boys|male/i.test(stay.genderType)
-                    ? 'text-blue-600'
-                    : /girls|female/i.test(stay.genderType)
-                    ? 'text-rose-600'
-                    : 'text-emerald-700'
-                }`}>
-                  {stay.genderType}
-                </span>
-              )}
+              {stay?.genderType && (() => {
+                const { category, label } = resolveGenderPolicy(stay.genderType);
+                return (
+                  <span className={`text-[15px] sm:text-base font-bold select-none ${
+                    category === 'male'
+                      ? 'text-blue-600'
+                      : category === 'female'
+                      ? 'text-rose-600'
+                      : 'text-emerald-700'
+                  }`}>
+                    {label}
+                  </span>
+                );
+              })()}
             </div>
           )}
 
@@ -592,25 +596,27 @@ function PropertyChecks({
   const close = () => setActiveModalTab(null);
   const isRules = activeModalTab === 'rules';
   const isFood = activeModalTab === 'food';
-  const title = isFood ? 'Food Pricing & Menu' : (isRules ? 'Rules' : 'Facilities');
+  const title = isFood ? (foodPlans.length > 0 ? 'Food Pricing & Menu' : 'Food Menu') : (isRules ? 'Rules' : 'Facilities');
   const items = isRules ? rules : facilities;
   const hasFoodDetails = Boolean(foodIncluded) && (foodPlans.length > 0 || Boolean(foodMenuPhoto));
 
   return (
     <>
-      <div className="flex items-center gap-2 sm:gap-2.5 pt-1 flex-wrap">
+      <div className="flex items-center gap-3 sm:gap-3.5 pt-2.5 flex-wrap">
         {hasFoodDetails && (
           <button
             type="button"
             aria-haspopup="dialog"
             onClick={() => setActiveModalTab('food')}
-            className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-200 hover:border-emerald-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+            className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
           >
-            <span className="button-flash-sweep pointer-events-none" />
+            <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
+              <span className="button-flash-sweep pointer-events-none" />
+            </span>
             <Utensils className="w-4 h-4 text-emerald-600 shrink-0 relative z-10" />
             <span className="relative z-10">Food</span>
             {foodPlans.length > 0 && (
-              <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors duration-200 inline-flex items-center justify-center">
+              <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
                 {foodPlans.length}
               </span>
             )}
@@ -621,17 +627,19 @@ function PropertyChecks({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('facilities')}
-          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
         >
           {/* Premium flash type sweep line passing from left to right */}
-          <span className="button-flash-sweep pointer-events-none" />
+          <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
+            <span className="button-flash-sweep pointer-events-none" />
+          </span>
 
           <svg className="w-4 h-4 text-emerald-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="m9 12 2 2 4-4" />
           </svg>
           <span className="relative z-10">Facilities</span>
-          <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
+          <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
             {facilities.length}
           </span>
         </button>
@@ -640,10 +648,12 @@ function PropertyChecks({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('rules')}
-          className="group relative overflow-hidden inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200/90 hover:border-slate-300 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-indigo-50/60 text-slate-900 border border-indigo-600/80 hover:border-indigo-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
         >
           {/* Premium flash type sweep line passing from left to right */}
-          <span className="button-flash-sweep pointer-events-none" />
+          <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
+            <span className="button-flash-sweep pointer-events-none" />
+          </span>
 
           <svg className="w-4 h-4 text-indigo-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -652,7 +662,7 @@ function PropertyChecks({
             <line x1="16" y1="17" x2="8" y2="17" />
           </svg>
           <span className="relative z-10">Rules</span>
-          <span className="relative z-10 text-[11px] sm:text-xs font-bold min-w-[20px] h-[20px] px-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 transition-colors duration-200 inline-flex items-center justify-center">
+          <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
             {rules.length}
           </span>
         </button>
@@ -699,7 +709,7 @@ function PropertyChecks({
                         <img
                           src={foodMenuPhoto}
                           alt="Food Menu"
-                          className="w-full max-h-64 object-contain bg-slate-50"
+                          className={`w-full ${foodPlans.length > 0 ? 'max-h-64' : 'max-h-[65vh]'} object-contain bg-slate-50`}
                         />
                       </a>
                     </div>

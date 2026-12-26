@@ -703,7 +703,7 @@ export const createHost = async (req, res, next) => {
       type: resolvedType,
       genderType: resolvedGender,
       foodIncluded:
-        ['pg', 'independent room'].includes(String(resolvedType || '').trim().toLowerCase())
+        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(resolvedType || '').trim().toLowerCase())
           ? (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
           : false,
       foodPlans:
@@ -719,7 +719,7 @@ export const createHost = async (req, res, next) => {
               : (existingStay?.foodPlans || []))
           : [],
       foodMenuPhoto:
-        ['pg', 'independent room'].includes(String(resolvedType || '').trim().toLowerCase()) &&
+        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(resolvedType || '').trim().toLowerCase()) &&
         (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
           ? (foodMenuPhoto !== undefined
               ? (foodMenuPhoto ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus') : '')

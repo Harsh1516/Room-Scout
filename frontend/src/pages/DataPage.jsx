@@ -7,6 +7,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { Left } from '../components/navbar/Left';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
 import { computeStayRating } from '../utils/ratingUtils';
+import { resolveGenderPolicy } from '../utils/genderUtils';
 
 // Helper: Safely extract clean numeric price
 const parseNumericPrice = (val) => {
@@ -459,9 +460,7 @@ export function DataPage({ onStayClick, onBookClick }) {
                             </span>
                             {(stay.genderType || stay.gender) && (
                               <span className="text-[11.5px] text-stone-500">
-                                {['both', 'unisex'].includes(String(stay.genderType || stay.gender).toLowerCase().trim())
-                                  ? 'Male & Female'
-                                  : (stay.genderType || stay.gender)}
+                                {resolveGenderPolicy(stay.genderType || stay.gender, { variant: 'short' }).label}
                               </span>
                             )}
                           </div>

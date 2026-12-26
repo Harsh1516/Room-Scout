@@ -3,6 +3,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { staysAPI } from '../services/api';
 import { getOptimizedImageUrl } from '../utils/imageOptimizer';
 import { computeStayRating, normalizeReviewStarRating } from '../utils/ratingUtils';
+import { resolveGenderPolicy } from '../utils/genderUtils';
 
 export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  const { isInWishlist, toggleWishlist } = useWishlist();
@@ -318,7 +319,7 @@ export function PropertyModal({ stay, isOpen, onClose, onBookClick }) {
  <div className="col-span-2 sm:col-span-1">
  <span className="text-slate-400 font-medium block text-[10px] ">Gender Policy</span>
  <span className="text-sm font-medium text-cyan-600 mt-0.5 block">
- {['both', 'unisex', ''].includes(String(stay.genderType || '').toLowerCase().trim()) ? 'Male & Female' : stay.genderType}
+ {resolveGenderPolicy(stay.genderType, { variant: 'short' }).label}
  </span>
  </div>
  </div>

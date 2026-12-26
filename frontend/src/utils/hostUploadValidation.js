@@ -43,23 +43,27 @@ export const getHostStepError = (stepNumber, formData) => {
     }
 
     const normPropType = String(formData?.propertyType || '').trim().toLowerCase();
-    if (['pg', 'independent room'].includes(normPropType) && Boolean(formData?.foodIncluded)) {
+    const isMealPlanType = ['pg', 'independent room'].includes(normPropType);
+    const isMenuOnlyType = ['hotel', 'homestay'].includes(normPropType);
+    if ((isMealPlanType || isMenuOnlyType) && Boolean(formData?.foodIncluded)) {
       if (!String(formData?.foodMenuPhoto || '').trim()) {
         return {
           field: 'foodMenuPhoto',
-          message: 'Please upload a menu photo when Food Included is set to Yes.',
+          message: `Please upload a menu photo when ${isMenuOnlyType ? 'Food Available' : 'Food Included'} is set to Yes.`,
           summary: 'Upload food menu photo',
         };
       }
-      const validFoodPlans = (Array.isArray(formData?.foodPlans) ? formData.foodPlans : []).filter(
-        (fp) => fp && String(fp.times || '').trim() && Number(String(fp.price || 0).replace(/[^0-9]/g, '')) > 0
-      );
-      if (validFoodPlans.length === 0) {
-        return {
-          field: 'foodPlans',
-          message: 'Please enter at least one meal pricing detail (times and price).',
-          summary: 'Enter meal pricing detail',
-        };
+      if (isMealPlanType) {
+        const validFoodPlans = (Array.isArray(formData?.foodPlans) ? formData.foodPlans : []).filter(
+          (fp) => fp && String(fp.times || '').trim() && Number(String(fp.price || 0).replace(/[^0-9]/g, '')) > 0
+        );
+        if (validFoodPlans.length === 0) {
+          return {
+            field: 'foodPlans',
+            message: 'Please enter at least one meal pricing detail (times and price).',
+            summary: 'Enter meal pricing detail',
+          };
+        }
       }
     }
     return null;

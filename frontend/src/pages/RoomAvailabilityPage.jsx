@@ -946,7 +946,7 @@ function UserGuestDetails({ ref, showInline, onSubmit, ...guestProps }) {
           type="button"
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
-          className="relative overflow-hidden w-auto inline-flex items-center justify-between gap-4 sm:gap-5 bg-white hover:bg-zinc-50 active:bg-zinc-100 rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_14px_34px_rgba(0,0,0,0.22)] border-2 border-slate-200/85 ring-2 ring-white/60 hover:border-slate-300 cursor-pointer active:scale-[0.98] touch-manipulation transition-colors group select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="relative overflow-hidden w-auto inline-flex items-center justify-between gap-4 sm:gap-5 bg-white hover:bg-zinc-50 active:bg-zinc-100 rounded-full pl-5 pr-1.5 py-1.5 sm:pl-6 sm:pr-2 sm:py-2 shadow-[0_0_28px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.14)] border-2 border-slate-200/85 ring-2 ring-white/60 hover:border-slate-300 cursor-pointer active:scale-[0.98] touch-manipulation transition-colors group select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
         >
           {/* Left-to-right flash sweep */}
           <span aria-hidden="true" className="button-flash-sweep pointer-events-none" />

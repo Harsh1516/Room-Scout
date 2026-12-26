@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { HostRoomsDropdown } from './HostRoomsDropdown';
 import { DotGridWaveLoader } from '../common/DotGridWaveLoader';
+import { resolveGenderPolicy } from '../../utils/genderUtils';
 
 export const AdminHostRow = React.memo(function AdminHostRow({
  host,
@@ -69,7 +70,7 @@ export const AdminHostRow = React.memo(function AdminHostRow({
             </div>
             <div className="flex items-center gap-1.5 mt-1">
               <span className="px-2 py-0.5 rounded-md bg-[#f7f4ee] border border-stone-200/80 text-[11px] font-medium text-stone-700 shrink-0">
-                {host.propertyType || '—'}{host.genderType ? ` · ${host.genderType}` : ''}
+                {host.propertyType || '—'}{host.genderType ? ` · ${resolveGenderPolicy(host.genderType, { variant: 'short' }).label}` : ''}
               </span>
             </div>
             <div className="text-[11px] text-stone-500 truncate mt-1" title={host.location}>

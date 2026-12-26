@@ -171,7 +171,7 @@ function ScrollSectionCard({ sectionKey, children, title }) {
       <div id={`${theme.id}-anchor`} aria-hidden="true" />
       <section
         id={theme.id}
-        className={`scroll-mt-24 relative ${!isFirst ? '-mt-8 sm:-mt-10' : ''} min-h-dvh flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-4px_12px_rgba(15,23,42,0.1)] md:shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] md:transition-colors ${theme.zClass} ${theme.shell}`}
+        className={`scroll-mt-24 relative ${!isFirst ? '-mt-8 sm:-mt-10' : ''} min-h-svh flex flex-col w-full rounded-t-[2.5rem] sm:rounded-t-[3rem] rounded-b-none border-t-2 border-x-0 border-b-0 shadow-[0_-4px_12px_rgba(15,23,42,0.1)] md:shadow-[0_-18px_38px_-6px_rgba(15,23,42,0.24)] md:transition-colors ${theme.zClass} ${theme.shell}`}
       >
         <div className={`shrink-0 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 ${isFirst ? 'pt-20 sm:pt-24' : 'pt-3.5'} pb-1 flex flex-col items-center justify-center gap-2.5`}>
           <span aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300/90" />
@@ -579,8 +579,63 @@ export function HostUploadPage() {
     showToast,
   });
 
+  // Prevent browser/mobile-keypad auto-scrolling on input focus or viewport resize;
+  // user touch/wheel gestures immediately disarm the lock so host scrolling is never blocked.
+  useEffect(() => {
+    let lockUntil = 0;
+    let lockedY = window.scrollY;
+    let userGestureActive = false;
+    let gestureTimer = null;
+
+    const disarm = () => {
+      lockUntil = 0;
+      userGestureActive = true;
+      clearTimeout(gestureTimer);
+      gestureTimer = setTimeout(() => {
+        userGestureActive = false;
+      }, 250);
+    };
+
+    const armLock = () => {
+      if (userGestureActive) return;
+      lockedY = window.scrollY;
+      lockUntil = performance.now() + 650;
+    };
+
+    const handleFocusIn = (e) => {
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        lockedY = window.scrollY;
+        lockUntil = performance.now() + 650;
+      }
+    };
+
+    const handleScroll = () => {
+      if (!userGestureActive && performance.now() < lockUntil && Math.abs(window.scrollY - lockedY) > 1) {
+        window.scrollTo({ top: lockedY, behavior: 'instant' });
+      }
+    };
+
+    window.addEventListener('touchstart', disarm, { passive: true });
+    window.addEventListener('touchmove', disarm, { passive: true });
+    window.addEventListener('wheel', disarm, { passive: true });
+    document.addEventListener('focusin', handleFocusIn, true);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', armLock, { passive: true });
+
+    return () => {
+      clearTimeout(gestureTimer);
+      window.removeEventListener('touchstart', disarm);
+      window.removeEventListener('touchmove', disarm);
+      window.removeEventListener('wheel', disarm);
+      document.removeEventListener('focusin', handleFocusIn, true);
+      window.removeEventListener('scroll', handleScroll);
+      vv?.removeEventListener('resize', armLock);
+    };
+  }, []);
+
   return (
-    <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-screen flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
+    <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-svh [overflow-anchor:none] flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
 
       {/* ── Top Header Navigation Bar (Floating Liquid Glass Islands matching Host Dashboard / Pic 2) ── */}
       <header className="relative w-full pointer-events-none select-none z-50 font-body-md antialiased h-0 overflow-visible">

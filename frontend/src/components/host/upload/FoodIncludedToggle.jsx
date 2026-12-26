@@ -2,7 +2,8 @@ import { motion } from 'framer-motion';
 import { Utensils, UtensilsCrossed, Plus, X, ImagePlus } from 'lucide-react';
 import { compressImage, getImageSize, formatMemorySize } from '../../../utils/imageUtils';
 
-const ELIGIBLE_TYPES = new Set(['pg', 'independent room']);
+const MEAL_PLAN_TYPES = new Set(['pg', 'independent room']);
+const MENU_ONLY_TYPES = new Set(['hotel', 'homestay']);
 
 const FOOD_OPTIONS = [
   { label: 'No', value: false, icon: UtensilsCrossed },
@@ -23,7 +24,9 @@ export function FoodIncludedToggle({
   onFoodMenuPhotoChange,
 }) {
   const normType = String(propertyType || '').trim().toLowerCase();
-  if (!ELIGIBLE_TYPES.has(normType)) {
+  const isMealPlanType = MEAL_PLAN_TYPES.has(normType);
+  const isMenuOnlyType = MENU_ONLY_TYPES.has(normType);
+  if (!isMealPlanType && !isMenuOnlyType) {
     return null;
   }
 
@@ -46,6 +49,11 @@ export function FoodIncludedToggle({
     if (!val) {
       clearFoodError('foodMenuPhoto');
       clearFoodError('foodPlans');
+    } else if (isMenuOnlyType) {
+      clearFoodError('foodPlans');
+      if (Array.isArray(foodPlans) && foodPlans.length > 0) {
+        onFoodPlansChange?.([]);
+      }
     } else if (!Array.isArray(foodPlans) || foodPlans.length === 0) {
       onFoodPlansChange?.([{ times: '3 Time', price: '' }]);
     }
@@ -97,7 +105,7 @@ export function FoodIncludedToggle({
       <div className="flex items-end gap-3">
         <div className="flex-1 min-w-0 space-y-2">
           <label className="block text-xs sm:text-sm md:text-[11px] font-bold uppercase tracking-wider max-md:text-slate-800 md:text-slate-700">
-            Food Included
+            {isMenuOnlyType ? 'Food Available' : 'Food Included'}
           </label>
 
           <div
@@ -226,7 +234,11 @@ export function FoodIncludedToggle({
         )}
       </div>
 
-      {Boolean(foodIncluded) && (
+      {Boolean(foodIncluded) && isMenuOnlyType && fieldErrors?.foodMenuPhoto && (
+        <p className="text-xs text-rose-500 font-medium">{fieldErrors.foodMenuPhoto}</p>
+      )}
+
+      {Boolean(foodIncluded) && !isMenuOnlyType && (
         <div data-host-field="foodPlans" tabIndex={-1} className="space-y-2 pt-1 outline-none">
           {fieldErrors?.foodMenuPhoto && (
             <p className="text-xs text-rose-500 font-medium">{fieldErrors.foodMenuPhoto}</p>
