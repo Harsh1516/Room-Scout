@@ -9,6 +9,8 @@ export function HeroSection() {
   const navigate = useNavigate();
 
   const lastFetchAtRef = useRef(0);
+  const loadStatsRef = useRef(null);
+  const isFetchingStatsRef = useRef(false);
   const pillRef = useRef(null);
   const residentRef = useRef(null);
   const stayRef = useRef(null);
@@ -53,55 +55,78 @@ export function HeroSection() {
       if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 30 * 1000) {
         return;
       }
-
-      try {
-        const res = await staysAPI.getPublicStats();
-        if (res && res.success && mounted) {
-          const totalStays = Number(res.totalStays ?? 0);
-          const onlineUsersBooked = Number(res.onlineUsersBooked ?? 0);
-          const typeCounts = res.typeCounts && typeof res.typeCounts === 'object' ? res.typeCounts : null;
-          lastFetchAtRef.current = Date.now();
-          setStats({
-            staysCount: totalStays,
-            onlineUsersBooked,
-            loading: false,
-          });
-          try {
-            sessionStorage.setItem(
-              'stayin_public_stats_cache',
-              JSON.stringify({ totalStays, onlineUsersBooked, typeCounts })
-            );
-          } catch { /* ignore */ }
-          return;
-        }
-      } catch (err) {
-        console.warn('Could not load public stats, falling back to stays list:', err);
+      if (isFetchingStatsRef.current) {
+        return;
       }
 
-      // Graceful fallback: fetch stays directly from stays API if public stats route is ever unavailable
+      isFetchingStatsRef.current = true;
       try {
-        const staysData = await staysAPI.getStays({ summary: 'true' });
-        const list = Array.isArray(staysData)
-          ? staysData
-          : Array.isArray(staysData?.stays)
-          ? staysData.stays
-          : [];
-        if (mounted) {
-          lastFetchAtRef.current = Date.now();
-          setStats((prev) => ({
-            staysCount: list.length,
-            onlineUsersBooked: prev.onlineUsersBooked ?? 0,
-            loading: false,
-          }));
+        try {
+          const res = await staysAPI.getPublicStats();
+          if (res && res.success && mounted) {
+            const totalStays = Number(res.totalStays ?? 0);
+            const onlineUsersBooked = Number(res.onlineUsersBooked ?? 0);
+            const typeCounts = res.typeCounts && typeof res.typeCounts === 'object' ? res.typeCounts : null;
+            lastFetchAtRef.current = Date.now();
+            setStats((prev) => {
+              const wasMissing =
+                typeof prev.staysCount !== 'number' || typeof prev.onlineUsersBooked !== 'number';
+              if (wasMissing) {
+                setTimeout(() => window.dispatchEvent(new CustomEvent('stayhub_rooms_updated')), 0);
+              }
+              return {
+                staysCount: totalStays,
+                onlineUsersBooked,
+                loading: false,
+              };
+            });
+            try {
+              sessionStorage.setItem(
+                'stayin_public_stats_cache',
+                JSON.stringify({ totalStays, onlineUsersBooked, typeCounts })
+              );
+            } catch { /* ignore */ }
+            return;
+          }
+        } catch (err) {
+          console.warn('Could not load public stats, falling back to stays list:', err);
         }
-      } catch (fallbackErr) {
-        console.warn('Fallback stays load error:', fallbackErr);
-        if (!isBackground && mounted) {
-          setStats((prev) => ({ ...prev, loading: false }));
+
+        // Graceful fallback: fetch stays directly from stays API if public stats route is ever unavailable
+        try {
+          const staysData = await staysAPI.getStays({ summary: 'true' });
+          const list = Array.isArray(staysData)
+            ? staysData
+            : Array.isArray(staysData?.stays)
+            ? staysData.stays
+            : [];
+          if (mounted) {
+            lastFetchAtRef.current = Date.now();
+            setStats((prev) => {
+              const wasMissing =
+                typeof prev.staysCount !== 'number' || typeof prev.onlineUsersBooked !== 'number';
+              if (wasMissing) {
+                setTimeout(() => window.dispatchEvent(new CustomEvent('stayhub_rooms_updated')), 0);
+              }
+              return {
+                staysCount: list.length,
+                onlineUsersBooked: prev.onlineUsersBooked ?? 0,
+                loading: false,
+              };
+            });
+          }
+        } catch (fallbackErr) {
+          console.warn('Fallback stays load error:', fallbackErr);
+          if (!isBackground && mounted) {
+            setStats((prev) => ({ ...prev, loading: false }));
+          }
         }
+      } finally {
+        isFetchingStatsRef.current = false;
       }
     };
 
+    loadStatsRef.current = loadStats;
     loadStats(false, true);
 
     const handleForceSync = () => loadStats(true, true);
@@ -111,6 +136,7 @@ export function HeroSection() {
     window.addEventListener('stayhub_slots_updated', handleForceSync);
     window.addEventListener('stayhub_admin_sync', handleForceSync);
     window.addEventListener('stayhub_my_bookings_updated', handleForceSync);
+    window.addEventListener('stayin:server_awake', handleForceSync);
     window.addEventListener('focus', handlePassiveSync);
 
     const handleVisibility = () => {
@@ -128,15 +154,33 @@ export function HeroSection() {
 
     return () => {
       mounted = false;
+      loadStatsRef.current = null;
       window.removeEventListener('stayhub_rooms_updated', handleForceSync);
       window.removeEventListener('stayhub_slots_updated', handleForceSync);
       window.removeEventListener('stayhub_admin_sync', handleForceSync);
       window.removeEventListener('stayhub_my_bookings_updated', handleForceSync);
+      window.removeEventListener('stayin:server_awake', handleForceSync);
       window.removeEventListener('focus', handlePassiveSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (bc) bc.close();
     };
   }, []);
+
+  const hasValidCounts =
+    typeof stats.onlineUsersBooked === 'number' &&
+    Number.isFinite(stats.onlineUsersBooked) &&
+    stats.onlineUsersBooked >= 0 &&
+    typeof stats.staysCount === 'number' &&
+    Number.isFinite(stats.staysCount) &&
+    stats.staysCount >= 0;
+
+  useEffect(() => {
+    if (hasValidCounts) return undefined;
+    const wakeInterval = setInterval(() => {
+      loadStatsRef.current?.(true, true);
+    }, 7 * 1000);
+    return () => clearInterval(wakeInterval);
+  }, [hasValidCounts]);
 
   const shouldReduceMotion = useReducedMotion();
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false);

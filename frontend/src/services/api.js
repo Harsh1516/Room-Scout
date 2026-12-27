@@ -34,6 +34,49 @@ const IS_REMOTE_BACKEND =
 // Background warm-up tracker so Render free-tier wakes before form submission
 let lastWarmUpAt = 0;
 let inFlightWarmUp = null;
+let wakeMonitorTimer = null;
+let inFlightWakePing = false;
+let isServerSleeping = false;
+
+export function markServerAwake() {
+  const wasSleeping = isServerSleeping;
+  isServerSleeping = false;
+  if (wakeMonitorTimer !== null) {
+    clearInterval(wakeMonitorTimer);
+    wakeMonitorTimer = null;
+  }
+  if (wasSleeping && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('stayin:server_awake'));
+    window.dispatchEvent(new CustomEvent('stayhub_rooms_updated', { detail: { sender: 'ServerWakeMonitor' } }));
+  }
+}
+
+export function startServerWakeMonitor() {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return;
+  isServerSleeping = true;
+  if (wakeMonitorTimer !== null) return;
+
+  const pingHealth = async () => {
+    if (inFlightWakePing) return;
+    inFlightWakePing = true;
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`, {
+        method: 'GET',
+        credentials: 'include',
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
+      });
+      if (response.ok) {
+        markServerAwake();
+      }
+    } catch {
+      // Backend still waking up; next 7-second tick will retry
+    } finally {
+      inFlightWakePing = false;
+    }
+  };
+
+  wakeMonitorTimer = setInterval(pingHealth, 7 * 1000);
+}
 
 export function warmUpServer() {
   if (typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return Promise.resolve();
@@ -124,6 +167,7 @@ async function request(endpoint, options = {}) {
  await new Promise((resolve) => setTimeout(resolve, 2000 * Math.pow(2, attempt)));
  return executeRequest(attempt + 1);
  }
+ startServerWakeMonitor();
  const wakeError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
  wakeError.status = 504;
  throw wakeError;
@@ -165,6 +209,9 @@ async function request(endpoint, options = {}) {
  throw error;
  }
 
+ if (isServerSleeping) {
+ markServerAwake();
+ }
  return data;
  } catch (error) {
  if (options.signal?.aborted) {
@@ -181,6 +228,7 @@ async function request(endpoint, options = {}) {
  await new Promise((resolve) => setTimeout(resolve, 1500));
  return executeRequest(attempt + 1);
  }
+ startServerWakeMonitor();
  const timeoutError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
  timeoutError.status = 504;
  throw timeoutError;
@@ -190,6 +238,7 @@ async function request(endpoint, options = {}) {
  error.message?.includes('NetworkError') ||
  error.message?.includes('Failed to fetch')
  ) {
+ startServerWakeMonitor();
  const friendlyError = new Error(
  IS_REMOTE_BACKEND
  ? 'Server is waking up or unreachable right now. Please try again in a few seconds.'

@@ -729,6 +729,7 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  };
  window.addEventListener('stayhub_admin_sync', handleCustomSync);
  window.addEventListener('stayhub_slots_updated', handleCustomSync);
+ window.addEventListener('stayin:server_awake', handleCustomSync);
 
  let bc = null;
  try {
@@ -781,6 +782,7 @@ export function useHostDashboardData({ user, updateUserSession, locationState, a
  window.removeEventListener('storage', handleStorage);
  window.removeEventListener('stayhub_admin_sync', handleCustomSync);
  window.removeEventListener('stayhub_slots_updated', handleCustomSync);
+ window.removeEventListener('stayin:server_awake', handleCustomSync);
  window.removeEventListener('focus', handleFocus);
  document.removeEventListener('visibilitychange', handleVisibilityChange);
  if (bc) {

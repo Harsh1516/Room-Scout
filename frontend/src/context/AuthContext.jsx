@@ -421,10 +421,12 @@ export function AuthProvider({ children }) {
 
  window.addEventListener('auth:account_deleted', handleAccountDeleted);
  window.addEventListener('focus', handleFocus);
+ window.addEventListener('stayin:server_awake', handleFocus);
 
  return () => {
  window.removeEventListener('auth:account_deleted', handleAccountDeleted);
  window.removeEventListener('focus', handleFocus);
+ window.removeEventListener('stayin:server_awake', handleFocus);
  };
  }, [syncAuthState]);
 

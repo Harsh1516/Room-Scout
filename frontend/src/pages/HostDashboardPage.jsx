@@ -165,6 +165,7 @@ export function HostDashboardPage() {
    };
 
    window.addEventListener('stayhub_subscription_updated', handleSubUpdated);
+   window.addEventListener('stayin:server_awake', handleSubUpdated);
 
    let bc = null;
    try {
@@ -199,6 +200,7 @@ export function HostDashboardPage() {
 
    return () => {
      window.removeEventListener('stayhub_subscription_updated', handleSubUpdated);
+     window.removeEventListener('stayin:server_awake', handleSubUpdated);
      window.removeEventListener('storage', handleStorage);
      if (bc) bc.close();
      socket.off('subscription:created', handleSubUpdated);
