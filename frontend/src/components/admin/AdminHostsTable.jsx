@@ -331,8 +331,8 @@ export function AdminHostsTable({
         </table>
       </div>
 
-      {/* Mobile Card List View */}
-      <div className="block md:hidden divide-y divide-stone-100">
+      {/* Mobile Card List View (Paid-page window format) */}
+      <div className="block md:hidden p-3 space-y-3.5 bg-slate-50/60">
         {loading && hosts.length === 0 ? (
           <div className="p-4">
             <DotGridWaveLoader fullScreen={false} className="min-h-[200px]" />
@@ -350,8 +350,10 @@ export function AdminHostsTable({
             return (
               <div
                 key={hostId || host.email || idx}
-                className={`p-4 space-y-3 transition-colors ${
-                  isSelected ? 'bg-[#0f766e]/[0.04]' : 'bg-white'
+                className={`relative overflow-hidden w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] transition-all duration-200 gap-3 ${
+                  isSelected
+                    ? 'bg-[#0f766e]/[0.04] border border-[#0f766e]/50'
+                    : 'bg-white border border-slate-200/90'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -402,67 +404,69 @@ export function AdminHostsTable({
                   <HostRoomsDropdown host={host} />
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-0.5 flex-wrap">
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                   <button
                     type="button"
                     onClick={() => onOpenHostPortal(host)}
-                    className="px-3 py-1.5 text-[12px] font-medium text-[#1f1b16] bg-white hover:bg-[#1f1b16] hover:text-white border border-stone-200 rounded-lg flex items-center gap-1.5 cursor-pointer active:scale-95 transition-colors"
+                    className="px-4 py-2 text-[12.5px] font-semibold text-white bg-[#1f1b16] hover:bg-black rounded-full flex items-center gap-1.5 cursor-pointer active:scale-95 transition-colors shadow-xs"
                   >
                     <span>Host Portal</span>
-                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M5 12h14M13 5l7 7-7 7" />
                     </svg>
                   </button>
 
-                  {isPending && hasPropertyDetails && (
-                    <button
-                      type="button"
-                      onClick={() => onApproveHost(hostId, host.name)}
-                      disabled={approvingHostId === hostId}
-                      className="px-3 py-1.5 text-[12px] font-medium text-white bg-[#0f766e] hover:bg-[#115e59] rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      {approvingHostId === hostId ? 'Approving…' : 'Approve'}
-                    </button>
-                  )}
-
-                  {!isPending && typeof onDisapproveHost === 'function' && (
-                    <button
-                      type="button"
-                      onClick={() => onDisapproveHost(hostId, host.name)}
-                      disabled={approvingHostId === hostId}
-                      className="px-3 py-1.5 text-[12px] font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      {approvingHostId === hostId ? 'Resetting…' : 'Disapprove'}
-                    </button>
-                  )}
-
-                  {!confirmDelete ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteHostId(hostId)}
-                      className="px-3 py-1.5 text-[12px] font-medium text-stone-500 hover:text-rose-600 border border-stone-200 rounded-lg cursor-pointer transition-colors"
-                    >
-                      Delete
-                    </button>
-                  ) : (
-                    <div className="inline-flex items-center gap-1">
+                  <div className="flex items-center gap-2 flex-wrap ml-auto">
+                    {isPending && hasPropertyDetails && (
                       <button
                         type="button"
-                        onClick={() => onDeleteHost(hostId, host.name)}
-                        disabled={deletingHostId === hostId}
-                        className="px-3 py-1.5 text-[12px] font-medium text-white bg-rose-600 rounded-lg cursor-pointer"
+                        onClick={() => onApproveHost(hostId, host.name)}
+                        disabled={approvingHostId === hostId}
+                        className="min-h-[42px] px-4.5 py-2 text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-full cursor-pointer active:scale-95 disabled:opacity-50 transition-colors shadow-xs"
                       >
-                        {deletingHostId === hostId ? '…' : 'Confirm'}
+                        {approvingHostId === hostId ? 'Approving…' : 'Approve'}
                       </button>
+                    )}
+
+                    {!isPending && typeof onDisapproveHost === 'function' && (
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteHostId(null)}
-                        className="px-2.5 py-1.5 text-[12px] text-stone-600 border border-stone-200 rounded-lg cursor-pointer"
+                        onClick={() => onDisapproveHost(hostId, host.name)}
+                        disabled={approvingHostId === hostId}
+                        className="min-h-[42px] px-4.5 py-2 text-[13px] font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-full cursor-pointer active:scale-95 disabled:opacity-50 transition-colors shadow-xs"
                       >
-                        Cancel
+                        {approvingHostId === hostId ? 'Resetting…' : 'Disapprove'}
                       </button>
-                    </div>
-                  )}
+                    )}
+
+                    {!confirmDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteHostId(hostId)}
+                        className="min-h-[42px] px-4.5 py-2 text-[13px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-full cursor-pointer active:scale-95 transition-colors shadow-xs"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteHost(hostId, host.name)}
+                          disabled={deletingHostId === hostId}
+                          className="min-h-[42px] px-4.5 py-2 text-[13px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-full cursor-pointer"
+                        >
+                          {deletingHostId === hostId ? '…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteHostId(null)}
+                          className="min-h-[42px] px-4 py-2 text-[13px] font-semibold text-stone-600 bg-white border border-stone-300 rounded-full cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );

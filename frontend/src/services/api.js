@@ -648,6 +648,12 @@ export const subscriptionsAPI = {
  method: 'POST',
  body: JSON.stringify(payload),
  }),
+
+ submitNightlyBill: (payload) =>
+ request('/subscriptions/nightly-bill/submit', {
+ method: 'POST',
+ body: JSON.stringify(payload),
+ }),
 };
 
 export const adminAPI = {
@@ -732,6 +738,17 @@ export const adminAPI = {
  updatePlatformPaymentSettings: (payload) =>
  request('/enter/payment-settings', {
  method: 'PUT',
+ body: JSON.stringify(payload),
+ }),
+
+ getAdminNightlyBills: (params = {}) => {
+ const q = new URLSearchParams(params).toString();
+ return request(`/enter/nightly-bills${q ? `?${q}` : ''}`);
+ },
+
+ verifyAdminNightlyBill: (id, payload) =>
+ request(`/enter/nightly-bills/${encodeURIComponent(id)}/verify`, {
+ method: 'POST',
  body: JSON.stringify(payload),
  }),
 

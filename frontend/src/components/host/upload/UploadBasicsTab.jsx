@@ -637,11 +637,29 @@ export function UploadBasicsTab({
             foodIncluded={Boolean(formData.foodIncluded)}
             foodPlans={formData.foodPlans || []}
             foodMenuPhoto={formData.foodMenuPhoto || ''}
+            foodMenuPhotos={
+              Array.isArray(formData.foodMenuPhotos) && formData.foodMenuPhotos.length > 0
+                ? formData.foodMenuPhotos
+                : (formData.foodMenuPhoto ? [formData.foodMenuPhoto] : [])
+            }
             fieldErrors={fieldErrors}
             setFieldErrors={setFieldErrors}
             onChange={(val) => setFormData((prev) => ({ ...prev, foodIncluded: val }))}
             onFoodPlansChange={(plans) => setFormData((prev) => ({ ...prev, foodPlans: plans }))}
-            onFoodMenuPhotoChange={(photo) => setFormData((prev) => ({ ...prev, foodMenuPhoto: photo }))}
+            onFoodMenuPhotoChange={(photo) =>
+              setFormData((prev) => ({
+                ...prev,
+                foodMenuPhoto: photo,
+                foodMenuPhotos: photo ? [photo] : [],
+              }))
+            }
+            onFoodMenuPhotosChange={(photos) =>
+              setFormData((prev) => ({
+                ...prev,
+                foodMenuPhotos: photos,
+                foodMenuPhoto: photos[0] || '',
+              }))
+            }
           />
         </section>
       </div>

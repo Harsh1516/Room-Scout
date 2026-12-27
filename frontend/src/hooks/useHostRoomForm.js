@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isRoomMatchingCategory } from '../utils/dateUtils';
-import { ROOM_COUNT_LOCKED_MESSAGE } from '../utils/subscriptionLock';
+const ROOM_COUNT_LOCKED_MESSAGE = 'Room count cannot be changed.';
 
 export function useHostRoomForm({ formData, setFormData, showToast = () => {}, isRoomCountLocked = false }) {
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);

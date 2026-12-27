@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { subscriptionsAPI, API_BASE_URL } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { Left } from '../components/navbar/Left';
 import { getSocket } from '../services/socket';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
+import { buildUpiPaymentUri } from '../utils/bookingPayment';
 
 // Local storage caching helpers to prevent any reload, flash, or blank frame
 const getStoredSubscriptionInfo = () => {
@@ -33,6 +34,11 @@ export function HostSubscriptionPage() {
  const cachedData = getStoredSubscriptionInfo();
  const [loading, setLoading] = useState(!cachedData);
  const [subscriptionInfo, setSubscriptionInfo] = useState(cachedData);
+ const [billMonthToPay, setBillMonthToPay] = useState('');
+ const [billUtr, setBillUtr] = useState('');
+ const [submittingBill, setSubmittingBill] = useState(false);
+ const [platformUpi, setPlatformUpi] = useState(null);
+ const [activeTab, setActiveTab] = useState('overview');
 
  // Fetch host subscription status and history
  const loadSubscriptionData = async (silent = Boolean(cachedData)) => {
@@ -178,33 +184,87 @@ export function HostSubscriptionPage() {
 
   const subscription = subscriptionInfo?.subscription;
   const stay = subscriptionInfo?.stay;
-  const history = useMemo(() => {
-    if (Array.isArray(subscriptionInfo?.history) && subscriptionInfo.history.length > 0) {
-      return subscriptionInfo.history.slice(0, 3);
-    }
-    // Fallback: If host has active subscription but history array is empty or delayed, show active verified plan
-    if (subscription?.status === 'ACTIVE' || (subscription?.daysRemaining && subscription.daysRemaining > 0)) {
-      return [
-        {
-          _id: 'active-subscription-record',
-          createdAt: subscription.startDate || new Date().toISOString(),
-          planLabel:
-            subscription.planLabel ||
-            (subscription.durationMonths
-              ? `${subscription.durationMonths} Month${subscription.durationMonths > 1 ? 's' : ''}`
-              : 'Active Plan'),
-          durationMonths: subscription.durationMonths || 1,
-          amount: subscription.amountPaid || 0,
-          transactionRef: subscription.lastPaymentRef || 'ADMIN_VERIFIED',
-          status: 'VERIFIED',
-        },
-      ];
-    }
-    return [];
-  }, [subscriptionInfo?.history, subscription]);
 
  const isLive = Boolean(subscription?.isLive);
  const status = subscription?.status || 'NONE';
+ const billingMode = subscriptionInfo?.billingMode || 'PLAN';
+ const isNightlyBilling =
+   billingMode === 'NIGHTLY_BILLING' ||
+   ['hotel', 'homestay'].includes(String(stay?.type || '').trim().toLowerCase());
+ const nightlyBilling = subscriptionInfo?.nightlyBilling || null;
+ const currentBill = nightlyBilling?.currentBill || {
+   monthKey: '',
+   ratePerNight: 50,
+   totalBookedNights: 0,
+   totalAmountDue: 0,
+   status: 'OPEN',
+   entries: [],
+ };
+ const getRemainingBillDue = (b) => Math.max(0, Number(b?.totalAmountDue || 0));
+ const unpaidBills = Array.isArray(nightlyBilling?.unpaidBills) ? nightlyBilling.unpaidBills : [];
+ const currentRemainingDue = getRemainingBillDue(currentBill);
+ const activeBillToPay =
+   unpaidBills[0] ||
+   (currentRemainingDue > 0 && currentBill.status !== 'PAID' ? currentBill : null);
+ const totalUnpaidAmount = (() => {
+   const unpaidSum = unpaidBills.reduce((sum, b) => sum + getRemainingBillDue(b), 0);
+   const currentDue =
+     currentBill.status !== 'PAID' &&
+     !unpaidBills.some((b) => b.monthKey === currentBill.monthKey)
+       ? currentRemainingDue
+       : 0;
+   return unpaidSum + currentDue;
+ })();
+ const billPayAmount = getRemainingBillDue(activeBillToPay) || totalUnpaidAmount;
+ const upiDeepLink = platformUpi?.upiId && billPayAmount > 0
+   ? buildUpiPaymentUri({
+       upiId: platformUpi.upiId,
+       payeeName: platformUpi.payeeName || 'Stay In',
+       amount: billPayAmount,
+       bookingRef: `Bill ${activeBillToPay?.monthKey || ''}`.trim(),
+     })
+   : '';
+ const billQrSrc =
+   platformUpi?.qrCodeUrl ||
+   (upiDeepLink
+     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiDeepLink)}`
+     : '');
+
+ useEffect(() => {
+   if (!isNightlyBilling) return;
+   subscriptionsAPI.getPlans({ propertyType: stay?.type || 'Hotel' }).then((res) => {
+     if (res?.platformUpi || res?.upiId) {
+       setPlatformUpi(res.platformUpi || { upiId: res.upiId, payeeName: res.payeeName, qrCodeUrl: res.qrCodeUrl });
+     }
+   }).catch(() => {});
+ }, [isNightlyBilling, stay?.type]);
+
+ const handleSubmitNightlyBill = async (e) => {
+   e.preventDefault();
+   const targetMonth = billMonthToPay || activeBillToPay?.monthKey;
+   if (!targetMonth) return;
+   if (!/^\d{12}$/.test(billUtr.trim())) {
+     toast.error('Please enter a valid 12-digit numeric UTR.');
+     return;
+   }
+   try {
+     setSubmittingBill(true);
+     const res = await subscriptionsAPI.submitNightlyBill({
+       monthKey: targetMonth,
+       utrNumber: billUtr.trim(),
+     });
+     if (res?.success) {
+       toast.success(res.message || 'Monthly bill payment submitted!');
+       setBillUtr('');
+       setBillMonthToPay('');
+       await loadSubscriptionData(true);
+     }
+   } catch (err) {
+     toast.error(err.message || 'Failed to submit monthly bill payment.');
+   } finally {
+     setSubmittingBill(false);
+   }
+ };
 
  const handleBack = (e) => {
  if (e && e.preventDefault) e.preventDefault();
@@ -243,303 +303,259 @@ export function HostSubscriptionPage() {
       {/* ── Top Header Navigation Bar (Matches Host Dashboard & Bottom Console size) ── */}
       <header className="relative w-full h-[70px] sm:h-[88px] pointer-events-none select-none z-50 font-body-md antialiased">
         {/* Left Floating Island: Circular Back Button (<Left />) */}
-        <Left showBadge={false} onBack={handleBack} fallbackUrl="/host/dashboard" />
+        <Left
+          showBadge={false}
+          onBack={() => (activeTab !== 'overview' ? setActiveTab('overview') : handleBack())}
+          fallbackUrl="/host/dashboard"
+        />
 
-        {/* Right Floating Island: Buy Plan Button (Matches Host Dashboard Navbar center Plan button configuration) */}
-        <div className="fixed top-2.5 sm:top-5 right-2.5 sm:right-6 z-50 flex items-center justify-center pointer-events-auto select-none h-[54px] sm:h-[56px]">
+        {/* Right Floating Buttons: Separate Booking & History Pills */}
+        <div className="pointer-events-auto absolute top-2.5 sm:top-5 right-2.5 sm:right-6 h-[54px] sm:h-[56px] flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate('/host/subscription/buy')}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 h-[42px] sm:h-[46px] rounded-full bg-[#0066ff] hover:bg-[#0057e0] active:bg-[#004ac2] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-600/25 tracking-tight shrink-0 select-none cursor-pointer active:scale-95 transition-all"
-            title="Buy or Renew Subscription Plan"
+            onClick={() => setActiveTab((prev) => (prev === 'booking' ? 'overview' : 'booking'))}
+            className={`pl-4 sm:pl-5 pr-1.5 h-[52px] sm:h-[56px] rounded-full text-[16px] sm:text-lg font-bold leading-tight border shadow-[0_6px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all cursor-pointer active:scale-95 flex items-center gap-2.5 ${
+              activeTab === 'booking'
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-blue-50/95 text-blue-800 border-blue-200/90 hover:bg-white'
+            }`}
           >
-            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
-            <span className="whitespace-nowrap flex items-center leading-none">Buy Plan</span>
+            <span>Booking</span>
+            <span
+              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 shadow-md transition-colors ${
+                activeTab === 'booking' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'
+              }`}
+            >
+              <svg className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab((prev) => (prev === 'history' ? 'overview' : 'history'))}
+            className={`pl-4 sm:pl-5 pr-1.5 h-[52px] sm:h-[56px] rounded-full text-[16px] sm:text-lg font-bold leading-tight border shadow-[0_6px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all cursor-pointer active:scale-95 flex items-center gap-2.5 ${
+              activeTab === 'history'
+                ? 'bg-violet-600 text-white border-violet-600'
+                : 'bg-violet-50/95 text-violet-800 border-violet-200/90 hover:bg-white'
+            }`}
+          >
+            <span>History</span>
+            <span
+              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 shadow-md transition-colors ${
+                activeTab === 'history' ? 'bg-white text-violet-600' : 'bg-violet-600 text-white'
+              }`}
+            >
+              <svg className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </span>
           </button>
         </div>
       </header>
 
-      {/* ── MAIN CONTENT CONTAINER (Spaced Below Navbar) ── */}
-      <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-2 sm:pt-4 pb-12 flex flex-col gap-5 md:gap-0 md:max-w-none md:px-0 md:pt-8 md:pb-0">
-        {/* ── CARD 1: SUBSCRIPTION OVERVIEW ── */}
-        <section className="w-full rounded-[28px] bg-white border border-slate-200/80 shadow-[0_6px_24px_-6px_rgba(0,0,0,0.04)] p-4 sm:p-5 space-y-4 md:rounded-t-[36px] md:rounded-b-none md:border-t md:border-x md:border-b-0 md:border-purple-400/30 md:bg-[#3d0c40] md:shadow-[0_12px_40px_rgba(61,12,64,0.35)] md:p-7 md:pb-16 relative overflow-hidden">
+      {/* ── MAIN CONTENT CONTAINER (Clean Flat Windowless Layout) ── */}
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 sm:pt-4 pb-12 flex flex-col divide-y divide-slate-200">
+        {/* ── SECTION 1: SUBSCRIPTION / BILLING OVERVIEW ── */}
+        <section className="w-full py-4 space-y-5">
           {/* Centered Heading */}
-          <div className="flex flex-col items-center justify-center pt-1 pb-1 w-full text-center relative">
-            <h2 className="text-xl sm:text-2xl font-semibold md:font-medium text-slate-900 md:text-white tracking-[-0.03em] md:tracking-tight text-center md:drop-shadow-xs">
-              Subscription Overview
+          <div className="flex flex-col items-center justify-center pb-2 border-b border-slate-100 w-full text-center">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight text-center">
+              {activeTab === 'booking'
+                ? `Bookings (${currentBill.monthKey || 'Current Month'})`
+                : activeTab === 'history'
+                ? 'Billing History'
+                : isNightlyBilling
+                ? 'Monthly Billing Overview'
+                : 'Subscription Overview'}
             </h2>
           </div>
 
-          {/* ── Inner Pod Card ── */}
-          <div className="w-full rounded-[22px] md:rounded-3xl border border-slate-200/70 md:border-purple-300/20 bg-slate-50/60 md:bg-[#5a1060] p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 shadow-2xs md:shadow-xl relative overflow-hidden">
+          <div className="w-full space-y-5">
             {/* Top Property Name Strip & Live Status Pill */}
-            <div className="w-full min-h-[48px] sm:min-h-[50px] flex items-center justify-between gap-3 px-3.5 sm:px-4 py-2.5 rounded-[18px] md:rounded-xl border border-slate-200/80 md:border-white/20 bg-white md:bg-white/10 text-slate-900 md:text-white font-medium text-sm sm:text-base shadow-xs">
-              <span className="truncate font-semibold md:font-medium tracking-tight">{stay?.title || 'Just Checking The First Host'}</span>
+            <div className="w-full flex items-center justify-between gap-3 py-1 text-slate-900 font-medium text-sm sm:text-base">
+              <span className="truncate font-bold text-base sm:text-lg tracking-tight">{stay?.title || 'Property'}</span>
               <div className="shrink-0">
                 {isLive || status === 'ACTIVE' ? (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold md:font-medium bg-emerald-50 md:bg-emerald-500/20 text-emerald-700 md:text-emerald-100 border border-emerald-200 md:border-emerald-300/40 flex items-center gap-1.5 shadow-2xs md:shadow-xs tracking-tight">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 md:bg-emerald-300 shrink-0" />
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 tracking-tight">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     ACTIVELY LIVE
                   </span>
                 ) : status === 'PENDING_VERIFICATION' ? (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold md:font-medium bg-amber-50 md:bg-amber-500/20 text-amber-700 md:text-amber-100 border border-amber-200 md:border-amber-300/40 flex items-center gap-1.5 shadow-2xs md:shadow-xs tracking-tight">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 md:bg-amber-300 shrink-0" />
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1.5 tracking-tight">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                     PENDING
                   </span>
                 ) : (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold md:font-medium bg-rose-50 md:bg-rose-500/20 text-rose-700 md:text-rose-100 border border-rose-200 md:border-rose-300/40 flex items-center gap-1.5 shadow-2xs md:shadow-xs tracking-tight">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 md:bg-rose-300 shrink-0" />
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1.5 tracking-tight">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
                     EXPIRED / NOT LIVE
                   </span>
                 )}
               </div>
             </div>
 
-            {/* ── Section 1: PLAN STATUS (Only 3 Essential Tiles: Days Left, Visibility, Expires On) ── */}
-            <div className="space-y-2">
-              <label className="block text-[10px] sm:text-[11px] md:text-xs font-medium uppercase tracking-wider text-slate-400 md:text-purple-200">
-                Plan Status *
-              </label>
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                {/* Tile 1: Days Left */}
-                <div
-                  className={`group relative aspect-square p-2.5 sm:p-3 rounded-[20px] md:rounded-2xl border transition-all flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none ${
-                    isLive
-                      ? 'bg-white md:bg-white/25 border-slate-200/80 md:border-2 md:border-white/60 shadow-xs md:shadow-sm'
-                      : 'bg-white/80 md:bg-white/10 border-slate-200/60 md:border-white/15'
-                  }`}
-                >
-                  <span
-                    className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full md:rounded-2xl flex items-center justify-center transition-colors ${
-                      isLive
-                        ? 'bg-slate-100 text-slate-800 md:bg-white md:text-[#3d0c40] shadow-2xs md:shadow-xs border border-slate-200/60 md:border-none'
-                        : 'bg-slate-100/60 md:bg-white/15 text-slate-400 md:text-white border border-slate-200/40 md:border-white/20'
-                    }`}
-                  >
-                    <svg className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                  </span>
-                  <div className="flex flex-col items-center leading-tight">
-                    <span className="text-base sm:text-lg font-semibold md:font-medium text-slate-900 md:text-white tracking-tight">
-                      {subscription?.daysRemaining > 0 ? subscription.daysRemaining : (isLive ? subscription?.daysRemaining : 0)}
-                    </span>
-                    <span className="text-[10px] md:text-[11px] font-medium text-slate-400 md:text-purple-200 tracking-tight uppercase">
-                      Days Left
-                    </span>
-                  </div>
-                </div>
-
-                {/* Tile 2: Public Visibility */}
-                <div
-                  className={`group relative aspect-square p-2.5 sm:p-3 rounded-[20px] md:rounded-2xl border transition-all flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none ${
-                    isLive || status === 'ACTIVE'
-                      ? 'bg-white md:bg-white/25 border-slate-200/80 md:border-2 md:border-white/60 shadow-xs md:shadow-sm'
-                      : 'bg-white/80 md:bg-white/10 border-slate-200/60 md:border-white/15'
-                  }`}
-                >
-                  <span
-                    className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full md:rounded-2xl flex items-center justify-center transition-colors ${
-                      isLive || status === 'ACTIVE'
-                        ? 'bg-slate-100 text-emerald-600 md:bg-white md:text-emerald-600 shadow-2xs md:shadow-xs border border-slate-200/60 md:border-none'
-                        : 'bg-slate-100/60 md:bg-white/15 text-rose-500 md:text-rose-200 border border-slate-200/40 md:border-white/20'
-                    }`}
-                  >
-                    <svg className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  </span>
-                  <div className="flex flex-col items-center leading-tight">
-                    <span className={`text-xs sm:text-base font-semibold md:font-medium tracking-tight ${isLive || status === 'ACTIVE' ? 'text-slate-900 md:text-emerald-200' : 'text-slate-500 md:text-rose-200'}`}>
-                      {isLive || status === 'ACTIVE' ? 'Live' : 'Hidden'}
-                    </span>
-                    <span className="text-[10px] md:text-[11px] font-medium text-slate-400 md:text-purple-200 tracking-tight uppercase">
-                      Visibility
-                    </span>
-                  </div>
-                </div>
-
-                {/* Tile 3: Expires On */}
-                <div
-                  className={`group relative aspect-square p-2.5 sm:p-3 rounded-[20px] md:rounded-2xl border transition-all flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none ${
-                    isLive || status === 'ACTIVE'
-                      ? 'bg-white md:bg-white/25 border-slate-200/80 md:border-2 md:border-white/60 shadow-xs md:shadow-sm'
-                      : 'bg-white/80 md:bg-white/10 border-slate-200/60 md:border-white/15'
-                  }`}
-                >
-                  <span
-                    className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full md:rounded-2xl flex items-center justify-center transition-colors ${
-                      isLive || status === 'ACTIVE'
-                        ? 'bg-slate-100 text-slate-800 md:bg-white md:text-[#3d0c40] shadow-2xs md:shadow-xs border border-slate-200/60 md:border-none'
-                        : 'bg-slate-100/60 md:bg-white/15 text-slate-400 md:text-white border border-slate-200/40 md:border-white/20'
-                    }`}
-                  >
-                    <svg className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <rect x="3" y="4" width="18" height="18" rx="2" />
-                      <line x1="16" y1="2" x2="16" y2="6" />
-                      <line x1="8" y1="2" x2="8" y2="6" />
-                      <line x1="3" y1="10" x2="21" y2="10" />
-                    </svg>
-                  </span>
-                  <div className="flex flex-col items-center leading-tight">
-                    <span className="text-xs sm:text-sm font-semibold md:font-medium text-slate-900 md:text-white truncate max-w-[95px] tracking-tight">
-                      {subscription?.expiresAt
-                        ? new Date(subscription.expiresAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: '2-digit',
-                          })
-                        : 'Unsubscribed'}
-                    </span>
-                    <span className="text-[10px] md:text-[11px] font-medium text-slate-400 md:text-purple-200 tracking-tight uppercase">
-                      Expires On
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ── Section 3: Property Preview Card ── */}
-            {stay && (
-              <div className="space-y-2 pt-1">
-                <label className="block text-[10px] sm:text-[11px] md:text-xs font-medium uppercase tracking-wider text-slate-400 md:text-purple-200">
-                  Property Preview *
-                </label>
-                <div className="relative aspect-video w-full rounded-[22px] md:rounded-2xl overflow-hidden bg-slate-100 md:bg-slate-900 border border-slate-200/80 md:border-white/20 shadow-xs md:shadow-md">
-                  {stay.image ? (
-                    <img
-                      decoding="async"
-                      loading="lazy"
-                      src={stay.image}
-                      alt={stay.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-400 md:text-purple-200 font-medium">
-                      No Property Image
+            {/* ── Section 1: MONTHLY NIGHTLY BILLING (Hotel/HomeStay) OR PLAN STATUS (PG/Flat/Room) ── */}
+            {activeTab === 'booking' ? (
+              Array.isArray(currentBill.entries) && currentBill.entries.length > 0 ? (
+                <div className="p-4 rounded-3xl bg-white border border-slate-200/90 shadow-sm divide-y divide-slate-100 text-slate-900">
+                  {currentBill.entries.map((entry, idx) => (
+                    <div key={idx} className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800 truncate">
+                          {entry.guestName || 'Guest'} • Room {entry.roomNumber || 'N/A'}
+                        </p>
+                        <p className="text-xs text-slate-500">{entry.bookingReferenceId || ''}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-slate-900">+{entry.nightsCount} {entry.nightsCount === 1 ? 'night' : 'nights'}</p>
+                        <p className="text-emerald-600 font-semibold">₹{entry.amount}</p>
+                      </div>
                     </div>
-                  )}
-
-                  {/* Top-Right Visibility Badge */}
-                  <div className="absolute top-3 right-3 z-10">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold md:font-medium border shadow-xs md:shadow-md ${
-                        isLive
-                          ? 'bg-emerald-500 text-white border-emerald-400'
-                          : 'bg-rose-500 text-white border-rose-400'
-                      }`}
-                    >
-                      {isLive ? 'Live' : 'Hidden'}
-                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 rounded-3xl bg-white border border-slate-200/90 text-center text-xs sm:text-sm font-medium text-slate-500">
+                  No unpaid bookings for this month.
+                </div>
+              )
+            ) : activeTab === 'history' ? (
+              Array.isArray(nightlyBilling?.history) && nightlyBilling.history.length > 0 ? (
+                <div className="p-4 rounded-3xl bg-white border border-slate-200/90 shadow-sm divide-y divide-slate-100 text-slate-900">
+                  {nightlyBilling.history.map((billItem) => (
+                    <div key={billItem._id || billItem.monthKey} className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900">
+                          {billItem.monthKey}
+                          {billItem.utrNumber ? ` • UTR: ${billItem.utrNumber}` : ''}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Amount: ₹{Number(billItem.amount ?? billItem.amountPaid ?? 0).toLocaleString('en-IN')}
+                          {Number(billItem.totalAmountDue || 0) > 0 && billItem.amount === undefined
+                            ? ` • Due: ₹${Number(billItem.totalAmountDue).toLocaleString('en-IN')}`
+                            : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
+                          billItem.status === 'PAID'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : billItem.status === 'PAYMENT_PENDING'
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                            : billItem.status === 'REJECTED'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        {billItem.status || 'OPEN'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 rounded-3xl bg-white border border-slate-200/90 text-center text-xs sm:text-sm font-medium text-slate-500">
+                  No billing history yet.
+                </div>
+              )
+            ) : isNightlyBilling ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-3">
+                  <div className="px-2 flex flex-col items-center justify-center text-center gap-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Booked Nights</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900">{Number(currentBill.totalBookedNights || 0)}</span>
                   </div>
 
-                  {/* Bottom Info Strip - Glassmorphism pod on mobile, flat strip on desktop */}
-                  <div className="absolute bottom-2.5 sm:bottom-3 left-2.5 sm:left-4 right-2.5 sm:right-4 z-10 p-2.5 sm:p-3 rounded-[16px] md:rounded-none bg-white/90 md:bg-transparent backdrop-blur-md md:backdrop-blur-none border border-white/60 md:border-none shadow-sm md:shadow-none text-slate-900 md:text-white">
-                    <h3 className="font-semibold md:font-medium text-sm sm:text-base text-slate-900 md:text-white truncate tracking-tight md:drop-shadow-sm">
-                      {stay.title || 'Just Checking The First Host'}
-                    </h3>
-                    <span className="text-xs text-slate-500 md:text-purple-200 font-normal md:font-medium truncate block tracking-tight md:drop-shadow-sm">
-                      {stay.location || 'Bhimtal, Uttarakhand'}
+                  <div className="px-2 flex flex-col items-center justify-center text-center gap-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rate / Night</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900">₹{Number(currentBill.ratePerNight || 50)}</span>
+                  </div>
+
+                  <div className="px-2 flex flex-col items-center justify-center text-center gap-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Bill</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-emerald-600">
+                      ₹{Number(currentBill.totalAmountDue || 0).toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
+
+                {/* Pay Monthly Bill Form */}
+                {activeBillToPay && activeBillToPay.status !== 'PAYMENT_PENDING' && (
+                  <form onSubmit={handleSubmitNightlyBill} className="p-4 sm:p-5 rounded-3xl bg-white border border-slate-200/90 space-y-4 text-slate-900 shadow-sm">
+                    <h3 className="text-[15px] sm:text-base font-bold text-slate-900">
+                      Pay bill amount : ₹{totalUnpaidAmount.toLocaleString('en-IN')}
+                    </h3>
+
+                    {/* QR Code + UPI ID + Direct Pay Now */}
+                    <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-col sm:flex-row items-center gap-4">
+                      {billQrSrc && (
+                        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-white border border-slate-200 p-2 shrink-0 flex items-center justify-center shadow-xs">
+                          <img
+                            src={billQrSrc}
+                            alt={`UPI QR for ₹${billPayAmount}`}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0 w-full space-y-2.5 text-center sm:text-left">
+                        {platformUpi?.upiId && (
+                          <p className="text-xs font-mono font-medium text-slate-600 break-all">
+                            UPI ID: {platformUpi.upiId}
+                          </p>
+                        )}
+
+                        {upiDeepLink && (
+                          <a
+                            href={upiDeepLink}
+                            className="inline-flex items-center justify-center w-auto px-7 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[16px] sm:text-lg font-bold transition-colors shadow-sm"
+                          >
+                            Pay Now ₹{billPayAmount.toLocaleString('en-IN')}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* UTR Input + Submit */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={12}
+                        value={billUtr}
+                        onChange={(e) => {
+                          setBillMonthToPay(activeBillToPay.monthKey);
+                          setBillUtr(e.target.value.replace(/[^0-9]/g, '').slice(0, 12));
+                        }}
+                        placeholder="Enter 12-digit UTR"
+                        className="w-full sm:flex-1 h-11 min-h-[44px] px-4 rounded-full border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                      />
+                      <button
+                        type="submit"
+                        disabled={submittingBill}
+                        className="w-full sm:w-auto h-12 min-h-[48px] px-7 rounded-full bg-[#1f1b16] hover:bg-slate-800 text-white text-[16px] sm:text-lg font-bold cursor-pointer disabled:opacity-60 transition-colors shrink-0"
+                      >
+                        {submittingBill ? 'Submitting...' : 'Submit'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {activeBillToPay?.status === 'PAYMENT_PENDING' && (
+                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                    Payment of ₹{Number(activeBillToPay.pendingAmount || getRemainingBillDue(activeBillToPay)).toLocaleString('en-IN')} ({activeBillToPay.monthKey}, UTR: {activeBillToPay.utrNumber}) is pending admin verification.
+                  </div>
+                )}
               </div>
+            ) : (
+              <p className="text-sm text-slate-600 py-2">
+                Your property is active and visible to users once approved by admin. No subscription plan is required.
+              </p>
             )}
+
           </div>
         </section>
 
-        {/* ── CARD 2: PAYMENT HISTORY ── */}
-        <section className="w-full rounded-[28px] bg-white border border-slate-200/80 shadow-[0_6px_24px_-6px_rgba(0,0,0,0.04)] p-4 sm:p-5 space-y-3.5 md:relative md:z-10 md:-mt-10 md:sm:-mt-12 md:flex-1 md:rounded-t-[36px] md:rounded-b-none md:border-t md:border-x md:border-b-0 md:border-slate-700/60 md:bg-slate-800 md:shadow-[0_-8px_30px_rgba(0,0,0,0.25)] md:p-7 md:pt-6 md:pb-12 md:space-y-4">
-          <div className="relative flex items-center justify-center pt-1 pb-1 w-full text-center">
-            <h2 className="text-xl sm:text-2xl font-semibold md:font-medium text-slate-900 md:text-white tracking-[-0.03em] md:tracking-tight text-center md:drop-shadow-xs">
-              Payment History
-            </h2>
-            <div className="hidden md:block absolute right-0 top-1/2 -translate-y-1/2">
-              <button
-                type="button"
-                onClick={() => loadSubscriptionData(false)}
-                className="min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
-              >
-                <svg className="w-3.5 h-3.5 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                </svg>
-                <span>Refresh</span>
-              </button>
-            </div>
-          </div>
-
-          {history.length === 0 ? (
-            <div className="rounded-[20px] md:rounded-2xl border border-slate-200/80 md:border-slate-700/70 bg-slate-50/80 md:bg-slate-900/80 p-6 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
-              <span className="text-xs sm:text-sm font-medium text-slate-500 md:text-slate-300">No payment history yet</span>
-              <button
-                type="button"
-                onClick={() => navigate('/host/subscription/buy')}
-                className="mt-1 px-4 py-2 rounded-full md:rounded-xl bg-slate-900 hover:bg-black md:bg-white md:hover:bg-slate-100 text-white md:text-[#1f1b16] text-xs font-medium transition-all shadow-md active:scale-95 cursor-pointer"
-              >
-                Buy Subscription Plan
-              </button>
-            </div>
-          ) : (
-            <div className="rounded-[20px] md:rounded-2xl border border-slate-200/80 md:border-slate-700/70 bg-white md:bg-slate-900/80 overflow-hidden shadow-2xs md:shadow-md">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm min-w-[600px]">
-                  <thead className="bg-slate-50 md:bg-slate-900 text-slate-400 md:text-slate-200 font-medium border-b border-slate-200/80 md:border-slate-700/70 text-[10px] md:text-xs uppercase tracking-wider md:normal-case md:tracking-normal">
-                    <tr>
-                      <th className="py-3 px-3.5 font-medium">Date</th>
-                      <th className="py-3 px-3.5 font-medium">Plan</th>
-                      <th className="py-3 px-3.5 font-medium">Amount</th>
-                      <th className="py-3 px-3.5 font-medium">UTR</th>
-                      <th className="py-3 px-3.5 font-medium">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 md:divide-slate-700/50 text-slate-700 md:text-slate-200 font-medium">
-                    {history.map((item) => (
-                      <tr key={item._id} className="hover:bg-slate-50/60 md:hover:bg-white/[0.04] transition-colors">
-                        <td className="py-3 px-3.5 text-slate-500 md:text-slate-300 font-medium tracking-tight">
-                          {new Date(item.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                          })}
-                        </td>
-                        <td className="py-3 px-3.5 font-semibold md:font-medium text-slate-900 md:text-white tracking-tight">
-                          {item.planLabel || item.derivedPlanLabel || (item.durationMonths ? `${item.durationMonths} Month${item.durationMonths > 1 ? 's' : ''}` : 'Subscription')}
-                        </td>
-                        <td className="py-3 px-3.5 font-semibold md:font-medium text-slate-900 md:text-emerald-400 tracking-tight">
-                          ₹{Number(item.amount).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-3 px-3.5 font-mono text-[11px] text-slate-400 font-medium">
-                          {item.transactionRef}
-                        </td>
-                        <td className="py-3 px-3.5">
-                          {item.status === 'VERIFIED' ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold md:font-medium bg-emerald-50 md:bg-emerald-500/20 text-emerald-700 md:text-emerald-300 border border-emerald-200 md:border-emerald-400/40 tracking-tight">
-                              VERIFIED
-                            </span>
-                          ) : item.status === 'REJECTED' ? (
-                            <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-semibold md:font-medium bg-rose-50 md:bg-rose-500/20 text-rose-700 md:text-rose-300 border border-rose-200 md:border-rose-400/40 tracking-tight"
-                              title={item.rejectionReason}
-                            >
-                              REJECTED
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold md:font-medium bg-amber-50 md:bg-amber-500/20 text-amber-700 md:text-amber-300 border border-amber-200 md:border-amber-400/40 tracking-tight">
-                              PENDING
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
+        {/* ── SECTION 2: PAYMENT HISTORY (Flat Divider Layout) ── */}
       </main>
     </div>
   );

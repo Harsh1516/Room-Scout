@@ -5,6 +5,7 @@ import {
   lockHostSubscriptionPlan,
   submitHostSubscriptionPayment,
   subscribeSubscriptionStream,
+  submitNightlyBillPayment,
 } from '../controllers/subscriptionController.js';
 import { protect, requireHost } from '../middleware/authMiddleware.js';
 import { bookingLimiter } from '../middleware/rateLimitMiddleware.js';
@@ -21,6 +22,7 @@ router.get('/stream', protect, requireHost, subscribeSubscriptionStream);
 router.get('/my-subscription', protect, requireHost, getHostSubscriptionStatus);
 router.post('/lock-plan', protect, requireHost, lockHostSubscriptionPlan);
 router.post('/submit-payment', bookingLimiter, protect, requireHost, submitHostSubscriptionPayment);
+router.post('/nightly-bill/submit', bookingLimiter, protect, requireHost, submitNightlyBillPayment);
 
 export default router;
 

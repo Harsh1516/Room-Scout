@@ -24,8 +24,7 @@ const uploadSections = [
   [2, 2, ['latitude', 'longitude', 'roadArea', 'city', 'state', 'pincode']],
   [3, 3, ['facilities']],
   [3, 'rules', ['rules']],
-  [4, 4, ['images']],
-  [4, 'video', ['instagramVideoUrl']],
+  [4, 4, ['images', 'instagramVideoUrl']],
   [5, 5, ['roomRates', 'price', 'rateUnit', 'rooms', 'totalRooms', 'availableRooms', 'description']],
   [6, 6, ['upiId', 'payeeName']],
 ];
@@ -353,6 +352,10 @@ export function useHostUploadWizard({
               foodIncluded: prop.foodIncluded !== undefined ? Boolean(prop.foodIncluded) : Boolean(prev.foodIncluded),
               foodPlans: Array.isArray(prop.foodPlans) && prop.foodPlans.length > 0 ? prop.foodPlans : (prev.foodPlans || []),
               foodMenuPhoto: prop.foodMenuPhoto || prev.foodMenuPhoto || '',
+              foodMenuPhotos:
+                Array.isArray(prop.foodMenuPhotos) && prop.foodMenuPhotos.length > 0
+                  ? prop.foodMenuPhotos
+                  : (prop.foodMenuPhoto ? [prop.foodMenuPhoto] : (prev.foodMenuPhotos || [])),
               hasManager: Boolean(prop.managerAssignment || prop.hasManager || prev.hasManager),
               managerName: prop.managerAssignment?.managerName || prev.managerName || '',
               managerPhone: prop.managerAssignment?.managerPhone || prev.managerPhone || '',

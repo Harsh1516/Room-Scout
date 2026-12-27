@@ -9,6 +9,11 @@ import { PropertyManagerAssignment } from '../models/PropertyManagerAssignment.j
 import { isAdminUser, idsMatch, assertSelfHostOrAdmin } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { sendPropertySubmissionToAdminEmail, sendManagerInviteEmail, getPublicClientBaseUrl } from '../services/emailService.js';
+import {
+  getBlockedNightlyBillingHostIds,
+  hasUnpaidPastNightlyBill,
+  isNightlyBillingPropertyType,
+} from '../services/nightlyBillingService.js';
 import { emitToAdmin, emitToGlobal, emitToStay } from '../services/socketService.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
 import {
@@ -178,12 +183,17 @@ export const getAllStays = async (req, res, next) => {
     const isSummary = summary === 'true';
     const mongoFilter = { isPublished: true, isApproved: true };
 
-    // Public Visibility Guard: A stay is publicly visible ONLY if its host has an active, non-expired subscription
+    // Public Visibility Guard: A stay is publicly visible once published and approved by admin
     const isCallerAdmin = isAdminUser(req) || req.isAdminKey;
     const isAdminBypass = Boolean(isCallerAdmin && req.query.includeAll === 'true');
     if (!isAdminBypass) {
-      mongoFilter['subscription.status'] = 'ACTIVE';
-      mongoFilter['subscription.expiresAt'] = { $gt: new Date() };
+      const blockedHostIds = await getBlockedNightlyBillingHostIds();
+      if (blockedHostIds.length > 0) {
+        mongoFilter.$and = [
+          ...(mongoFilter.$and || []),
+          { $nor: [{ hostId: { $in: blockedHostIds }, type: { $in: ['Hotel', 'HomeStay', 'hotel', 'homestay'] } }] },
+        ];
+      }
     }
 
     const cacheKey = !isAdminBypass
@@ -366,17 +376,18 @@ export const getStayById = async (req, res, next) => {
     const stayHostEmail = (stay.hostId?.email || '').toLowerCase().trim();
     const isOwner = Boolean(callerEmail && stayHostEmail && callerEmail === stayHostEmail);
 
-    const isLive = Boolean(
+    let isLive = Boolean(
       stay.isPublished &&
-      (stay.isApproved || stay.hostId?.status === 'Approved') &&
-      stay.subscription?.status === 'ACTIVE' &&
-      stay.subscription?.expiresAt &&
-      new Date(stay.subscription.expiresAt) > new Date()
+      (stay.isApproved || stay.hostId?.status === 'Approved')
     );
+    if (isLive && isNightlyBillingPropertyType(stay.type)) {
+      const blocked = await hasUnpaidPastNightlyBill(stay.hostId?._id || stay.hostId);
+      if (blocked) isLive = false;
+    }
 
     if (!isLive && !isCallerAdmin && !isOwner) {
       return res.status(404).json({
-        message: 'This property listing is not currently live on the platform. Active subscription required.',
+        message: 'This property listing is not currently live on the platform.',
         isLive: false,
       });
     }
@@ -502,6 +513,7 @@ export const createStay = async (req, res, next) => {
       foodIncluded,
       foodPlans,
       foodMenuPhoto,
+      foodMenuPhotos,
     } = req.body;
 
     if (!title || !location || price === undefined) {
@@ -533,14 +545,21 @@ export const createStay = async (req, res, next) => {
       req.body.rateUnit || '/month'
     );
 
+    const isFoodEligibleType = ['pg', 'independent room', 'hotel', 'homestay'].includes(
+      String(type || 'PG').trim().toLowerCase()
+    );
+    const rawMenuPhotos = Array.isArray(foodMenuPhotos) && foodMenuPhotos.length > 0
+      ? foodMenuPhotos.filter(Boolean).slice(0, 4)
+      : (foodMenuPhoto ? [foodMenuPhoto] : []);
+    const uploadedMenuPhotos = isFoodEligibleType && Boolean(foodIncluded) && rawMenuPhotos.length > 0
+      ? (await Promise.all(rawMenuPhotos.map((img) => uploadSecureImage(img, 'stayin/food-menus')))).filter(Boolean)
+      : [];
+
     const stayPayload = {
       hostId,
       title: title.trim(),
       type: type || 'PG',
-      foodIncluded:
-        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(type || 'PG').trim().toLowerCase())
-          ? Boolean(foodIncluded)
-          : false,
+      foodIncluded: isFoodEligibleType ? Boolean(foodIncluded) : false,
       foodPlans:
         ['pg', 'independent room'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && Array.isArray(foodPlans)
           ? foodPlans
@@ -550,10 +569,8 @@ export const createStay = async (req, res, next) => {
               }))
               .filter((fp) => fp.times && fp.price > 0)
           : [],
-      foodMenuPhoto:
-        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(type || 'PG').trim().toLowerCase()) && Boolean(foodIncluded) && foodMenuPhoto
-          ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus')
-          : '',
+      foodMenuPhoto: uploadedMenuPhotos[0] || '',
+      foodMenuPhotos: uploadedMenuPhotos,
       location: location.trim(),
       address: address || '',
       roadArea: roadArea || '',
@@ -587,31 +604,9 @@ export const createStay = async (req, res, next) => {
       };
     }
 
-    // Newly created stays must be approved by admin AND have active subscription to go live
+    // Newly created stays must be approved by admin to go live
     stayPayload.isApproved = false;
     stayPayload.isPublished = false;
-
-    // Inherit active subscription from host if present and non-expired
-    const hostDoc = await Host.findById(hostId).lean();
-    if (
-      hostDoc?.subscription?.status === 'ACTIVE' &&
-      hostDoc?.subscription?.expiresAt &&
-      new Date(hostDoc.subscription.expiresAt) > new Date()
-    ) {
-      stayPayload.subscription = {
-        status: 'ACTIVE',
-        planCode: hostDoc.subscription.planCode || 'monthly',
-        planLabel: hostDoc.subscription.planLabel || 'Active Plan',
-        expiresAt: hostDoc.subscription.expiresAt,
-      };
-    } else {
-      stayPayload.subscription = {
-        status: 'NONE',
-        planCode: 'none',
-        planLabel: '',
-        expiresAt: null,
-      };
-    }
 
     const newStay = await Stay.create(stayPayload);
 
@@ -1059,8 +1054,6 @@ export const getPublicStats = async (req, res, next) => {
         const liveQuery = {
           isPublished: true,
           isApproved: true,
-          'subscription.status': 'ACTIVE',
-          'subscription.expiresAt': { $gt: new Date() },
         };
 
         const [totalStays, typeBuckets, onlineBookings] = await Promise.all([

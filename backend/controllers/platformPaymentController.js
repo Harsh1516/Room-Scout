@@ -25,12 +25,18 @@ export async function getPlatformPaymentSettings(req, res, next) {
     if (!settings) {
       settings = await PlatformPaymentSettings.create({
         key: 'platform',
+        nightlyBillingRate: 50,
         plans: DEFAULT_PLANS,
         propertyPricing: DEFAULT_PROPERTY_PRICING,
         discounts: DEFAULT_DISCOUNTS,
       });
       settings = settings.toObject();
     }
+    settings.nightlyBillingRate = Number(
+      settings.nightlyBillingRate !== undefined && settings.nightlyBillingRate !== null
+        ? settings.nightlyBillingRate
+        : 50
+    );
     if (!settings.propertyPricing) {
       settings.propertyPricing = DEFAULT_PROPERTY_PRICING;
     } else {
@@ -78,10 +84,18 @@ export async function updatePlatformPaymentSettings(req, res, next) {
       mobileNumber,
       qrCodeUrl,
       paymentInstructions,
+      nightlyBillingRate,
       plans,
       propertyPricing,
       discounts,
     } = req.body || {};
+
+    const cleanNightlyBillingRate = Math.max(
+      0,
+      Number.isFinite(Number(nightlyBillingRate)) && nightlyBillingRate !== '' && nightlyBillingRate !== null
+        ? Number(nightlyBillingRate)
+        : 50
+    );
 
     const cleanPropertyPricing = {
       PG: Math.max(0, Number(propertyPricing?.PG !== undefined ? propertyPricing.PG : 10)),
@@ -153,6 +167,7 @@ export async function updatePlatformPaymentSettings(req, res, next) {
           mobileNumber: String(mobileNumber || '').trim(),
           qrCodeUrl: String(qrCodeUrl || '').trim(),
           paymentInstructions: String(paymentInstructions || '').trim(),
+          nightlyBillingRate: cleanNightlyBillingRate,
           propertyPricing: cleanPropertyPricing,
           discounts: cleanDiscounts,
           plans: finalPlans,

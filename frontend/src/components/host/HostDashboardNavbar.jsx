@@ -195,6 +195,16 @@ export function HostDashboardNavbar({
   }, []);
 
   // Compute active plan details and remaining days
+  const resolvedSubInfo = subscriptionInfo || localSubInfo;
+  const billingMode = resolvedSubInfo?.billingMode || 'PLAN';
+  const isNightlyBilling =
+    billingMode === 'NIGHTLY_BILLING' ||
+    ['hotel', 'homestay'].includes(String(hostProperty?.propertyType || hostProperty?.type || '').trim().toLowerCase());
+  const currentNightlyBill = resolvedSubInfo?.nightlyBilling?.currentBill;
+  const unpaidNightlyBills = Array.isArray(resolvedSubInfo?.nightlyBilling?.unpaidBills)
+    ? resolvedSubInfo.nightlyBilling.unpaidBills
+    : [];
+
   const activeSub =
     subscription ||
     subscriptionInfo?.subscription ||
@@ -211,12 +221,11 @@ export function HostDashboardNavbar({
       ? Math.max(0, Math.ceil((new Date(activeSub.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
       : null;
 
-  const planDisplayText =
-    subStatus === 'PENDING_VERIFICATION'
-      ? 'Plan - Verification Pending'
-      : typeof daysLeft === 'number' && daysLeft > 0
-      ? `Plan - ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
-      : 'Plan - 0 days left';
+  const planDisplayText = isNightlyBilling
+    ? unpaidNightlyBills.length > 0
+      ? `Total Bill : ₹${Number(unpaidNightlyBills[0]?.totalAmountDue || 0).toLocaleString('en-IN')}`
+      : `Total Bill : ₹${Number(currentNightlyBill?.totalAmountDue || 0).toLocaleString('en-IN')}`
+    : '';
 
   const handleBack = () => {
     if (typeof onBack === 'function') {
@@ -317,8 +326,8 @@ export function HostDashboardNavbar({
         </div>
       )}
 
-      {/* Mobile Center Floating Island: Plan - Days Left (ONLY shown on mobile resolution after approval, Owner Only) */}
-      {isApproved && !isRoomOrUsers && hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
+      {/* Mobile Center Floating Island: Monthly Bill (Hotel/HomeStay only, Owner Only) */}
+      {isNightlyBilling && isApproved && !isRoomOrUsers && hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager && (
         <div className="md:hidden fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-auto select-none h-[54px] sm:h-[56px] flex items-center justify-center">
           <button
             type="button"

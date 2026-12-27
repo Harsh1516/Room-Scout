@@ -132,11 +132,12 @@ export function StayCinematicShowcase({
             {activeIndex + 1}/{stays.length}
           </div>
 
-          {/* Top-Right Wishlist Toggle Button */}
+          {/* Top-Right Wishlist Toggle Button (matching > button size & style) */}
           <WishlistHeartButton
             isSaved={isSaved}
             onToggle={() => toggleWishlist(currentStay)}
-            className="absolute top-[18px] right-4 sm:top-5 sm:right-5 z-20 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#181926]/80 hover:bg-[#181926]/95 border border-white/35 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+            className="absolute top-[18px] right-3 sm:top-5 sm:right-5 z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 hover:bg-[#181926] border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)]"
+            iconClassName="w-8 h-8 sm:w-9 sm:h-9"
           />
 
           {/* Stay Title: completely inside the original photo area */}

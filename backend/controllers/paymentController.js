@@ -8,6 +8,7 @@ import { Stay } from '../models/Stay.js';
 import { User } from '../models/User.js';
 import { idsMatch, isAdminUser } from '../middleware/authMiddleware.js';
 import { isBookingRequestExpired, executeWithTransaction } from './bookingController.js';
+import { recordOnlineBookingNightlyBilling } from '../services/nightlyBillingService.js';
 import {
   sendBookingConfirmedEmail,
   sendPaymentSubmittedToHostEmail,
@@ -880,6 +881,9 @@ export const verifyHostPayment = async (req, res, next) => {
           message: 'This payment has already been verified.',
         });
       }
+
+      // Record per-night billing (+N nights * ₹50) for Hotel/HomeStay online bookings
+      await recordOnlineBookingNightlyBilling(booking);
 
       // Automated Branded Booking Confirmation Email to guest with Check-In pass
       resolvePaymentGuestRecipient(booking)

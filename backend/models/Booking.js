@@ -157,6 +157,15 @@ const bookingSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    nightlyBilled: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    nightlyBilledNights: {
+      type: Number,
+      default: 0,
+    },
     paymentReRequested: {
       type: Boolean,
       default: false,

@@ -2,7 +2,7 @@ import { useMemo, useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
 import { toast } from '../../context/ToastContext';
-import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
+const ROOM_COUNT_LOCKED_MESSAGE = 'Room count cannot be changed.';
 import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,

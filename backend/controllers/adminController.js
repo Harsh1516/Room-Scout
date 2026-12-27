@@ -14,13 +14,6 @@ import { generateInviteToken, recordAuditLog } from '../utils/propertyManagerSer
 import { generateToken, isAdminUser, adminKeyIsValid } from '../middleware/authMiddleware.js';
 import { uploadSecureImage, uploadRoomRatesMedia } from '../utils/imageSecurity.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
-import {
-  shouldApplyFreeLaunchOffer,
-  buildFreeOfferHostFields,
-  buildFreeOfferStayFields,
-  hasActivePaidPlan,
-  ROOM_COUNT_LOCKED_MESSAGE,
-} from '../utils/freeOfferUtils.js';
 import { isBookingRequestExpired } from './bookingController.js';
 import {
   sendPropertyApprovedToHostEmail,
@@ -31,6 +24,10 @@ import {
 } from '../services/emailService.js';
 import { generateUniqueBookingPassKey } from '../utils/passKeyGenerator.js';
 import { computeDynamicStayRating, withDynamicStayRating } from '../utils/ratingUtils.js';
+import {
+  isNightlyBillingPropertyType,
+  syncNightlyBillingHostActiveState,
+} from '../services/nightlyBillingService.js';
 
 // @desc    Get all users list (Online Accounts + Offline Booking Occupants)
 // @route   GET /api/admin/users
@@ -224,7 +221,8 @@ export const getHosts = async (req, res, next) => {
         genderType: s.genderType || '',
         foodIncluded: Boolean(s.foodIncluded),
         foodPlans: Array.isArray(s.foodPlans) ? s.foodPlans : [],
-        foodMenuPhoto: s.foodMenuPhoto || '',
+        foodMenuPhoto: s.foodMenuPhoto || (Array.isArray(s.foodMenuPhotos) ? s.foodMenuPhotos[0] || '' : ''),
+        foodMenuPhotos: Array.isArray(s.foodMenuPhotos) && s.foodMenuPhotos.length > 0 ? s.foodMenuPhotos : (s.foodMenuPhoto ? [s.foodMenuPhoto] : []),
         location: s.location || '',
         address: s.address || '',
         city: s.city || '',
@@ -363,7 +361,8 @@ export const getHostByEmail = async (req, res, next) => {
             genderType: normalizedStay.genderType || '',
             foodIncluded: Boolean(normalizedStay.foodIncluded),
             foodPlans: Array.isArray(normalizedStay.foodPlans) ? normalizedStay.foodPlans : [],
-            foodMenuPhoto: normalizedStay.foodMenuPhoto || '',
+            foodMenuPhoto: normalizedStay.foodMenuPhoto || (Array.isArray(normalizedStay.foodMenuPhotos) ? normalizedStay.foodMenuPhotos[0] || '' : ''),
+            foodMenuPhotos: Array.isArray(normalizedStay.foodMenuPhotos) && normalizedStay.foodMenuPhotos.length > 0 ? normalizedStay.foodMenuPhotos : (normalizedStay.foodMenuPhoto ? [normalizedStay.foodMenuPhoto] : []),
             location: normalizedStay.location || '',
             address: normalizedStay.address || '',
             roadArea: normalizedStay.roadArea || '',
@@ -456,6 +455,7 @@ export const createHost = async (req, res, next) => {
       foodIncluded,
       foodPlans,
       foodMenuPhoto,
+      foodMenuPhotos,
       location,
       city,
       state,
@@ -664,17 +664,6 @@ export const createHost = async (req, res, next) => {
       status: rm.status || 'Available',
     }));
 
-    if (!isAdmin && existingStay && rooms !== undefined && hasActivePaidPlan(host)) {
-      const existingRoomsCount = Array.isArray(existingStay.rooms) ? existingStay.rooms.length : 0;
-      if (cleanedRooms.length !== existingRoomsCount) {
-        return res.status(403).json({
-          success: false,
-          code: 'ROOM_COUNT_LOCKED_ACTIVE_PLAN',
-          message: ROOM_COUNT_LOCKED_MESSAGE,
-        });
-      }
-    }
-
     const finalTotalRooms = cleanedRooms.length > 0 ? cleanedRooms.length : (existingStay?.totalRooms || 1);
     const finalAvailRooms =
       cleanedRooms.length > 0
@@ -721,10 +710,23 @@ export const createHost = async (req, res, next) => {
       foodMenuPhoto:
         ['pg', 'independent room', 'hotel', 'homestay'].includes(String(resolvedType || '').trim().toLowerCase()) &&
         (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
-          ? (foodMenuPhoto !== undefined
+          ? (Array.isArray(foodMenuPhotos)
+              ? (foodMenuPhotos[0] ? await uploadSecureImage(foodMenuPhotos[0], 'stayin/food-menus') : '')
+              : foodMenuPhoto !== undefined
               ? (foodMenuPhoto ? await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus') : '')
               : (existingStay?.foodMenuPhoto || ''))
           : '',
+      foodMenuPhotos:
+        ['pg', 'independent room', 'hotel', 'homestay'].includes(String(resolvedType || '').trim().toLowerCase()) &&
+        (foodIncluded !== undefined ? Boolean(foodIncluded) : Boolean(existingStay?.foodIncluded))
+          ? (Array.isArray(foodMenuPhotos)
+              ? (await Promise.all(foodMenuPhotos.filter(Boolean).slice(0, 4).map((img) => uploadSecureImage(img, 'stayin/food-menus')))).filter(Boolean)
+              : foodMenuPhoto !== undefined
+              ? (foodMenuPhoto ? [await uploadSecureImage(foodMenuPhoto, 'stayin/food-menus')] : [])
+              : (Array.isArray(existingStay?.foodMenuPhotos) && existingStay.foodMenuPhotos.length > 0
+                  ? existingStay.foodMenuPhotos
+                  : (existingStay?.foodMenuPhoto ? [existingStay.foodMenuPhoto] : [])))
+          : [],
       location: resolvedLocation,
       address: resolvedAddress,
       roadArea: resolvedRoadArea,
@@ -914,6 +916,7 @@ export const createHost = async (req, res, next) => {
       foodIncluded: Boolean(updatedStayObj?.foodIncluded ?? stayPayload.foodIncluded),
       foodPlans: Array.isArray(updatedStayObj?.foodPlans) ? updatedStayObj.foodPlans : (stayPayload.foodPlans || []),
       foodMenuPhoto: updatedStayObj?.foodMenuPhoto || stayPayload.foodMenuPhoto || '',
+      foodMenuPhotos: Array.isArray(updatedStayObj?.foodMenuPhotos) ? updatedStayObj.foodMenuPhotos : (stayPayload.foodMenuPhotos || []),
       location: updatedStayObj?.location || resolvedLocation,
       address: updatedStayObj?.address || resolvedAddress,
       roadArea: updatedStayObj?.roadArea || resolvedRoadArea,
@@ -974,64 +977,32 @@ export const bulkApproveHosts = async (req, res, next) => {
 
     const now = new Date();
     const [existingHosts, existingStays] = await Promise.all([
-      Host.find({ _id: { $in: hostIds } }).select('_id name email subscription').lean(),
+      Host.find({ _id: { $in: hostIds } }).select('_id name email').lean(),
       Stay.find({ hostId: { $in: hostIds } }).select('_id hostId propertyName title type propertyType').lean(),
     ]);
 
     const stayByHost = new Map(existingStays.map((s) => [String(s.hostId), s]));
-    const freeOfferHostIds = [];
-    const regularHostIds = [];
 
-    existingHosts.forEach((h) => {
-      const st = stayByHost.get(String(h._id));
-      if (shouldApplyFreeLaunchOffer(h, st, now)) {
-        freeOfferHostIds.push(h._id);
-      } else {
-        regularHostIds.push(h._id);
-      }
-    });
-
-    const freeHostFields = buildFreeOfferHostFields(now, now);
-    const freeStayFields = buildFreeOfferStayFields();
-
-    // High performance parallel bulk update without downloading large documents
     await Promise.all([
-      freeOfferHostIds.length > 0
-        ? Host.updateMany(
-            { _id: { $in: freeOfferHostIds } },
-            { $set: { status: 'Approved', ...freeHostFields } }
-          )
-        : Promise.resolve(),
-      regularHostIds.length > 0
-        ? Host.updateMany(
-            { _id: { $in: regularHostIds } },
-            { $set: { status: 'Approved' } }
-          )
-        : Promise.resolve(),
-      freeOfferHostIds.length > 0
-        ? Stay.updateMany(
-            { hostId: { $in: freeOfferHostIds } },
-            { $set: freeStayFields }
-          )
-        : Promise.resolve(),
-      regularHostIds.length > 0
-        ? Stay.updateMany(
-            { hostId: { $in: regularHostIds } },
-            { $set: { isApproved: true } }
-          )
-        : Promise.resolve(),
+      Host.updateMany(
+        { _id: { $in: hostIds } },
+        { $set: { status: 'Approved' } }
+      ),
+      Stay.updateMany(
+        { hostId: { $in: hostIds } },
+        { $set: { isApproved: true, isPublished: true } }
+      ),
     ]);
     invalidateStayCache();
 
     hostIds.forEach((hId) => {
-      const isFreeOffer = freeOfferHostIds.some((fid) => String(fid) === String(hId));
-      emitToHost(hId, 'host:approved', { status: 'Approved', ...(isFreeOffer ? { isLive: true } : {}) });
+      emitToHost(hId, 'host:approved', { status: 'Approved', isLive: true });
     });
     emitToAdmin('admin:hosts_bulk_approved', { hostIds });
     emitToGlobal('stay:updated', { hostIds });
 
     // Notify approved hosts via email (fire-and-forget)
-    const freeOfferSet = new Set(freeOfferHostIds.map((fid) => String(fid)));
+    const freeOfferSet = new Set(hostIds.map((fid) => String(fid)));
     existingHosts.forEach((h) => {
       const st = stayByHost.get(String(h._id));
       const isLive =
@@ -1078,18 +1049,10 @@ export const approveHost = async (req, res, next) => {
       });
     }
 
-    const currentHost = await Host.findById(id).select('subscription status').lean();
-    if (!currentHost) return res.status(404).json({ success: false, message: 'Host not found' });
-
     const now = new Date();
-    const grantFreeOffer = shouldApplyFreeLaunchOffer(currentHost, existingStay, now);
-    const hostSetPayload = grantFreeOffer
-      ? { status: 'Approved', ...buildFreeOfferHostFields(now, now) }
-      : { status: 'Approved' };
-
     const host = await Host.findByIdAndUpdate(
       id,
-      { $set: hostSetPayload },
+      { $set: { status: 'Approved' } },
       { new: true }
     ).select('-password');
 
@@ -1100,21 +1063,17 @@ export const approveHost = async (req, res, next) => {
       await User.updateOne({ email: host.email.toLowerCase() }, { $set: { role: 'host' } });
     }
 
-    const hasActiveSub = Boolean(
-      host.subscription?.status === 'ACTIVE' &&
-      host.subscription?.expiresAt &&
-      new Date(host.subscription.expiresAt) > now
-    );
-
-    const staySetPayload = grantFreeOffer
-      ? buildFreeOfferStayFields()
-      : { isApproved: true, isPublished: hasActiveSub };
+    const hasActiveSub = true;
+    const staySetPayload = { isApproved: true, isPublished: true };
 
     // Fast update without serializing or downloading multi-megabyte stay media
     await Stay.updateOne(
       { hostId: host._id },
       { $set: staySetPayload }
     );
+    if (isNightlyBillingPropertyType(existingStay?.type || existingStay?.propertyType)) {
+      await syncNightlyBillingHostActiveState({ ...host.toObject(), status: 'Approved' }, existingStay, now);
+    }
     invalidateStayCache();
 
     emitToHost([host.email, host._id.toString()], 'host:approved', {

@@ -600,57 +600,6 @@ export function BookingDetailsPage({ onLoginClick }) {
             )}
           </div>
         )}
-
-        {/* Monthly Payment History List (Shown at the very end) */}
-        {paymentLedger.length > 0 && (
-          <div className="w-full space-y-3 pt-2">
-            <hr className="border-black border-t" />
-
-            <span className="text-sm sm:text-base font-bold text-slate-600 uppercase tracking-wider block text-center px-1">
-              Payment History
-            </span>
-
-            <div className="rounded-3xl bg-white border border-slate-200/90 shadow-xs overflow-hidden divide-y divide-slate-100">
-              {paymentLedger.map((entry, idx) => (
-                <div
-                  key={`${entry.monthKey || idx}-${entry.transactionRef || idx}`}
-                  className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-[#1f1b16]">
-                        Room {entry.roomNumber || booking.roomNumber}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-500">•</span>
-                      <span className="text-sm font-semibold text-slate-700">
-                        {entry.monthLabel}
-                      </span>
-                      {entry.isExtension && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          Extended
-                        </span>
-                      )}
-                    </div>
-                    {entry.transactionRef && (
-                      <span className="text-[11px] font-mono text-slate-400 block mt-0.5">
-                        UTR: {formatUtrNumber(entry.transactionRef)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="text-base font-black text-emerald-700 font-mono block">
-                      ₹{Number(entry.amount || 0).toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
-                      {entry.status || 'VERIFIED'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Fixed Bottom Footer Action Bar */}

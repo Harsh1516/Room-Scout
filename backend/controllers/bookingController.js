@@ -16,6 +16,7 @@ import {
   getPublicClientBaseUrl,
 } from '../services/emailService.js';
 import { emitToHost, emitToUser, emitToGlobal, emitToStay } from '../services/socketService.js';
+import { recordOnlineBookingNightlyBilling } from '../services/nightlyBillingService.js';
 import {
   resolveOperationalEmailRecipient,
   resolvePropertyAccess,
@@ -512,18 +513,13 @@ export const createBooking = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Stay property not found.' });
     }
 
-    // Public booking safeguard: Property must be actively live with verified subscription
-    const isLive = Boolean(
-      stay.isPublished &&
-      stay.subscription?.status === 'ACTIVE' &&
-      stay.subscription?.expiresAt &&
-      new Date(stay.subscription.expiresAt) > new Date()
-    );
+    // Public booking safeguard: Property must be published and approved
+    const isLive = Boolean(stay.isPublished !== false && stay.isApproved !== false);
 
     if (!isLive) {
       return res.status(403).json({
         success: false,
-        message: 'This property listing is not currently live for online bookings. An active subscription plan is required.',
+        message: 'This property listing is not currently live for online bookings.',
       });
     }
 
@@ -2020,6 +2016,7 @@ export const updateBookingStatus = async (req, res, next) => {
               bookingUrl: directBookingUrl,
             });
           } else if (req.body.status === 'CONFIRMED') {
+            await recordOnlineBookingNightlyBilling(updatedBooking);
             await sendBookingConfirmedEmail({
               guestEmail: recipientEmail,
               guestName: recipientName || 'Guest',

@@ -101,6 +101,7 @@ export const DEFAULT_HOST_FORM_DATA = {
   foodIncluded: false,
   foodPlans: [],
   foodMenuPhoto: '',
+  foodMenuPhotos: [],
   price: '',
   rateUnit: '/month',
   roadArea: '',

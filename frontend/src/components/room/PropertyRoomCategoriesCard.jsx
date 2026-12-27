@@ -310,7 +310,8 @@ export function PropertyRoomCategoriesCard({
                 ? rate.price
                 : `₹${Number(rate.price || 0).toLocaleString('en-IN')}`;
               const rateUnit = rate.rateUnit || stay?.rateUnit || '/month';
-              const hasFoodIncluded = Boolean(stay?.foodIncluded);
+              const stayTypeNorm = String(stay?.type || stay?.propertyType || '').trim().toLowerCase();
+              const hasFoodIncluded = Boolean(stay?.foodIncluded) && !['hotel', 'homestay'].includes(stayTypeNorm);
 
               return (
                 <li

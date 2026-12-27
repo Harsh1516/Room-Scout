@@ -83,6 +83,10 @@ const staySchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    foodMenuPhotos: {
+      type: [String],
+      default: [],
+    },
     description: {
       type: String,
       default: '',

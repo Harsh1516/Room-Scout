@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Utensils } from 'lucide-react';
 import { InstantDialog } from '../common/InstantDialog';
 import { WishlistHeartButton } from '../common/WishlistHeartButton';
@@ -6,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
 import { normalizeReviewStarRating } from '../../utils/ratingUtils';
 import { resolveGenderPolicy } from '../../utils/genderUtils';
+import { getSafeImgSrc } from '../../utils/imageUtils';
 
 /**
  * Component-level Center/Mid Panel for Property Detail Page:
@@ -248,6 +250,7 @@ export function PropertyOverviewSection({
             foodIncluded={Boolean(stay?.foodIncluded)}
             foodPlans={Array.isArray(stay?.foodPlans) ? stay.foodPlans : []}
             foodMenuPhoto={stay?.foodMenuPhoto || ''}
+            foodMenuPhotos={Array.isArray(stay?.foodMenuPhotos) ? stay.foodMenuPhotos : []}
             isSaved={isSaved}
             onToggleSave={onToggleSave}
           />
@@ -596,16 +599,23 @@ function PropertyChecks({
   foodIncluded = false,
   foodPlans = [],
   foodMenuPhoto = '',
+  foodMenuPhotos = [],
   isSaved = false,
   onToggleSave,
 }) {
   const [activeModalTab, setActiveModalTab] = useState(null);
+  const [showFoodLightbox, setShowFoodLightbox] = useState(false);
+  const [activeFoodPicIdx, setActiveFoodPicIdx] = useState(0);
   const close = () => setActiveModalTab(null);
   const isRules = activeModalTab === 'rules';
   const isFood = activeModalTab === 'food';
   const title = isFood ? (foodPlans.length > 0 ? 'Food Pricing & Menu' : 'Food Menu') : (isRules ? 'Rules' : 'Facilities');
   const items = isRules ? rules : facilities;
-  const hasFoodDetails = Boolean(foodIncluded) && (foodPlans.length > 0 || Boolean(foodMenuPhoto));
+  const resolvedMenuPhotos =
+    Array.isArray(foodMenuPhotos) && foodMenuPhotos.length > 0
+      ? foodMenuPhotos.filter(Boolean)
+      : (foodMenuPhoto ? [foodMenuPhoto] : []);
+  const hasFoodDetails = Boolean(foodIncluded) && (foodPlans.length > 0 || resolvedMenuPhotos.length > 0);
 
   return (
     <>
@@ -614,7 +624,14 @@ function PropertyChecks({
           <button
             type="button"
             aria-haspopup="dialog"
-            onClick={() => setActiveModalTab('food')}
+            onClick={() => {
+              if (foodPlans.length === 0 && resolvedMenuPhotos.length > 0) {
+                setActiveFoodPicIdx(0);
+                setShowFoodLightbox(true);
+              } else {
+                setActiveModalTab('food');
+              }
+            }}
             className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
           >
             <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
@@ -712,23 +729,34 @@ function PropertyChecks({
             <div className="overflow-y-auto overscroll-contain p-3.5 space-y-2.5 flex-1 bg-white">
               {isFood ? (
                 <div className="space-y-3.5">
-                  {foodMenuPhoto && (
-                    <div className="space-y-1.5">
+                  {resolvedMenuPhotos.length > 0 && (
+                    <div className="space-y-2">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        Menu Photo
+                        {resolvedMenuPhotos.length > 1 ? `Menu Photos (${resolvedMenuPhotos.length})` : 'Menu Photo'}
                       </p>
-                      <a
-                        href={foodMenuPhoto}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50"
-                      >
-                        <img
-                          src={foodMenuPhoto}
-                          alt="Food Menu"
-                          className={`w-full ${foodPlans.length > 0 ? 'max-h-64' : 'max-h-[65vh]'} object-contain bg-slate-50`}
-                        />
-                      </a>
+                      <div className={resolvedMenuPhotos.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : ''}>
+                        {resolvedMenuPhotos.map((photoUrl, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setActiveFoodPicIdx(idx);
+                              setShowFoodLightbox(true);
+                            }}
+                            className="block w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer"
+                          >
+                            <img
+                              src={photoUrl}
+                              alt={`Food Menu ${idx + 1}`}
+                              className={`w-full ${
+                                resolvedMenuPhotos.length > 1 || foodPlans.length > 0
+                                  ? 'max-h-64'
+                                  : 'max-h-[65vh]'
+                              } object-contain bg-slate-50`}
+                            />
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -782,6 +810,100 @@ function PropertyChecks({
           </div>
         </InstantDialog>
       )}
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {showFoodLightbox && resolvedMenuPhotos.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 z-[99999] bg-[#121418] flex flex-col justify-between p-3 sm:p-6 select-none overflow-hidden cursor-pointer"
+                onClick={() => setShowFoodLightbox(false)}
+              >
+                {/* Top Bar */}
+                <div className="w-full max-w-7xl mx-auto flex items-center justify-between px-2 pt-1 z-30">
+                  <div className="flex items-center gap-2">
+                    <span className="px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white font-bold text-xs sm:text-sm tracking-wide shadow-md">
+                      Food Menu
+                    </span>
+                    <span className="px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white/90 font-semibold text-xs sm:text-sm tracking-wide shadow-md">
+                      {activeFoodPicIdx + 1} / {resolvedMenuPhotos.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowFoodLightbox(false);
+                    }}
+                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center border border-white/20 transition-all cursor-pointer shadow-md select-none"
+                    aria-label="Close food menu viewer"
+                  >
+                    <svg className="w-6 h-6 text-white stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                      <line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" strokeLinejoin="round" />
+                      <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Main Stage Image */}
+                <div className="flex-1 flex items-center justify-center p-2 sm:p-4 min-h-0 z-20">
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={`${activeFoodPicIdx}-${resolvedMenuPhotos[activeFoodPicIdx]}`}
+                      src={getSafeImgSrc(resolvedMenuPhotos[activeFoodPicIdx])}
+                      alt={`Food Menu ${activeFoodPicIdx + 1}`}
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.15, ease: 'easeOut' }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="max-h-[62vh] sm:max-h-[68vh] max-w-[92vw] object-contain rounded-2xl sm:rounded-3xl shadow-2xl border border-white/15 cursor-default bg-black/40"
+                    />
+                  </AnimatePresence>
+                </div>
+
+                {/* Bottom Thumbnail Strip */}
+                {resolvedMenuPhotos.length > 1 && (
+                  <div
+                    className="w-full max-w-5xl mx-auto overflow-x-auto no-scrollbar py-3 sm:py-4 px-3 select-none z-30 flex justify-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 min-w-max mx-auto snap-x">
+                      {resolvedMenuPhotos.map((picUrl, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveFoodPicIdx(idx);
+                          }}
+                          className={`relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-2xl overflow-hidden shrink-0 border-2 transition-all duration-200 cursor-pointer snap-start ${
+                            idx === activeFoodPicIdx
+                              ? 'border-2 border-white scale-105 shadow-2xl ring-2 ring-white/60'
+                              : 'border border-white/20 opacity-60 hover:opacity-100 hover:border-white/50 hover:scale-100 shadow-md'
+                          }`}
+                        >
+                          <img
+                            decoding="async"
+                            loading="lazy"
+                            src={getSafeImgSrc(picUrl)}
+                            alt={`Food Menu Thumbnail ${idx + 1}`}
+                            className="w-full h-full object-cover rounded-2xl"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </>
   );
 }

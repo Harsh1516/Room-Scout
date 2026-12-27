@@ -259,8 +259,8 @@ export function PropertyDetailPage({ onLoginClick }) {
   const allImages = Array.isArray(stay.images) && stay.images.length > 0
     ? stay.images
     : stay.image
-    ? [stay.image]
-    : [];
+      ? [stay.image]
+      : [];
 
   const mainImage = allImages[activePhotoIdx] || allImages[0] || '';
 
@@ -356,11 +356,10 @@ export function PropertyDetailPage({ onLoginClick }) {
             <button
               type="button"
               onClick={() => setActiveCenterTab('property')}
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[78px] sm:min-w-[100px] md:min-w-[130px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeCenterTab === 'property'
-                  ? 'text-white'
-                  : 'text-slate-900 hover:text-black'
-              }`}
+              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[78px] sm:min-w-[100px] md:min-w-[130px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${activeCenterTab === 'property'
+                ? 'text-white'
+                : 'text-slate-900 hover:text-black'
+                }`}
             >
               {activeCenterTab === 'property' && (
                 <motion.div
@@ -379,11 +378,10 @@ export function PropertyDetailPage({ onLoginClick }) {
             <button
               type="button"
               onClick={handleHostTabClick}
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[70px] sm:min-w-[90px] md:min-w-[120px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeCenterTab === 'host'
-                  ? 'text-white'
-                  : 'text-slate-900 hover:text-black'
-              }`}
+              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[70px] sm:min-w-[90px] md:min-w-[120px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${activeCenterTab === 'host'
+                ? 'text-white'
+                : 'text-slate-900 hover:text-black'
+                }`}
             >
               {activeCenterTab === 'host' && (
                 <motion.div
@@ -402,11 +400,10 @@ export function PropertyDetailPage({ onLoginClick }) {
             <button
               type="button"
               onClick={() => setActiveCenterTab('reviews')}
-              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[88px] sm:min-w-[110px] md:min-w-[150px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${
-                activeCenterTab === 'reviews'
-                  ? 'text-white'
-                  : 'text-slate-900 hover:text-black'
-              }`}
+              className={`relative h-[42px] sm:h-[44px] md:h-[38px] min-w-[88px] sm:min-w-[110px] md:min-w-[150px] px-3.5 sm:px-5 md:px-8 rounded-full text-[13px] sm:text-sm font-semibold tracking-tight transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 select-none shrink-0 whitespace-nowrap active:scale-95 ${activeCenterTab === 'reviews'
+                ? 'text-white'
+                : 'text-slate-900 hover:text-black'
+                }`}
             >
               {activeCenterTab === 'reviews' && (
                 <motion.div
@@ -429,11 +426,10 @@ export function PropertyDetailPage({ onLoginClick }) {
 
       {/* MAIN CONTENT DISPLAY */}
       <main
-        className={`max-w-[1600px] mx-auto ${
-          activeCenterTab === 'property'
-            ? 'px-0 sm:px-6 lg:px-8 pt-0 sm:pt-24 pb-0 sm:pb-32 md:pb-24'
-            : 'px-3.5 sm:px-6 lg:px-8 pt-[88px] sm:pt-24 pb-28 sm:pb-32 md:pb-24'
-        } min-h-screen transition-all duration-300`}
+        className={`max-w-[1600px] mx-auto ${activeCenterTab === 'property'
+          ? 'px-0 sm:px-6 lg:px-8 pt-0 sm:pt-24 pb-0 sm:pb-32 md:pb-24'
+          : 'px-3.5 sm:px-6 lg:px-8 pt-[88px] sm:pt-24 pb-28 sm:pb-32 md:pb-24'
+          } min-h-screen transition-all duration-300`}
       >
         <div className={activeCenterTab === 'property' ? "grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 items-start" : "max-w-4xl mx-auto w-full"}>
           <div className={activeCenterTab === 'property' ? "sticky top-0 z-0 sm:static lg:col-span-4 w-full" : "hidden"}>
@@ -539,11 +535,10 @@ export function PropertyDetailPage({ onLoginClick }) {
                         e.stopPropagation();
                         setActivePhotoIdx(idx);
                       }}
-                      className={`relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-2xl overflow-hidden shrink-0 border-2 transition-all duration-200 cursor-pointer snap-start ${
-                        idx === activePhotoIdx
-                          ? 'border-2 border-white scale-105 shadow-2xl ring-2 ring-white/60'
-                          : 'border border-white/20 opacity-60 hover:opacity-100 hover:border-white/50 hover:scale-100 shadow-md'
-                      }`}
+                      className={`relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-2xl overflow-hidden shrink-0 border-2 transition-all duration-200 cursor-pointer snap-start ${idx === activePhotoIdx
+                        ? 'border-2 border-white scale-105 shadow-2xl ring-2 ring-white/60'
+                        : 'border border-white/20 opacity-60 hover:opacity-100 hover:border-white/50 hover:scale-100 shadow-md'
+                        }`}
                     >
                       <img decoding="async" loading="lazy" src={imgUrl} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover rounded-2xl" />
                     </button>

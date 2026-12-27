@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { ChevronLeft, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { adminAPI, staysAPI, paymentsAPI, subscriptionsAPI } from '../services/api';
-import { hasActivePaidPlan } from '../utils/subscriptionLock';
 import { Left } from '../components/navbar/Left';
 import { Login } from '../components/navbar/Login';
 import { toast } from '../context/ToastContext';
@@ -103,50 +102,39 @@ const SCROLL_SECTION_THEMES = {
   4: {
     id: 'upload-section-4',
     badge: '06',
-    title: 'Property Photos',
-    subtitle: 'Upload cover & gallery photos',
+    title: 'Property Photos & Video',
+    subtitle: 'Upload gallery photos & optional video link',
     shell: 'bg-white bg-gradient-to-b from-[#f5f3ff] via-white to-white border-violet-500',
     badgeClass: 'bg-violet-600 text-white',
     headerBorder: 'border-violet-100',
     zClass: 'z-[16] md:-mt-10',
     isLast: false,
   },
-  video: {
-    id: 'upload-section-video',
-    badge: '07',
-    title: 'Video Link',
-    subtitle: 'Optional video walkthrough link',
-    shell: 'bg-white bg-gradient-to-b from-[#ecfeff] via-white to-white border-cyan-500',
-    badgeClass: 'bg-cyan-600 text-white',
-    headerBorder: 'border-cyan-100',
-    zClass: 'z-[17] md:-mt-10',
-    isLast: false,
-  },
   5: {
     id: 'upload-section-5',
-    badge: '08',
+    badge: '07',
     title: 'Rooms & Pricing',
     subtitle: 'Categories, room numbers & rates',
     shell: 'bg-white bg-gradient-to-b from-[#f0fdfa] via-white to-white border-teal-500',
     badgeClass: 'bg-teal-600 text-white',
     headerBorder: 'border-teal-100',
-    zClass: 'z-[18] md:-mt-10',
+    zClass: 'z-[17] md:-mt-10',
     isLast: false,
   },
   6: {
     id: 'upload-section-6',
-    badge: '09',
+    badge: '08',
     title: 'UPI & Payment Setup',
     subtitle: 'Direct UPI payment setup',
     shell: 'bg-white bg-gradient-to-b from-[#fdf4ff] via-white to-white border-fuchsia-500',
     badgeClass: 'bg-fuchsia-600 text-white',
     headerBorder: 'border-fuchsia-100',
-    zClass: 'z-[19] md:-mt-10',
+    zClass: 'z-[18] md:-mt-10',
     isLast: true,
   },
 };
 
-const SCROLL_SECTION_ORDER = ['host', 'property', 2, 3, 'rules', 4, 'video', 5, 6];
+const SCROLL_SECTION_ORDER = ['host', 'property', 2, 3, 'rules', 4, 5, 6];
 
 // Maps each scroll section to the wizard step it belongs to (1..6)
 const SCROLL_SECTION_TO_STEP = {
@@ -156,7 +144,6 @@ const SCROLL_SECTION_TO_STEP = {
   3: 3,
   rules: 3,
   4: 4,
-  video: 4,
   5: 5,
   6: 6,
 };
@@ -252,7 +239,7 @@ export function HostUploadPage() {
       mounted = false;
     };
   }, [isEditing]);
-  const isRoomCountLocked = isEditing && hasActivePaidPlan(hostSubscription);
+  const isRoomCountLocked = false;
   const [hasUploadedProperty, setHasUploadedProperty] = useState(() => {
     const passed = location.state?.hostProperty;
     return Boolean(
@@ -363,6 +350,10 @@ export function HostUploadPage() {
         foodIncluded: Boolean(safePassedProp.foodIncluded),
         foodPlans: Array.isArray(safePassedProp.foodPlans) ? safePassedProp.foodPlans : [],
         foodMenuPhoto: safePassedProp.foodMenuPhoto || '',
+        foodMenuPhotos:
+          Array.isArray(safePassedProp.foodMenuPhotos) && safePassedProp.foodMenuPhotos.length > 0
+            ? safePassedProp.foodMenuPhotos
+            : (safePassedProp.foodMenuPhoto ? [safePassedProp.foodMenuPhoto] : []),
         price: safePassedProp.price ? String(safePassedProp.price).replace(/[^0-9]/g, '') : (loadedRates[0]?.price ? String(loadedRates[0].price).replace(/[^0-9]/g, '') : ''),
         rateUnit: safePassedProp.rateUnit || loadedRates[0]?.rateUnit || '/month',
         roadArea: safePassedProp.roadArea || '',
@@ -773,16 +764,7 @@ export function HostUploadPage() {
                   onPhotoDragLeave={handlePhotoDragLeave}
                   onPhotoDrop={handlePhotoDrop}
                   maxPhotos={MAX_PHOTOS}
-                  section="gallery"
-                />
-              </ScrollSectionCard>
-
-              <ScrollSectionCard sectionKey="video">
-                <UploadPhotosTab
-                  fieldErrors={fieldErrors}
-                  formData={formData}
-                  setFormData={setFormData}
-                  section="video"
+                  section="all"
                 />
               </ScrollSectionCard>
 

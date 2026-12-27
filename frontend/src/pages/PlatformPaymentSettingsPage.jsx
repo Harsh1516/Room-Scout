@@ -3,38 +3,12 @@ import { adminAPI } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
 
-const DEFAULT_PROPERTY_PRICING = {
- PG: 10,
- Hotel: 50,
- HomeStay: 50,
- Flat: 25,
- 'Independent Room': 20,
-};
+const DEFAULT_NIGHTLY_RATE = 50;
 
-const DEFAULT_DISCOUNTS = {
- quarterly: 5,
- halfYearly: 10,
-};
-
-const PROPERTY_TYPES = [
- { key: 'PG', label: 'PG', desc: 'Paying Guest / Student co-living stay' },
- { key: 'Hotel', label: 'Hotel', desc: 'Private hospitality suites & rooms' },
- { key: 'HomeStay', label: 'HomeStay', desc: 'Private homestay rooms & hosted stays' },
- { key: 'Flat', label: 'Flat', desc: 'Independent apartment or studio unit' },
- { key: 'Independent Room', label: 'Independent Room', desc: 'Private individual room rental' },
-];
-
-const sanitizePropertyPricing = (pricing = {}) => {
- const clean = {};
- for (const pt of PROPERTY_TYPES) {
- const val = pricing[pt.key] !== undefined
- ? pricing[pt.key]
- : (pt.key === 'Independent Room' && pricing.independentRoom !== undefined
- ? pricing.independentRoom
- : DEFAULT_PROPERTY_PRICING[pt.key]);
- clean[pt.key] = val === '' ? '' : Math.max(0, Number(val));
- }
- return clean;
+const sanitizeNightlyRate = (value) => {
+  if (value === '') return '';
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : DEFAULT_NIGHTLY_RATE;
 };
 
 const getStoredPaymentSettings = () => {
@@ -55,405 +29,192 @@ const saveStoredPaymentSettings = (data) => {
 };
 
 export default function PlatformPaymentSettingsPage() {
- const cached = getStoredPaymentSettings();
- const [form, setForm] = useState(() => ({
- payeeName: cached?.payeeName || '',
- upiId: cached?.upiId || '',
- propertyPricing: sanitizePropertyPricing(cached?.propertyPricing),
- discounts: {
- ...DEFAULT_DISCOUNTS,
- ...(cached?.discounts || {}),
- },
- }));
+  const cached = getStoredPaymentSettings();
+  const [form, setForm] = useState(() => ({
+    payeeName: cached?.payeeName || '',
+    upiId: cached?.upiId || '',
+    nightlyBillingRate: sanitizeNightlyRate(cached?.nightlyBillingRate ?? DEFAULT_NIGHTLY_RATE),
+  }));
 
- // Preview interactive calculator state
- const [previewType, setPreviewType] = useState('PG');
- const [previewRooms, setPreviewRooms] = useState(10);
- const [loading, setLoading] = useState(!cached);
- const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(!cached);
+  const [saving, setSaving] = useState(false);
 
- useEffect(() => {
- let mounted = true;
- adminAPI
- .getPlatformPaymentSettings()
- .then(({ settings }) => {
- if (!mounted || !settings) return;
- const newForm = {
- payeeName: settings.payeeName || '',
- upiId: settings.upiId || '',
- propertyPricing: sanitizePropertyPricing(settings.propertyPricing),
- discounts: {
- ...DEFAULT_DISCOUNTS,
- ...(settings.discounts || {}),
- },
- };
- setForm(newForm);
- saveStoredPaymentSettings(newForm);
- })
- .catch((error) => toast.error(error.message || 'Could not load payment settings'))
- .finally(() => mounted && setLoading(false));
- return () => {
- mounted = false;
- };
- }, []);
+  useEffect(() => {
+    let mounted = true;
+    adminAPI
+      .getPlatformPaymentSettings()
+      .then(({ settings }) => {
+        if (!mounted || !settings) return;
+        const newForm = {
+          payeeName: settings.payeeName || '',
+          upiId: settings.upiId || '',
+          nightlyBillingRate: sanitizeNightlyRate(settings.nightlyBillingRate ?? DEFAULT_NIGHTLY_RATE),
+        };
+        setForm(newForm);
+        saveStoredPaymentSettings(newForm);
+      })
+      .catch((error) => toast.error(error.message || 'Could not load payment settings'))
+      .finally(() => mounted && setLoading(false));
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
- const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
- const updatePropertyRate = (typeKey, value) => {
- const num = value === '' ? '' : Math.max(0, Number(value));
- setForm((current) => ({
- ...current,
- propertyPricing: {
- ...current.propertyPricing,
- [typeKey]: num,
- },
- }));
- };
+  const updateNightlyRate = (value) => {
+    const num = value === '' ? '' : Math.max(0, Number(value));
+    setForm((current) => ({
+      ...current,
+      nightlyBillingRate: num,
+    }));
+  };
 
- const updateDiscount = (discountKey, value) => {
- const num = value === '' ? '' : Math.max(0, Math.min(100, Number(value)));
- setForm((current) => ({
- ...current,
- discounts: {
- ...current.discounts,
- [discountKey]: num,
- },
- }));
- };
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (form.upiId && !/^[^\s@]+@[^\s@]+$/.test(form.upiId)) {
+      toast.error('Enter valid UPI ID');
+      return;
+    }
 
- // Live calculator figures
- const activeRate = Number(form.propertyPricing[previewType] || 0);
- const safeRooms = Math.max(1, Number(previewRooms) || 1);
- const monthlyBase = safeRooms * activeRate;
+    const rateVal = form.nightlyBillingRate;
+    if (rateVal === '' || isNaN(Number(rateVal)) || Number(rateVal) < 0) {
+      toast.error('Enter valid nightly billing amount');
+      return;
+    }
 
- const calc1Month = monthlyBase;
- const calc3Months = monthlyBase * 3;
- const calc6Months = monthlyBase * 6;
+    setSaving(true);
+    try {
+      const cleanRate = Number(rateVal);
+      const payload = {
+        payeeName: form.payeeName,
+        upiId: form.upiId,
+        nightlyBillingRate: cleanRate,
+      };
 
- const handleSave = async (event) => {
- event.preventDefault();
- if (form.upiId && !/^[^\s@]+@[^\s@]+$/.test(form.upiId)) {
- toast.error('Enter valid UPI ID');
- return;
- }
+      const result = await adminAPI.updatePlatformPaymentSettings(payload);
+      const updatedForm = {
+        payeeName: result.settings?.payeeName || form.payeeName,
+        upiId: result.settings?.upiId || form.upiId,
+        nightlyBillingRate: sanitizeNightlyRate(result.settings?.nightlyBillingRate ?? cleanRate),
+      };
 
- // Validate that all property prices are >= 0
- for (const pt of PROPERTY_TYPES) {
- const val = form.propertyPricing[pt.key];
- if (val === '' || isNaN(Number(val)) || Number(val) < 0) {
- toast.error(`Enter valid price for ${pt.label}`);
- return;
- }
- }
-
- setSaving(true);
- try {
- // Generate baseline fallback plans from PG 1 room
- const pgRate = Number(form.propertyPricing.PG || 10);
- const generatedPlans = [
- { code: 'monthly', label: 'Monthly', durationMonths: 1, price: pgRate, isActive: true },
- {
- code: 'quarterly',
- label: '3 Months',
- durationMonths: 3,
- price: pgRate * 3,
- isActive: true,
- },
- {
- code: 'halfYearly',
- label: '6 Months',
- durationMonths: 6,
- price: pgRate * 6,
- isActive: true,
- },
- ];
-
- const payload = {
- payeeName: form.payeeName,
- upiId: form.upiId,
- propertyPricing: sanitizePropertyPricing(form.propertyPricing),
- discounts: { quarterly: 0, halfYearly: 0 },
- plans: generatedPlans,
- };
-
- const result = await adminAPI.updatePlatformPaymentSettings(payload);
- const updatedForm = {
- payeeName: result.settings?.payeeName || form.payeeName,
- upiId: result.settings?.upiId || form.upiId,
- propertyPricing: sanitizePropertyPricing(result.settings?.propertyPricing || form.propertyPricing),
- discounts: {
- ...DEFAULT_DISCOUNTS,
- ...(result.settings?.discounts || form.discounts),
- },
- };
-
- setForm(updatedForm);
- saveStoredPaymentSettings(updatedForm);
- toast.success('Settings saved');
- } catch (error) {
- toast.error(error.message || 'Could not save settings');
- } finally {
- setSaving(false);
- }
- };
+      setForm(updatedForm);
+      saveStoredPaymentSettings(updatedForm);
+      toast.success('Settings saved');
+    } catch (error) {
+      toast.error(error.message || 'Could not save settings');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return <DotGridWaveLoader fullScreen={false} className="min-h-[280px]" />;
   }
 
   const inputClass =
-    'w-full min-h-[46px] rounded-xl border border-stone-200 bg-[#f7f4ee]/65 px-3.5 py-2.5 text-[14px] text-[#1f1b16] outline-none focus:border-[#1f1b16] focus:bg-white transition-colors placeholder:text-stone-400';
+    'w-full min-h-[50px] rounded-2xl border border-stone-200 bg-white px-4 py-3 text-[15px] font-medium text-[#1f1b16] outline-none focus:border-[#1f1b16] shadow-xs transition-colors placeholder:text-stone-400';
 
   return (
-    <section className="w-full">
-      <form onSubmit={handleSave} className="w-full divide-y divide-stone-200/80">
+    <section className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <form onSubmit={handleSave} className="w-full max-w-4xl space-y-5">
         {/* ── SECTION 1: PLATFORM UPI & PAYEE IDENTITY ── */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#1f1b16]" aria-hidden="true" />
-              <h2 className="font-medium text-sm sm:text-[15px] text-[#1f1b16]">
-                Platform payment receiver details
-              </h2>
-            </div>
-            <span className="text-[11px] font-medium text-[#0f766e] bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/80">
-              UPI Direct Crediting
-            </span>
+        <div className="p-5 sm:p-6 rounded-3xl bg-[#faf8f4] border border-stone-200/80 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#1f1b16]" aria-hidden="true" />
+            <h2 className="font-semibold text-base sm:text-[17px] text-[#1f1b16]">
+              Receiver Details
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
-              <span className="text-[12.5px] font-medium text-stone-700">
-                Payee / Account Holder Name
+              <span className="text-[13px] font-medium text-stone-600">
+                Payee Name
               </span>
               <input
                 className={inputClass}
                 value={form.payeeName}
                 onChange={(e) => updateField('payeeName', e.target.value)}
-                placeholder="e.g. Harsh Chhikara (Stay In)"
+                placeholder="Harsh Chhikara"
                 required
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-[12.5px] font-medium text-stone-700">
-                Platform UPI ID (VPA)
+              <span className="text-[13px] font-medium text-stone-600">
+                UPI ID
               </span>
               <input
                 className={`${inputClass} font-mono`}
                 value={form.upiId}
                 onChange={(e) => updateField('upiId', e.target.value)}
-                placeholder="e.g. 7988295563@ptyes"
+                placeholder="7988295563@ptyes"
                 required
               />
             </label>
           </div>
         </div>
 
-        {/* ── SECTION 2: PROPERTY TYPE PRICING MATRIX (₹ / ROOM / MONTH) ── */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#0f766e]" aria-hidden="true" />
-              <h2 className="font-medium text-sm sm:text-[15px] text-[#1f1b16]">
-                Property type rates (₹ / room / month)
+        {/* ── SECTION 2: NIGHTLY BILLING RATE ── */}
+        <div className="p-5 sm:p-6 rounded-3xl bg-[#faf8f4] border border-stone-200/80 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#0f766e]" aria-hidden="true" />
+              <h2 className="font-semibold text-base sm:text-[17px] text-[#1f1b16]">
+                Nightly Billing Rate
               </h2>
             </div>
-            <span className="text-[11px] font-medium text-stone-600 bg-[#f7f4ee] px-2.5 py-0.5 rounded-full border border-stone-200 self-start sm:self-auto">
-              Dynamic Pricing Engine
+            <span className="text-xs font-semibold text-[#0f766e] bg-emerald-50 border border-emerald-200/80 px-3 py-1 rounded-full">
+              Hotel &amp; HomeStay
             </span>
           </div>
 
-          <p className="text-[12.5px] text-stone-500 leading-relaxed">
-            Configure the base rate per room per month for each property type. Subscription plans multiply a host's room count by this rate.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {PROPERTY_TYPES.map((pt) => {
-              const currentRate = form.propertyPricing[pt.key] ?? '';
-              const example10Rooms = Number(currentRate) > 0 ? Number(currentRate) * 10 : 0;
-
-              return (
-                <div
-                  key={pt.key}
-                  className="p-4 rounded-xl border border-stone-200/80 bg-[#faf8f4] hover:border-stone-300 transition-colors flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[13.5px] text-[#1f1b16]">
-                        {pt.label}
-                      </span>
-                      {example10Rooms > 0 && (
-                        <span className="text-[10.5px] font-mono font-medium text-[#0f766e] bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums">
-                          10 rms = ₹{example10Rooms}
-                        </span>
-                      )}
-                    </div>
-                    <span className="block text-[11.5px] text-stone-500">
-                      {pt.desc}
-                    </span>
-                  </div>
-
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-[13px]">
-                      ₹
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      aria-label={`${pt.label} rate per room per month`}
-                      className="w-full rounded-xl border border-stone-200 bg-white pl-7 pr-20 py-2 text-[13px] font-medium font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16] transition-colors"
-                      value={currentRate}
-                      onChange={(e) => updatePropertyRate(pt.key, e.target.value)}
-                      placeholder="10"
-                      required
-                    />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-stone-400 pointer-events-none">
-                      / rm / mo
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ── SECTION 3: SUBSCRIPTION PLANS & LIVE CALCULATOR ── */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-stone-500" aria-hidden="true" />
-              <h2 className="font-medium text-sm sm:text-[15px] text-[#1f1b16]">
-                Subscription plans &amp; live preview
-              </h2>
-            </div>
-            <span className="text-[11px] font-medium text-stone-600 bg-[#f7f4ee] px-2.5 py-0.5 rounded-full border border-stone-200 self-start sm:self-auto tabular-nums">
-              1 Mo · 3 Mo · 6 Mo
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-medium text-stone-600">
+              Rate per booked night
             </span>
-          </div>
-
-          {/* ── Live Plan Calculator Preview ── */}
-          <div className="rounded-xl border border-stone-200/80 bg-[#faf8f4] p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <svg className="w-4 h-4 text-stone-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <rect x="4" y="2" width="16" height="20" rx="2" />
-                  <line x1="8" y1="6" x2="16" y2="6" />
-                  <line x1="8" y1="10" x2="16" y2="10" />
-                  <line x1="8" y1="14" x2="16" y2="14" />
-                </svg>
-                <span className="text-[13px] font-medium text-[#1f1b16]">
-                  Live calculation preview
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <label htmlFor="preview-room-count" className="text-[12px] text-stone-500">
-                  Room count:
-                </label>
-                <input
-                  id="preview-room-count"
-                  type="number"
-                  min="1"
-                  max="500"
-                  step="1"
-                  value={previewRooms}
-                  onChange={(e) => setPreviewRooms(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-16 rounded-lg border border-stone-200 bg-white px-2 py-1 text-center text-[12.5px] font-mono tabular-nums text-[#1f1b16] focus:border-[#1f1b16] outline-none"
-                />
-                <span className="text-[12px] text-stone-500">rooms</span>
-              </div>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-500 text-base font-semibold">
+                ₹
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                aria-label="Nightly billing amount per booked night"
+                className="w-full min-h-[50px] rounded-2xl border border-stone-200 bg-white pl-9 pr-20 py-3 text-base font-bold font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16] shadow-xs transition-colors"
+                value={form.nightlyBillingRate}
+                onChange={(e) => updateNightlyRate(e.target.value)}
+                placeholder="50"
+                required
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-medium text-stone-400 pointer-events-none">
+                / night
+              </span>
             </div>
-
-            {/* Property Type Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-              {PROPERTY_TYPES.map((pt) => {
-                const isSelected = previewType === pt.key;
-                const rate = form.propertyPricing[pt.key] ?? 0;
-                return (
-                  <button
-                    key={pt.key}
-                    type="button"
-                    onClick={() => setPreviewType(pt.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer select-none flex items-center gap-1.5 shrink-0 ${
-                      isSelected
-                        ? 'bg-[#1f1b16] text-white'
-                        : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <span>{pt.label}</span>
-                    <span className="text-[11px] opacity-75 font-mono tabular-nums">(₹{rate}/rm)</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Calculated Plan Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              {/* 1 Month Plan */}
-              <div className="p-4 rounded-xl border border-stone-200 bg-white space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-medium text-[#1f1b16]">1 Month</span>
-                  <span className="text-[10.5px] font-medium text-stone-500 bg-[#f7f4ee] px-2 py-0.5 rounded-full">
-                    Base Plan
-                  </span>
-                </div>
-                <div className="text-2xl font-medium font-mono text-[#1f1b16] tabular-nums">
-                  ₹{calc1Month.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11.5px] text-stone-500 tabular-nums">
-                  {safeRooms} rooms × ₹{activeRate} = ₹{calc1Month}/mo
-                </div>
-              </div>
-
-              {/* 3 Months Plan */}
-              <div className="p-4 rounded-xl border border-stone-200 bg-white space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-medium text-[#1f1b16]">3 Months</span>
-                </div>
-                <div className="text-2xl font-medium font-mono text-[#1f1b16] tabular-nums">
-                  ₹{calc3Months.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11.5px] text-stone-500 tabular-nums">
-                  <span>₹{Math.round(calc3Months / 3)}/mo</span>
-                </div>
-              </div>
-
-              {/* 6 Months Plan */}
-              <div className="p-4 rounded-xl border border-emerald-200/90 bg-emerald-50/40 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-medium text-[#1f1b16]">6 Months</span>
-                </div>
-                <div className="text-2xl font-medium font-mono text-[#0f766e] tabular-nums">
-                  ₹{calc6Months.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11.5px] text-stone-600 tabular-nums">
-                  <span>₹{Math.round(calc6Months / 6)}/mo</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          </label>
         </div>
 
         {/* ── SAVE ACTION ── */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-5 flex justify-end bg-[#faf8f4]/50">
+        <div className="pt-1 flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1f1b16] text-white font-medium text-[13px] hover:bg-[#0f766e] transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto min-h-[50px] px-8 py-3 rounded-full bg-[#1f1b16] text-white font-bold text-[15px] sm:text-base hover:bg-[#0f766e] transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
           >
             {saving ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Saving configuration…</span>
+                <span>Saving…</span>
               </>
             ) : (
               <>
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                <span>Save UPI &amp; subscription pricing</span>
+                <span>Save Settings</span>
               </>
             )}
           </button>

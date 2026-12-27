@@ -17,11 +17,13 @@ export function FoodIncludedToggle({
   foodIncluded = false,
   foodPlans = [],
   foodMenuPhoto = '',
+  foodMenuPhotos = [],
   fieldErrors = {},
   setFieldErrors,
   onChange,
   onFoodPlansChange,
   onFoodMenuPhotoChange,
+  onFoodMenuPhotosChange,
 }) {
   const normType = String(propertyType || '').trim().toLowerCase();
   const isMealPlanType = MEAL_PLAN_TYPES.has(normType);
@@ -78,26 +80,54 @@ export function FoodIncludedToggle({
     onFoodPlansChange?.(plans.filter((_, i) => i !== index));
   };
 
+  const menuPhotosList =
+    Array.isArray(foodMenuPhotos) && foodMenuPhotos.length > 0
+      ? foodMenuPhotos.slice(0, 4)
+      : (foodMenuPhoto ? [foodMenuPhoto] : []);
+
+  const readCompressedFile = async (file) => {
+    try {
+      const compressed = await compressImage(file, { maxDim: 1400, quality: 0.82 });
+      if (compressed) return compressed;
+    } catch {
+      // fallback to FileReader below
+    }
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+  };
+
   const handleMenuFileChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const compressed = await compressImage(file, { maxDim: 1400, quality: 0.82 });
-      if (compressed) {
-        onFoodMenuPhotoChange?.(compressed);
-        clearFoodError('foodMenuPhoto');
-      }
-    } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          onFoodMenuPhotoChange?.(reader.result);
-          clearFoodError('foodMenuPhoto');
-        }
-      };
-      reader.readAsDataURL(file);
+    const result = await readCompressedFile(file);
+    if (result) {
+      onFoodMenuPhotoChange?.(result);
+      clearFoodError('foodMenuPhoto');
     }
+  };
+
+  const handleMultiMenuFilesChange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const remaining = Math.max(0, 4 - menuPhotosList.length);
+    if (remaining <= 0) return;
+    const selected = files.slice(0, remaining);
+    const encoded = (await Promise.all(selected.map(readCompressedFile))).filter(Boolean);
+    if (encoded.length > 0) {
+      onFoodMenuPhotosChange?.([...menuPhotosList, ...encoded].slice(0, 4));
+      clearFoodError('foodMenuPhoto');
+    }
+  };
+
+  const handleRemoveMenuPhotoAt = (idx) => {
+    const next = menuPhotosList.filter((_, i) => i !== idx);
+    onFoodMenuPhotosChange?.(next);
   };
 
   return (
@@ -169,8 +199,8 @@ export function FoodIncludedToggle({
           </div>
         </div>
 
-        {/* Square Menu Photo Upload in Same Row (reserves width so No/Yes capsule size stays constant) */}
-        {Boolean(foodIncluded) ? (
+        {/* Square Menu Photo Upload in Same Row for PG/Independent Room only */}
+        {!isMenuOnlyType && (foodIncluded ? (
           <div data-host-field="foodMenuPhoto" tabIndex={-1} className="space-y-2 shrink-0 outline-none">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 text-center">
               Menu Photo <span className="text-rose-500">*</span>
@@ -231,11 +261,73 @@ export function FoodIncludedToggle({
             aria-hidden="true"
             className="w-[90px] sm:w-[96px] md:w-[76px] shrink-0"
           />
-        )}
+        ))}
       </div>
 
-      {Boolean(foodIncluded) && isMenuOnlyType && fieldErrors?.foodMenuPhoto && (
-        <p className="text-xs text-rose-500 font-medium">{fieldErrors.foodMenuPhoto}</p>
+      {/* Multi-photo Menu Upload (up to 4) placed directly below No/Yes for Hotel & HomeStay */}
+      {Boolean(foodIncluded) && isMenuOnlyType && (
+        <div data-host-field="foodMenuPhoto" tabIndex={-1} className="space-y-2 pt-1 outline-none">
+          <div className="flex items-center justify-between gap-2">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              Menu Photos <span className="text-rose-500">*</span>
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {menuPhotosList.length}/4 added
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {menuPhotosList.map((photo, idx) => (
+              <div
+                key={idx}
+                className="relative aspect-square rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shadow-xs"
+              >
+                <img
+                  src={photo}
+                  alt={`Menu ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
+                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[9px] font-semibold leading-none backdrop-blur-xs">
+                  {formatMemorySize(getImageSize(photo))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveMenuPhotoAt(idx)}
+                  aria-label={`Remove menu photo ${idx + 1}`}
+                  className="absolute top-1.5 right-1.5 w-8 h-8 rounded-full bg-white/95 hover:bg-rose-50 border border-slate-200 text-slate-700 hover:text-rose-600 flex items-center justify-center shadow-sm transition-colors cursor-pointer active:scale-95"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </div>
+            ))}
+
+            {menuPhotosList.length < 4 && (
+              <label
+                className={`aspect-square rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-1.5 p-2 text-center cursor-pointer transition-colors ${
+                  fieldErrors?.foodMenuPhoto
+                    ? 'border-rose-400 bg-rose-50/70'
+                    : 'border-slate-300 bg-slate-50/70 hover:bg-slate-100/80 hover:border-emerald-500/60'
+                }`}
+              >
+                <ImagePlus className="w-6 h-6 text-emerald-600 shrink-0" />
+                <span className="text-[11px] font-semibold text-slate-600 leading-tight">
+                  Add Menu ({4 - menuPhotosList.length} left)
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleMultiMenuFilesChange}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          {fieldErrors?.foodMenuPhoto && (
+            <p className="text-xs text-rose-500 font-medium">{fieldErrors.foodMenuPhoto}</p>
+          )}
+        </div>
       )}
 
       {Boolean(foodIncluded) && !isMenuOnlyType && (

@@ -611,7 +611,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
+                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-rose-500 hover:bg-rose-600 text-white border-rose-600/20 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.4)]"
                   >
                     Close
                   </button>
@@ -641,7 +641,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={isModal ? onClose : handleClearEditableFields}
-                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200/90 shadow-2xs"
+                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-rose-500 hover:bg-rose-600 text-white border-rose-600/20 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.4)]"
                   >
                     {isModal ? 'Close' : 'Clear'}
                   </button>

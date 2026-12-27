@@ -247,13 +247,11 @@ export function HeroSection() {
         triggerGlobalLoader();
         navigate('/search');
       }}
-      className="relative overflow-hidden w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-4 sm:py-3 sm:px-5 lg:py-3.5 lg:px-7 min-h-[40px] sm:min-h-[44px] lg:min-h-[48px] rounded-full bg-[#00A6FF] hover:bg-[#0095E8] active:bg-[#0084D1] text-white font-bold text-[11px] sm:text-xs lg:text-sm tracking-wider uppercase border border-white/40 shadow-[0_6px_18px_-3px_rgba(0,166,255,0.45)] backdrop-blur-xs active:scale-95 transition-all duration-150 cursor-pointer select-none group lg:mx-0 whitespace-nowrap"
+      className="relative overflow-hidden w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-4 sm:py-3 sm:px-5 lg:py-3.5 lg:px-7 min-h-[40px] sm:min-h-[44px] lg:min-h-[48px] rounded-full bg-black hover:bg-neutral-900 active:bg-neutral-950 text-white font-bold text-[11px] sm:text-xs lg:text-sm tracking-wider uppercase border border-white/25 shadow-[0_6px_18px_-3px_rgba(0,0,0,0.45)] backdrop-blur-xs active:scale-95 transition-all duration-150 cursor-pointer select-none group lg:mx-0 whitespace-nowrap"
     >
       <span className="button-flash-sweep button-flash-sweep-light pointer-events-none" />
       <span className="relative z-10 tracking-[0.14em]">
-        {stats.staysCount !== null && stats.staysCount !== undefined
-          ? `Explore ${stats.staysCount > 999 ? `${(stats.staysCount / 1000).toFixed(1)}k+` : stats.staysCount.toLocaleString()} ${stats.staysCount === 1 ? 'Stay' : 'Stays'}`
-          : 'Explore Stays'}
+        Explore
       </span>
       <svg
         className="relative z-10 w-4 h-4 text-white transition-transform group-hover:translate-x-1"

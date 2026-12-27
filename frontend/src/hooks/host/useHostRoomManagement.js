@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { adminAPI, bookingsAPI } from '../../services/api';
 import { toast } from '../../context/ToastContext';
 import { isSameRoom, isRoomMatchingCategory } from '../../utils/dateUtils';
-import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
+const ROOM_COUNT_LOCKED_MESSAGE = 'Room count cannot be changed.';
 import { saveHostPropertyToCache } from './useHostDashboardData';
 
 export function useHostRoomManagement({

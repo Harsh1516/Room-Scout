@@ -94,7 +94,6 @@ const hostSchema = new mongoose.Schema(
     subscription: {
       planCode: {
         type: String,
-        enum: ['monthly', 'quarterly', 'halfYearly', 'yearly', 'none', 'custom'],
         default: 'none',
       },
       planLabel: { type: String, trim: true },

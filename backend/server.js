@@ -19,7 +19,6 @@ import { apiLimiter } from './middleware/rateLimitMiddleware.js';
 import { sanitizeInput } from './middleware/sanitizeMiddleware.js';
 import { autoExpireBookings } from './controllers/bookingController.js';
 import { processExtendValidityNotifications } from './services/renewalNotificationService.js';
-import { backfillFreeLaunchOfferForApprovedStays } from './utils/freeOfferUtils.js';
 import './config/env.js';
 import { env } from './config/env.js';
 import { createCorsOriginChecker } from './utils/corsConfig.js';
@@ -227,7 +226,6 @@ connectDB().then(() => {
   });
 
   // Run initial booking request expiry check & schedule recurring background sweep with overlap guards
-  backfillFreeLaunchOfferForApprovedStays().catch((err) => console.error('Initial free launch offer backfill error:', err));
   autoExpireBookings().catch((err) => console.error('Initial auto-expire error:', err));
   processExtendValidityNotifications().catch((err) => console.error('Initial renewal reminder error:', err));
   let renewalTick = 0;

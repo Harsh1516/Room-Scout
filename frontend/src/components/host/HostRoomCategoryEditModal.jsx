@@ -4,7 +4,7 @@ import { Plus, Minus } from 'lucide-react';
 import HostCategoryMediaFeatures from './HostCategoryMediaFeatures';
 import { InstantDialog } from '../common/InstantDialog';
 import { toast } from '../../context/ToastContext';
-import { ROOM_COUNT_LOCKED_MESSAGE } from '../../utils/subscriptionLock';
+const ROOM_COUNT_LOCKED_MESSAGE = 'Room count cannot be changed.';
 import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,

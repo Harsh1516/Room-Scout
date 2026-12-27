@@ -14,7 +14,6 @@ export function extractCreditAmountFromLine(line, utr) {
     const descIdx = parts.findIndex((p) => p.includes(utr));
     const searchParts = descIdx >= 0 ? parts.slice(descIdx + 1) : parts;
 
-    // Filter valid positive numeric amounts (ignore dates, UTR, long numbers)
     const candidates = [];
     for (let i = 0; i < searchParts.length; i++) {
       const col = searchParts[i];
@@ -33,24 +32,53 @@ export function extractCreditAmountFromLine(line, utr) {
 
     if (candidates.length === 1) return candidates[0].val;
     if (candidates.length >= 2) {
-      // In typical bank CSV [Debit, Credit, Balance], Balance is last. Credit is candidate before last.
+      // Last column is closing balance; transaction credit is before it
       return candidates[candidates.length - 2].val;
     }
   }
 
-  // 2. Regex search for CR / Credit / Deposit / Rs / INR patterns
-  const match = line.match(/(?:CR|Credit|Deposit|INR|Rs\.?|\u20B9)[\s:,/-]*([0-9,]+(?:\.[0-9]{1,2})?)/i);
-  if (match) {
-    const num = parseFloat(match[1].replace(/,/g, ''));
-    if (!isNaN(num) && num > 0) return num;
+  // 2. Strip UTR and dates so they are never mistaken for amounts
+  let cleanedLine = line;
+  if (utr) cleanedLine = cleanedLine.split(utr).join(' ');
+  cleanedLine = cleanedLine
+    .replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, ' ')
+    .replace(/\b\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4}\b/g, ' ');
+
+  // 3. Extract all decimal currency numbers (including glued table columns like NAME200.00 or +200.00)
+  const decimalMatches = [...cleanedLine.matchAll(/(?<![\d.])(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?![\d])/g)]
+    .map((m) => parseFloat(m[1].replace(/,/g, '')))
+    .filter((v) => !isNaN(v) && v > 0);
+
+  // Typical bank row: [Amount(INR), Balance(INR)] -> Amount(INR) is the first amount
+  if (decimalMatches.length >= 2) {
+    return decimalMatches[0];
   }
 
-  // 3. Fallback: Any standalone decimal currency number in the line that isn't the UTR
-  const generalNumbers = [...line.matchAll(/(?:^|[\s,])(\d{2,6}(?:\.\d{2}))(?=[\s,]|$)/g)]
-    .map((m) => parseFloat(m[1]))
-    .filter((v) => !isNaN(v) && v > 0);
-  if (generalNumbers.length === 1) return generalNumbers[0];
-  if (generalNumbers.length >= 2) return generalNumbers[generalNumbers.length - 2];
+  // 3b. If Amount(INR) has 0 or 1 decimal places (e.g. "20" or "20.0") while Balance has 2 decimals ("55.81"),
+  // strip slash-separated narration tokens (UPI/...) and @ handles, then extract all amounts
+  const strippedNarration = cleanedLine
+    .replace(/\S*\/\S*/g, ' ')
+    .replace(/\S*@\S*/g, ' ');
+  const allAmounts = [...strippedNarration.matchAll(/(?<![\d.])(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d.])/g)]
+    .map((m) => parseFloat(m[1].replace(/,/g, '')))
+    .filter((v) => !isNaN(v) && v > 0 && v < 10000000);
+
+  if (allAmounts.length >= 2) {
+    return allAmounts[0];
+  }
+
+  if (decimalMatches.length === 1) {
+    const onlyVal = decimalMatches[0];
+    const hasCrBalanceSuffix = new RegExp(`${String(onlyVal).replace('.', '\\.')}\\s*(?:Cr|Dr)\\b`, 'i').test(cleanedLine);
+    if (!hasCrBalanceSuffix) return onlyVal;
+  }
+
+  // 4. Fallback: explicit currency prefix (INR / Rs. / ₹)
+  const currMatch = cleanedLine.match(/(?:INR|Rs\.?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+  if (currMatch) {
+    const num = parseFloat(currMatch[1].replace(/,/g, ''));
+    if (!isNaN(num) && num > 0 && String(Math.floor(num)).length <= 8) return num;
+  }
 
   return null;
 }
@@ -68,6 +96,15 @@ import { Host } from '../models/Host.js';
 import { Stay } from '../models/Stay.js';
 import { PlatformPaymentSettings } from '../models/PlatformPaymentSettings.js';
 import { HostSubscriptionPayment } from '../models/HostSubscriptionPayment.js';
+import { HostNightlyBilling } from '../models/HostNightlyBilling.js';
+import { NightlyBillPayment } from '../models/NightlyBillPayment.js';
+import {
+  NIGHTLY_RATE_INR,
+  getConfiguredNightlyRate,
+  isNightlyBillingPropertyType,
+  getBillingMonthKey,
+  syncNightlyBillingHostActiveState,
+} from '../services/nightlyBillingService.js';
 import { uploadSecureImage } from '../utils/imageSecurity.js';
 import {
   sendSubscriptionRequestToAdminEmail,
@@ -365,12 +402,20 @@ export async function getHostSubscriptionStatus(req, res, next) {
       .select('title propertyName type location city images isPublished subscription roomRates rooms isApproved')
       .lean();
 
+    const isNightlyBilling = isNightlyBillingPropertyType(stay?.type);
+
     // Check expiration and sync state
     const now = new Date();
     let currentStatus = host.subscription?.status || 'NONE';
-    const expiresAt = host.subscription?.expiresAt ? new Date(host.subscription.expiresAt) : null;
+    let expiresAt = host.subscription?.expiresAt ? new Date(host.subscription.expiresAt) : null;
 
-    if (expiresAt && expiresAt <= now && currentStatus === 'ACTIVE') {
+    if (isNightlyBilling && (host.status === 'Approved' || stay?.isApproved)) {
+      const synced = await syncNightlyBillingHostActiveState(host, stay, now);
+      if (synced) {
+        currentStatus = synced.isActive ? 'ACTIVE' : 'EXPIRED';
+        if (synced.expiresAt) expiresAt = synced.expiresAt;
+      }
+    } else if (expiresAt && expiresAt <= now && currentStatus === 'ACTIVE') {
       currentStatus = 'EXPIRED';
       await Host.updateOne(
         { _id: host._id },
@@ -448,8 +493,45 @@ export async function getHostSubscriptionStatus(req, res, next) {
       }
     }
 
+    let nightlyBillingPayload = null;
+    if (isNightlyBilling) {
+      const configuredRate = await getConfiguredNightlyRate();
+      const currentMonthKey = getBillingMonthKey(now);
+      const [bills, paymentHistory] = await Promise.all([
+        HostNightlyBilling.find({ hostId: host._id })
+          .sort({ monthKey: -1 })
+          .limit(12)
+          .lean(),
+        NightlyBillPayment.find({ hostId: host._id })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .lean(),
+      ]);
+      const currentBill =
+        bills.find((b) => b.monthKey === currentMonthKey) || {
+          monthKey: currentMonthKey,
+          ratePerNight: configuredRate,
+          totalBookedNights: 0,
+          totalAmountDue: 0,
+          status: 'OPEN',
+          entries: [],
+        };
+      const unpaidBills = bills.filter(
+        (b) => b.monthKey < currentMonthKey && Number(b.totalAmountDue || 0) > 0
+      );
+      nightlyBillingPayload = {
+        ratePerNight: configuredRate,
+        currentMonthKey,
+        currentBill,
+        unpaidBills,
+        history: paymentHistory.length > 0 ? paymentHistory : bills,
+      };
+    }
+
     return res.json({
       success: true,
+      billingMode: isNightlyBilling ? 'NIGHTLY_BILLING' : 'PLAN',
+      nightlyBilling: nightlyBillingPayload,
       subscription: {
         status: hasActiveSubscription ? 'ACTIVE' : currentStatus,
         planCode: host.subscription?.planCode || 'none',
@@ -1386,7 +1468,7 @@ export async function bulkRejectSubscriptions(req, res, next) {
 // @access  Private (Admin)
 export async function extractStatementUtrs(req, res, next) {
   try {
-    const { fileBase64, fileName = '', fileText = '' } = req.body || {};
+    const { fileBase64, fileName = '', fileText = '', password = '' } = req.body || {};
 
     let rawText = String(fileText || '');
 
@@ -1399,12 +1481,27 @@ export async function extractStatementUtrs(req, res, next) {
 
         const cleanBase64 = fileBase64.replace(/^data:[^;]+;base64,/, '');
         const buffer = Buffer.from(cleanBase64, 'base64');
-        const parser = new PDFParse({ data: buffer });
+        const parser = new PDFParse({
+          data: buffer,
+          ...(password ? { password: String(password) } : {}),
+        });
         const pdfData = await parser.getText();
         if (pdfData && pdfData.text) {
           rawText += '\n' + pdfData.text;
         }
       } catch (pdfErr) {
+        if (
+          pdfErr?.name === 'PasswordException' ||
+          /password/i.test(String(pdfErr?.message || ''))
+        ) {
+          return res.status(400).json({
+            success: false,
+            code: 'PDF_PASSWORD_REQUIRED',
+            message: password
+              ? 'Incorrect PDF password. Please check and try again.'
+              : 'This PDF is password-protected. Enter the PDF password or upload an unlocked PDF/CSV.',
+          });
+        }
         console.warn('PDF parsing fallback, scanning buffer bytes:', pdfErr.message);
         try {
           const cleanBase64 = fileBase64.replace(/^data:[^;]+;base64,/, '');
@@ -1426,19 +1523,53 @@ export async function extractStatementUtrs(req, res, next) {
       });
     }
 
-    // Extract all 12-digit numeric sequences
+    // Extract all 12-digit numeric sequences (including digits wrapped across PDF table lines)
+    const joinedWrappedDigits = rawText.replace(/(\d)\s*[\r\n]+\s*(\d)/g, '$1$2');
     const utrRegex = /(?:^|[^0-9])([0-9]{12})(?![0-9])/g;
-    const matches = [...rawText.matchAll(utrRegex)].map((m) => m[1]);
+    const matches = [
+      ...[...rawText.matchAll(utrRegex)].map((m) => m[1]),
+      ...[...joinedWrappedDigits.matchAll(utrRegex)].map((m) => m[1]),
+    ];
 
     // Deduplicate while preserving order of first appearance
     const uniqueUtrs = Array.from(new Set(matches));
 
-    // Also extract line snippets and amounts if possible
+    // Also extract line snippets and amounts (include full transaction row: date/Amount(INR) line + narration/UTR lines)
     const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const startsNewTxRegex = /^\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\b/;
+    const anyUtrRegex = /(?:^|[^0-9])([0-9]{12})(?![0-9])/;
     const utrEntries = uniqueUtrs.map((utr) => {
-      const matchingLine = lines.find((line) => line.includes(utr)) || '';
-      const amount = extractCreditAmountFromLine(matchingLine, utr);
-      const date = extractDateFromLine(matchingLine);
+      const lineIdx = lines.findIndex((line) => line.replace(/\s+/g, '').includes(utr));
+      const matchingLine = lineIdx >= 0 ? lines[lineIdx] : '';
+      const txLines = [];
+
+      if (lineIdx >= 0) {
+        // If UTR is on a wrapped narration line below the Date/Amount(INR) line, walk up to the Date line
+        const prevLines = [];
+        if (!startsNewTxRegex.test(matchingLine)) {
+          for (let back = 1; back <= 4 && lineIdx - back >= 0; back++) {
+            const prevLine = lines[lineIdx - back];
+            const otherUtr = prevLine.match(anyUtrRegex);
+            if (otherUtr && otherUtr[1] !== utr) break;
+            prevLines.unshift(prevLine);
+            if (startsNewTxRegex.test(prevLine)) break;
+          }
+        }
+        txLines.push(...prevLines, matchingLine);
+
+        // Include continuation lines below until next transaction date or next UTR
+        for (let offset = 1; offset <= 3 && lineIdx + offset < lines.length; offset++) {
+          const nextLine = lines[lineIdx + offset];
+          if (startsNewTxRegex.test(nextLine)) break;
+          const otherUtr = nextLine.match(anyUtrRegex);
+          if (otherUtr && otherUtr[1] !== utr) break;
+          txLines.push(nextLine);
+        }
+      }
+
+      const txBlock = txLines.join(' ');
+      const amount = extractCreditAmountFromLine(txBlock || matchingLine, utr);
+      const date = extractDateFromLine(txBlock || matchingLine);
       return {
         utr,
         amount,
@@ -1591,6 +1722,226 @@ export async function subscribeSubscriptionStream(req, res) {
     if (!res.headersSent) res.status(500).end();
   }
 }
+
+// @desc    Host submits monthly nightly billing payment (UTR + optional screenshot)
+// @route   POST /api/subscriptions/nightly-bill/submit
+// @access  Private (Host)
+export const submitNightlyBillPayment = async (req, res, next) => {
+  try {
+    const callerId = req.user?._id;
+    const callerEmail = req.user?.email?.toLowerCase().trim();
+    const host = await Host.findOne({
+      $or: [
+        ...(callerId && mongoose.Types.ObjectId.isValid(callerId) ? [{ _id: callerId }] : []),
+        ...(callerEmail ? [{ email: callerEmail }] : []),
+      ],
+    });
+    if (!host) {
+      return res.status(404).json({ success: false, message: 'Host account not found.' });
+    }
+
+    const { monthKey, utrNumber, screenshot } = req.body;
+    const cleanUtr = String(utrNumber || '').replace(/[^0-9]/g, '').trim();
+    if (!/^\d{12}$/.test(cleanUtr)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 12-digit numeric UTR.' });
+    }
+
+    const targetMonthKey = monthKey || getBillingMonthKey(new Date());
+    const bill = await HostNightlyBilling.findOne({ hostId: host._id, monthKey: targetMonthKey });
+    const remainingDue = bill ? Number(bill.totalAmountDue || 0) : 0;
+    if (!bill || remainingDue <= 0) {
+      return res.status(400).json({ success: false, message: 'No remaining billable amount due for the selected month.' });
+    }
+    if (bill.status === 'PAYMENT_PENDING') {
+      return res.status(400).json({ success: false, message: 'A payment for this month is already pending admin verification.' });
+    }
+
+    let uploadedScreenshot = '';
+    if (screenshot && typeof screenshot === 'string' && screenshot.trim()) {
+      uploadedScreenshot = await uploadSecureImage(screenshot.trim(), 'stayin/nightly-bills');
+    }
+
+    const now = new Date();
+    bill.utrNumber = cleanUtr;
+    if (uploadedScreenshot) bill.screenshot = uploadedScreenshot;
+    bill.pendingAmount = remainingDue;
+    bill.pendingNights = Number(bill.totalBookedNights || 0);
+    bill.status = 'PAYMENT_PENDING';
+    bill.submittedAt = now;
+    bill.rejectionReason = '';
+    await bill.save();
+
+    const paymentRequest = await NightlyBillPayment.create({
+      billId: bill._id,
+      hostId: host._id,
+      stayId: bill.stayId || null,
+      propertyTitle: bill.propertyTitle || '',
+      propertyType: bill.propertyType || 'Hotel',
+      hostName: bill.hostName || host.name || '',
+      hostEmail: bill.hostEmail || host.email || '',
+      monthKey: bill.monthKey,
+      nightsCount: bill.pendingNights,
+      ratePerNight: bill.ratePerNight || 50,
+      amount: remainingDue,
+      utrNumber: cleanUtr,
+      screenshot: uploadedScreenshot || '',
+      status: 'PAYMENT_PENDING',
+      submittedAt: now,
+    });
+
+    emitToAdmin('admin:nightly_bill_submitted', {
+      billId: paymentRequest._id.toString(),
+      hostId: host._id.toString(),
+      monthKey: bill.monthKey,
+      amount: remainingDue,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Monthly bill payment submitted for admin verification.',
+      bill,
+      paymentRequest,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// @desc    Admin lists Hotel/HomeStay monthly nightly bills
+// @route   GET /api/admin/nightly-bills
+// @access  Private (Admin)
+export const getAdminNightlyBills = async (req, res, next) => {
+  try {
+    const { status, monthKey } = req.query;
+    const filter = {
+      status: status && status !== 'ALL' ? status : 'PAYMENT_PENDING',
+    };
+    if (monthKey) filter.monthKey = monthKey;
+
+    const [bills, groupedCounts] = await Promise.all([
+      NightlyBillPayment.find(filter)
+        .sort({ createdAt: -1 })
+        .limit(200)
+        .lean(),
+      NightlyBillPayment.aggregate([
+        ...(monthKey ? [{ $match: { monthKey } }] : []),
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const counts = {
+      PAYMENT_PENDING: 0,
+      PAID: 0,
+      REJECTED: 0,
+    };
+    for (const row of groupedCounts) {
+      if (row?._id && Object.prototype.hasOwnProperty.call(counts, row._id)) {
+        counts[row._id] = Number(row.count || 0);
+      }
+    }
+
+    return res.json({ success: true, bills, counts });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// @desc    Admin verifies or rejects a Hotel/HomeStay monthly bill payment
+// @route   POST /api/admin/nightly-bills/:id/verify
+// @access  Private (Admin)
+export const verifyAdminNightlyBill = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { action = 'approve', reason = '' } = req.body;
+    const paymentReq = await NightlyBillPayment.findById(id);
+    const bill = paymentReq
+      ? await HostNightlyBilling.findById(paymentReq.billId)
+      : await HostNightlyBilling.findById(id);
+    if (!bill && !paymentReq) {
+      return res.status(404).json({ success: false, message: 'Monthly bill record not found.' });
+    }
+
+    const now = new Date();
+    if (action === 'reject') {
+      const rejectMsg = String(reason || 'Payment could not be verified.').trim();
+      if (paymentReq) {
+        paymentReq.status = 'REJECTED';
+        paymentReq.verifiedAt = now;
+        paymentReq.verifiedByAdmin = req.user?.email || 'admin';
+        paymentReq.rejectionReason = rejectMsg;
+        await paymentReq.save();
+      }
+      if (bill) {
+        bill.pendingAmount = 0;
+        bill.pendingNights = 0;
+        bill.utrNumber = '';
+        bill.status = Number(bill.totalAmountDue || 0) > 0 ? 'OPEN' : 'PAID';
+        bill.rejectionReason = rejectMsg;
+        await bill.save();
+        const host = await Host.findById(bill.hostId).lean();
+        const stay = await Stay.findOne({ hostId: bill.hostId }).lean();
+        if (host && stay) {
+          await syncNightlyBillingHostActiveState(host, stay, now);
+        }
+        emitToHost(bill.hostId, 'billing:updated', { billId: bill._id.toString(), status: 'REJECTED' });
+      }
+      return res.json({ success: true, message: 'Monthly bill payment rejected.', bill: paymentReq || bill });
+    }
+
+    if (paymentReq) {
+      paymentReq.status = 'PAID';
+      paymentReq.verifiedAt = now;
+      paymentReq.verifiedByAdmin = req.user?.email || 'admin';
+      paymentReq.rejectionReason = '';
+      await paymentReq.save();
+    }
+
+    if (bill) {
+      const credited =
+        Number(paymentReq?.amount || 0) > 0
+          ? Number(paymentReq.amount)
+          : Number(bill.pendingAmount || 0) > 0
+          ? Number(bill.pendingAmount)
+          : Number(bill.totalAmountDue || 0);
+      const creditedNights =
+        Number(paymentReq?.nightsCount || 0) > 0
+          ? Number(paymentReq.nightsCount)
+          : Number(bill.pendingNights || 0) > 0
+          ? Number(bill.pendingNights)
+          : Number(bill.totalBookedNights || 0);
+      bill.amountPaid = Number(bill.amountPaid || 0) + credited;
+      bill.totalAmountDue = Math.max(0, Number(bill.totalAmountDue || 0) - credited);
+      bill.totalBookedNights = Math.max(0, Number(bill.totalBookedNights || 0) - creditedNights);
+      bill.pendingAmount = 0;
+      bill.pendingNights = 0;
+      bill.utrNumber = '';
+      bill.status = bill.totalAmountDue > 0 ? 'OPEN' : 'PAID';
+      if (bill.totalAmountDue <= 0) {
+        bill.entries = [];
+      } else if (bill.submittedAt && Array.isArray(bill.entries)) {
+        const cutoff = new Date(bill.submittedAt).getTime();
+        bill.entries = bill.entries.filter((entry) => new Date(entry.recordedAt || 0).getTime() > cutoff);
+      }
+      bill.paidAt = now;
+      bill.verifiedAt = now;
+      bill.verifiedByAdmin = req.user?.email || 'admin';
+      bill.rejectionReason = '';
+      await bill.save();
+
+      const host = await Host.findById(bill.hostId).lean();
+      const stay = await Stay.findOne({ hostId: bill.hostId }).lean();
+      if (host && stay) {
+        await syncNightlyBillingHostActiveState(host, stay, now);
+      }
+
+      emitToHost(bill.hostId, 'billing:updated', { billId: bill._id.toString(), status: 'PAID' });
+    }
+
+    return res.json({ success: true, message: 'Monthly bill payment verified and property activated.', bill: paymentReq || bill });
+  } catch (err) {
+    return next(err);
+  }
+};
 
 
 

@@ -42,6 +42,7 @@ const platformPaymentSettingsSchema = new mongoose.Schema(
     mobileNumber: { type: String, trim: true, default: '' },
     qrCodeUrl: { type: String, trim: true, default: '' },
     paymentInstructions: { type: String, trim: true, default: '' },
+    nightlyBillingRate: { type: Number, default: 50, min: 0 },
     propertyPricing: {
       type: propertyPricingSchema,
       default: () => ({

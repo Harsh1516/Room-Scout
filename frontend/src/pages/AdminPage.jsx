@@ -99,9 +99,30 @@ export function AdminPage() {
  const [loadingSubscriptions, setLoadingSubscriptions] = useState(false);
  const [loading, setLoading] = useState(true);
  const [searchQuery, setSearchQuery] = useState('');
+ const [hostTypeTab, setHostTypeTab] = useState('ALL'); // 'ALL' | 'PG' | 'Hotel' | 'HomeStay' | 'Flat' | 'Independent Room'
 
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'oldest' | 'name_asc' | 'name_desc'
+
+  useEffect(() => {
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
+    const prevBodyOverscroll = document.body.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = 'contain';
+    document.body.style.overscrollBehaviorY = 'contain';
+
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
+      document.body.style.overscrollBehaviorY = prevBodyOverscroll;
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showFilterMenu) return;
@@ -742,12 +763,26 @@ export function AdminPage() {
  const approvedHostsCount = useMemo(() => hosts.filter((h) => h.status === 'Approved').length, [hosts]);
  const pendingHostsCount = useMemo(() => hosts.filter((h) => h.status !== 'Approved').length, [hosts]);
 
+ const hostTypeCounts = useMemo(() => {
+ const counts = { ALL: hosts.length, PG: 0, Hotel: 0, HomeStay: 0, Flat: 0, 'Independent Room': 0 };
+ hosts.forEach((h) => {
+ const t = String(h.propertyType || h.type || '').trim();
+ const key = Object.keys(counts).find((k) => k !== 'ALL' && k.toLowerCase() === t.toLowerCase());
+ if (key) counts[key] += 1;
+ });
+ return counts;
+ }, [hosts]);
+
  const filteredHosts = useMemo(() => {
  let list = hosts;
  if (hostStatusFilter === 'approved') {
  list = list.filter((h) => h.status === 'Approved');
  } else if (hostStatusFilter === 'pending') {
  list = list.filter((h) => h.status !== 'Approved');
+ }
+
+ if (hostTypeTab !== 'ALL') {
+ list = list.filter((h) => String(h.propertyType || h.type || '').trim().toLowerCase() === hostTypeTab.toLowerCase());
  }
 
  const q = searchQuery.toLowerCase().trim();
@@ -779,7 +814,7 @@ export function AdminPage() {
  }
  return 0;
  });
- }, [hosts, hostStatusFilter, searchQuery, sortBy]);
+ }, [hosts, hostStatusFilter, hostTypeTab, searchQuery, sortBy]);
 
  const handleExportCSV = (dataList, filename = 'stayin-users.csv') => {
  if (!dataList || dataList.length === 0) {
@@ -847,9 +882,9 @@ export function AdminPage() {
     },
     {
       id: 'subscriptions',
-      label: 'Subscriptions',
-      count: subscriptionCounts.pending > 0 ? subscriptionCounts.pending : subscriptions.length,
-      isAlert: subscriptionCounts.pending > 0,
+      label: 'Nightly Bills',
+      count: 0,
+      isAlert: false,
       icon: (
         <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" strokeLinecap="round" strokeLinejoin="round" />
@@ -903,12 +938,12 @@ export function AdminPage() {
       subtitle: `${approvedHostsCount} approved live · ${pendingHostsCount} awaiting review`,
     },
     subscriptions: {
-      title: 'Host Subscriptions',
-      subtitle: `${subscriptionCounts.pending || 0} pending UTR verification · ${subscriptionCounts.verified || 0} active`,
+      title: 'Hotel & HomeStay Nightly Bills',
+      subtitle: 'Monthly ₹50/night online booking bills & payment verification',
     },
     upi: {
-      title: 'UPI & Plan Pricing',
-      subtitle: 'Configure platform receiver VPA, per-room rates, and duration discounts',
+      title: 'UPI & Billing Settings',
+      subtitle: 'Receiver UPI & nightly rate',
     },
   }[activeTab] || { title: 'Admin Console', subtitle: '' };
 
@@ -990,7 +1025,7 @@ export function AdminPage() {
       {/* ===================================================================== */}
       {/* FULL-WIDTH STICKY ADMIN TOPBAR */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-40 w-full bg-[#faf8f4]/95 backdrop-blur-md border-b border-stone-200/80">
+      <header className="hidden md:block sticky top-0 z-40 w-full bg-[#faf8f4]/95 backdrop-blur-md border-b border-stone-200/80">
         <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* LEFT: Brand & Database Shortcut */}
           <div className="flex items-center gap-2 shrink-0">
@@ -1129,70 +1164,30 @@ export function AdminPage() {
           </div>
         </div>
 
-        {/* MOBILE TAB BAR (Single scrollable row, zero wrapping or overlap) */}
-        <div className="md:hidden border-t border-stone-200/70 bg-[#f7f4ee]/95 px-4 py-2 overflow-x-auto no-scrollbar">
-          <div role="tablist" aria-label="Admin sections mobile" className="flex items-center gap-1.5 w-max">
-            {adminTabs.map((tab, idx) => {
-              const isSelected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setSearchQuery('');
-                  }}
-                  className={`flex-none px-3 py-1.5 rounded-full text-[12px] flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#1f1b16] text-white font-medium'
-                      : 'bg-white text-stone-600 border border-stone-200/80 font-normal'
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.count !== null && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium tabular-nums leading-none ${
-                        tab.isAlert
-                          ? 'bg-amber-500 text-white'
-                          : isSelected
-                          ? 'bg-white/20 text-white'
-                          : 'bg-stone-100 text-stone-600'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </header>
 
       {/* BEGIN: MainContent */}
-      <main className="relative z-10 w-full flex-1 flex flex-col">
+      <main className="relative z-10 w-full flex-1 flex flex-col pb-24 md:pb-0">
         {/* Clean Full-Width Editorial Section Heading */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-stone-200/80 flex flex-col sm:flex-row sm:items-end justify-between gap-2 bg-white">
-          <div>
-            <h1 className="text-2xl sm:text-[26px] font-medium tracking-tight text-[#1f1b16] leading-tight">
-              {sectionMeta.title}
-            </h1>
-            <p className="text-[13px] text-stone-500 mt-0.5">
-              {sectionMeta.subtitle}
-            </p>
-          </div>
+        {activeTab !== 'subscriptions' && (
+          <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-stone-200/80 flex flex-col sm:flex-row sm:items-end justify-between gap-2 bg-white">
+            <div>
+              <h1 className="text-xl sm:text-[26px] font-semibold tracking-tight text-[#1f1b16] leading-tight">
+                {sectionMeta.title}
+              </h1>
+              <p className="text-[13.5px] sm:text-sm text-stone-500 mt-1">
+                {sectionMeta.subtitle}
+              </p>
+            </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-[12px] text-stone-500">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#faf8f4] border border-stone-200/80">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Live sync</span>
-            </span>
+            <div className="hidden sm:flex items-center gap-2 text-[12px] text-stone-500">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#faf8f4] border border-stone-200/80">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                <span>Live sync</span>
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 1. UPI Tab Panel */}
         <div
@@ -1510,6 +1505,35 @@ export function AdminPage() {
               </span>
             </div>
 
+            {/* Property Type Record Tabs */}
+            <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+              {['ALL', 'PG', 'Hotel', 'HomeStay', 'Flat', 'Independent Room'].map((typeKey) => {
+                const isActiveType = hostTypeTab === typeKey;
+                const count = hostTypeCounts[typeKey] || 0;
+                return (
+                  <button
+                    key={typeKey}
+                    type="button"
+                    onClick={() => setHostTypeTab(typeKey)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      isActiveType
+                        ? 'bg-[#1f1b16] text-white'
+                        : 'bg-[#f7f4ee] text-stone-700 hover:bg-stone-200/80 border border-stone-200/80'
+                    }`}
+                  >
+                    <span>{typeKey === 'ALL' ? 'All Types' : typeKey}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                        isActiveType ? 'bg-white/20 text-white' : 'bg-white text-stone-600'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Right: Multi-select Action + Search + Export */}
             <div className="flex items-center gap-2 flex-wrap justify-end">
               {selectedHostIds.length > 0 && (
@@ -1695,6 +1719,52 @@ export function AdminPage() {
         </div>
       </main>
       {/* END: MainContent */}
+
+      {/* Mobile Bottom Console (User, Host, Bill, UPI) */}
+      <div
+        aria-hidden="true"
+        className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 h-24 sm:h-28 z-40 bg-gradient-to-t from-black/30 via-black/10 to-transparent"
+      />
+      <div className="md:hidden fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center items-center select-none pb-[env(safe-area-inset-bottom,0px)]">
+        <nav
+          role="tablist"
+          aria-label="Admin sections mobile"
+          className="pointer-events-auto relative grid grid-cols-4 p-1 sm:p-1.5 h-[54px] sm:h-[56px] min-h-[54px] rounded-full border border-slate-200/90 shadow-[0_0_28px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.14)] bg-white/95 backdrop-blur-md gap-1 select-none w-[340px] sm:w-[370px] max-w-[calc(100vw-32px)] items-center"
+        >
+          {[
+            { id: 'users', label: 'User' },
+            { id: 'hosts', label: 'Host' },
+            { id: 'subscriptions', label: 'Bill' },
+            { id: 'upi', label: 'UPI' },
+          ].map((item) => {
+            const isSelected = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setSearchQuery('');
+                }}
+                className={`relative w-full h-full rounded-full text-[15px] sm:text-[17px] font-semibold tracking-tight transition-colors duration-150 flex items-center justify-center select-none cursor-pointer ${
+                  isSelected ? 'text-white' : 'text-slate-700 hover:text-[#1f1b16]'
+                }`}
+              >
+                {isSelected && (
+                  <motion.div
+                    layoutId="adminNavbarMobileActiveCapsule"
+                    className="absolute inset-0 bg-[#1f1b16] rounded-full shadow-[0_2px_8px_rgba(31,27,22,0.3)] z-0 pointer-events-none"
+                    transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.75 }}
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }

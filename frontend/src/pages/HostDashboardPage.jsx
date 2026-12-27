@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../context/ToastContext';
 import { adminAPI, subscriptionsAPI } from '../services/api';
-import { hasActivePaidPlan } from '../utils/subscriptionLock';
 import { getSocket } from '../services/socket';
 import HostDashboardNavbar from '../components/host/HostDashboardNavbar';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
@@ -333,9 +332,7 @@ export function HostDashboardPage() {
   }, [loading, hasInitialFetched, user?.hasProperty, user?.email, hostProperty?.propertyName, hostProperty?._id, navigate, fetchHostData]);
 
  // 2. Room & Category CRUD Hook
- const isRoomCountLocked = hasActivePaidPlan(
-   subscriptionInfo?.subscription || hostProperty?.subscription
- );
+ const isRoomCountLocked = false;
 
  const {
  selectedCategoryIndex,

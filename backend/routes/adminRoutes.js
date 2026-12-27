@@ -32,6 +32,8 @@ import {
   bulkVerifySubscriptions,
   bulkRejectSubscriptions,
   extractStatementUtrs,
+  getAdminNightlyBills,
+  verifyAdminNightlyBill,
 } from '../controllers/subscriptionController.js';
 
 const router = express.Router();
@@ -48,6 +50,8 @@ router.route('/subscriptions/extract-statement').post(adminLimiter, requireAdmin
 router.route('/subscriptions/:id/verify').post(adminLimiter, requireAdmin, verifySubscriptionRequest);
 router.route('/subscriptions/:id').delete(adminLimiter, requireAdmin, deleteSubscriptionRequest);
 router.route('/hosts/:id/subscription/manual-activate').post(adminLimiter, requireAdmin, manualActivateSubscription);
+router.route('/nightly-bills').get(adminLimiter, requireAdmin, getAdminNightlyBills);
+router.route('/nightly-bills/:id/verify').post(adminLimiter, requireAdmin, verifyAdminNightlyBill);
 
 // Master Admin Security-Gated Endpoints (Guarded against unauthorized brute-forcing)
 router.route('/impersonate').post(adminLimiter, requireAdmin, validate(impersonateSchema), impersonateAccount);
