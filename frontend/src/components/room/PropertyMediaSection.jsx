@@ -1,5 +1,4 @@
 import React from 'react';
-import { WishlistHeartButton } from '../common/WishlistHeartButton';
 
 /**
  * Component-level Left Panel for Property Detail Page:
@@ -14,8 +13,6 @@ export function PropertyMediaSection({
   activePhotoIdx = 0,
   setActivePhotoIdx,
   onOpenLightbox,
-  isSaved = false,
-  onToggleSave,
 }) {
   // Exact host uploaded images
   const allImages = Array.isArray(stay?.images) && stay.images.length > 0
@@ -113,15 +110,6 @@ export function PropertyMediaSection({
               <span className="w-12 h-12" />
             )}
           </div>
-
-          {/* Top-Right Heart Save Button (offset below fixed mobile header, top-right on desktop) */}
-          {onToggleSave && (
-            <WishlistHeartButton
-              isSaved={isSaved}
-              onToggle={onToggleSave}
-              className="flex absolute top-[70px] right-3 sm:top-3 sm:right-3 z-20 w-12 h-12 min-w-[48px] min-h-[48px] sm:w-14 sm:h-14 sm:min-w-[56px] sm:min-h-[56px] rounded-full bg-slate-950/80 hover:bg-slate-950 border border-white/25 shadow-[0_2px_14px_rgba(0,0,0,0.35)]"
-            />
-          )}
 
           {/* Photo Counter Badge (min 14px font, high contrast) */}
           {allImages.length > 0 && (

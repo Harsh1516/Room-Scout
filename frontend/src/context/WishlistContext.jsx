@@ -5,6 +5,32 @@ import { toast } from './ToastContext';
 import { haptic } from '../utils/haptics';
 
 const WishlistContext = createContext();
+const WISHLIST_CACHE_PREFIX = 'stayin_wishlist_';
+
+function getWishlistCacheKey(userKey) {
+  return userKey ? `${WISHLIST_CACHE_PREFIX}${userKey}` : '';
+}
+
+function readCachedWishlist(userKey) {
+  if (!userKey || typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(getWishlistCacheKey(userKey));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isWishlistItemLive) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedWishlist(userKey, list) {
+  if (!userKey || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(getWishlistCacheKey(userKey), JSON.stringify(list));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 function isWishlistItemLive(item) {
   if (!item || !item._id) return false;
@@ -42,6 +68,7 @@ export function WishlistProvider({ children }) {
   const mutationSeqRef = useRef(0);
   const mountedRef = useRef(true);
   const lastFetchAtRef = useRef(0);
+  const lastMutationAtRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -54,9 +81,12 @@ export function WishlistProvider({ children }) {
     setWishlist((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
       wishlistRef.current = next;
+      if (userKey) {
+        writeCachedWishlist(userKey, next);
+      }
       return next;
     });
-  }, []);
+  }, [userKey]);
 
   const reconcileWithPending = useCallback((serverList) => {
     const pending = pendingOpsRef.current;
@@ -91,10 +121,16 @@ export function WishlistProvider({ children }) {
   const fetchWishlist = useCallback(async (force = false) => {
     if (!userKey) {
       lastFetchAtRef.current = 0;
+      lastMutationAtRef.current = 0;
       pendingOpsRef.current.clear();
       fetchSeqRef.current += 1;
       mutationSeqRef.current += 1;
       commitWishlist([]);
+      return;
+    }
+
+    // Never fire a competing GET while a local add/remove mutation is in flight
+    if (pendingOpsRef.current.size > 0) {
       return;
     }
 
@@ -112,7 +148,11 @@ export function WishlistProvider({ children }) {
       if (!mountedRef.current) return;
 
       // Ignore responses overtaken by a newer fetch or a local toggle/removal mutation
-      if (startFetchSeq !== fetchSeqRef.current || startMutationSeq !== mutationSeqRef.current) {
+      if (
+        startFetchSeq !== fetchSeqRef.current ||
+        startMutationSeq !== mutationSeqRef.current ||
+        pendingOpsRef.current.size > 0
+      ) {
         return;
       }
 
@@ -133,6 +173,12 @@ export function WishlistProvider({ children }) {
   }, [userKey, commitWishlist, reconcileWithPending]);
 
   useEffect(() => {
+    if (userKey) {
+      const cached = readCachedWishlist(userKey);
+      if (cached.length > 0) {
+        commitWishlist(cached);
+      }
+    }
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) fetchWishlist(true);
@@ -140,12 +186,16 @@ export function WishlistProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [fetchWishlist]);
+  }, [userKey, commitWishlist, fetchWishlist]);
 
-  // Re-fetch whenever wishlist drawer is opened (skip if freshly loaded within 5s)
+  // Re-fetch whenever wishlist drawer is opened (skip if freshly loaded/mutated or mutation in flight)
   useEffect(() => {
     if (!isWishlistOpen || !userKey) return undefined;
-    if (Date.now() - lastFetchAtRef.current < 5 * 1000) return undefined;
+    if (pendingOpsRef.current.size > 0) return undefined;
+    const now = Date.now();
+    if (now - lastFetchAtRef.current < 5 * 1000 || now - lastMutationAtRef.current < 10 * 1000) {
+      return undefined;
+    }
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) fetchWishlist(true);
@@ -164,6 +214,7 @@ export function WishlistProvider({ children }) {
 
     window.addEventListener('stayhub_admin_sync', handleForceSync);
     window.addEventListener('stayhub_rooms_updated', handleForceSync);
+    window.addEventListener('stayin:server_awake', handleForceSync);
     window.addEventListener('focus', handlePassiveSync);
 
     const handleVisibility = () => {
@@ -192,6 +243,7 @@ export function WishlistProvider({ children }) {
     return () => {
       window.removeEventListener('stayhub_admin_sync', handleForceSync);
       window.removeEventListener('stayhub_rooms_updated', handleForceSync);
+      window.removeEventListener('stayin:server_awake', handleForceSync);
       window.removeEventListener('focus', handlePassiveSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (bc) bc.close();
@@ -226,6 +278,9 @@ export function WishlistProvider({ children }) {
     // Persist idempotent target state to database
     try {
       const res = await wishlistAPI.toggleWishlist(stay, desiredInWishlist ? 'add' : 'remove');
+      const now = Date.now();
+      lastFetchAtRef.current = now;
+      lastMutationAtRef.current = now;
       if (mountedRef.current && res && typeof res.inWishlist === 'boolean' && res.inWishlist !== desiredInWishlist) {
         commitWishlist((prev) => applyStayPresence(prev, stay, res.inWishlist));
       }
@@ -259,6 +314,9 @@ export function WishlistProvider({ children }) {
     // Persist removal in database
     try {
       await wishlistAPI.removeFromWishlist(targetId);
+      const now = Date.now();
+      lastFetchAtRef.current = now;
+      lastMutationAtRef.current = now;
     } catch (err) {
       console.error('Database wishlist removal error:', err);
       toast.error(err.message || 'Failed to update wishlist.');

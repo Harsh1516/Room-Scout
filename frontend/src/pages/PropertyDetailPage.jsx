@@ -445,8 +445,6 @@ export function PropertyDetailPage({ onLoginClick }) {
                 activePhotoIdx={activePhotoIdx}
                 setActivePhotoIdx={setActivePhotoIdx}
                 onOpenLightbox={setIsLightboxOpen}
-                isSaved={isSaved}
-                onToggleSave={() => toggleWishlist(stay)}
               />
             </ErrorBoundary>
           </div>
@@ -471,6 +469,8 @@ export function PropertyDetailPage({ onLoginClick }) {
                 selectedRateIdx={selectedRateIdx}
                 onSelectRateIdx={setSelectedRateIdx}
                 onNavigateToRooms={handleNavigateToRooms}
+                isSaved={isSaved}
+                onToggleSave={() => toggleWishlist(stay)}
               />
             </ErrorBoundary>
           </div>

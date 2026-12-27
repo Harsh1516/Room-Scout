@@ -124,6 +124,14 @@ export function StayCinematicShowcase({
           {/* Smooth dark gradient at bottom of photo for title legibility */}
           <div className="absolute inset-x-0 bottom-0 h-32 sm:h-40 bg-gradient-to-t from-[#1c1d27] via-[#1c1d27]/75 to-transparent pointer-events-none z-10" />
 
+          {/* Top-Left Stay Index Counter (matching < > button color & size) */}
+          <div
+            className="absolute top-[18px] left-4 sm:top-5 sm:left-5 z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 backdrop-blur-md text-white border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)] flex items-center justify-center font-black text-base sm:text-lg tracking-wider select-none pointer-events-none"
+            aria-label={`Stay ${activeIndex + 1} of ${stays.length}`}
+          >
+            {activeIndex + 1}/{stays.length}
+          </div>
+
           {/* Top-Right Wishlist Toggle Button */}
           <WishlistHeartButton
             isSaved={isSaved}
@@ -149,7 +157,7 @@ export function StayCinematicShowcase({
             type="button"
             onClick={handlePrev}
             disabled={!canGoPrev}
-            className={`absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 hover:bg-[#181926] backdrop-blur-md text-white border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)] flex items-center justify-center transition-all ${
+            className={`absolute left-3 sm:left-5 bottom-[72px] sm:bottom-[96px] z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 hover:bg-[#181926] backdrop-blur-md text-white border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)] flex items-center justify-center transition-all ${
               !canGoPrev ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer active:scale-90 hover:scale-105'
             }`}
             title={canGoPrev ? 'Previous Stay (←)' : 'First stay'}
@@ -164,7 +172,7 @@ export function StayCinematicShowcase({
             type="button"
             onClick={handleNext}
             disabled={!canGoNext}
-            className={`absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 hover:bg-[#181926] backdrop-blur-md text-white border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)] flex items-center justify-center transition-all ${
+            className={`absolute right-3 sm:right-5 bottom-[72px] sm:bottom-[96px] z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181926]/95 hover:bg-[#181926] backdrop-blur-md text-white border-2 border-white/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)] flex items-center justify-center transition-all ${
               !canGoNext ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer active:scale-90 hover:scale-105'
             }`}
             title={canGoNext ? 'Next Stay (→)' : 'Last stay'}
@@ -182,14 +190,11 @@ export function StayCinematicShowcase({
         */}
         <div className="relative w-full bg-[#1c1d27] px-4 sm:px-6 pt-0 pb-5 sm:pb-6 flex flex-col justify-between gap-1 z-20">
           
-          {/* Subtitle: Hotel Living on left, Stay Index Counter Badge on right */}
+          {/* Subtitle: Hotel Living on left */}
           <div className="flex items-center justify-between gap-2 text-left -mt-2.5 sm:-mt-3 mb-1.5 sm:mb-2">
             <p className="italic text-lg sm:text-xl md:text-2xl font-semibold text-slate-200 tracking-wide drop-shadow-lg truncate">
               {currentStay.tagline || (currentStay.type ? `${currentStay.type} Living` : 'Hotel Living')}
             </p>
-            <span className="shrink-0 inline-flex items-center px-4 py-1 sm:px-5 sm:py-1.5 rounded-full bg-purple-600 text-white font-black text-sm sm:text-base tracking-wider border border-purple-400/50 shadow-lg select-none">
-              {activeIndex + 1} / {stays.length}
-            </span>
           </div>
 
           {/* Row with Left Spacer (for poster top half) and Right Line 1 & Line 2 (anchored to bottom border) */}
@@ -265,7 +270,7 @@ export function StayCinematicShowcase({
          ══════════════════════════════════════════════════════════════ */}
       <div className="relative w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto px-4 sm:px-6 pointer-events-none z-30">
         <div className="absolute left-4 sm:left-6 top-0 -translate-y-1/2 pointer-events-auto">
-          <div className="relative w-48 sm:w-60 md:w-68 h-72 sm:h-84 md:h-96 rounded-3xl overflow-hidden shadow-[0_24px_56px_rgba(0,0,0,0.6)] border-2 border-white/40 bg-slate-800">
+          <div className="relative w-48 sm:w-60 md:w-68 h-72 sm:h-84 md:h-96 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.45)] border border-blue-950 bg-transparent">
             <img
               src={posterImage}
               alt="Poster"
@@ -398,7 +403,7 @@ export function StayCinematicShowcase({
             aria-hidden="true"
             className="pointer-events-none relative w-full h-16 -mb-9 bg-gradient-to-t from-black/30 via-black/10 to-transparent z-0"
           />
-          <section className="relative z-10 w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-10px_28px_rgba(0,0,0,0.16)] px-4 sm:px-6 pt-6 sm:pt-7 pb-24 sm:pb-28">
+          <section className="relative z-10 w-full bg-white rounded-t-[36px] sm:rounded-t-[48px] shadow-[0_-10px_28px_rgba(0,0,0,0.16)] px-4 sm:px-6 pt-6 sm:pt-7 pb-44 sm:pb-52">
             <div className="w-full max-w-full sm:max-w-xl md:max-w-2xl mx-auto flex flex-col gap-5">
               <div className="flex justify-center -mt-3 -mb-1" aria-hidden="true">
                 <span className="w-11 h-1.5 rounded-full bg-slate-300/90" />

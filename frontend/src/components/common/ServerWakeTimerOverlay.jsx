@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
-const TOTAL_SECONDS = 7;
+const TOTAL_SECONDS = 10;
 const RING_RADIUS = 46;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /**
  * Centered circular countdown overlay shown only while the backend is waking from sleep.
- * Displays the live 7 -> 0 countdown in exact sync with api.js's wake-up monitor.
+ * Displays the live 10 -> 0 countdown in exact sync with api.js's wake-up monitor.
  */
 export function ServerWakeTimerOverlay() {
   const [wakeState, setWakeState] = useState({ active: false, secondsLeft: TOTAL_SECONDS });

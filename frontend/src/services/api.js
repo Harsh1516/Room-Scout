@@ -37,9 +37,9 @@ let inFlightWarmUp = null;
 let wakeMonitorTimer = null;
 let inFlightWakePing = false;
 let isServerSleeping = false;
-let wakeSecondsLeft = 7;
+let wakeSecondsLeft = 10;
 
-const WAKE_INTERVAL_SECONDS = 7;
+const WAKE_INTERVAL_SECONDS = 10;
 
 function emitWakeState(active, secondsLeft) {
   if (typeof window === 'undefined') return;
@@ -86,20 +86,22 @@ export function startServerWakeMonitor() {
         markServerAwake();
       }
     } catch {
-      // Backend still waking up; next 7-second cycle will retry
+      // Backend still waking up; page will reload at 0
     } finally {
       inFlightWakePing = false;
     }
   };
+
+  pingHealth();
 
   wakeMonitorTimer = setInterval(() => {
     if (!isServerSleeping) return;
     wakeSecondsLeft -= 1;
     if (wakeSecondsLeft <= 0) {
       emitWakeState(true, 0);
-      window.dispatchEvent(new CustomEvent('stayin:wake_retry'));
-      pingHealth();
-      wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
+      clearInterval(wakeMonitorTimer);
+      wakeMonitorTimer = null;
+      window.location.reload();
       return;
     }
     emitWakeState(true, wakeSecondsLeft);

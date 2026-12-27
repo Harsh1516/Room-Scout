@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Utensils } from 'lucide-react';
 import { InstantDialog } from '../common/InstantDialog';
+import { WishlistHeartButton } from '../common/WishlistHeartButton';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
 import { normalizeReviewStarRating } from '../../utils/ratingUtils';
@@ -32,6 +33,8 @@ export function PropertyOverviewSection({
  selectedRateIdx = 0,
  onSelectRateIdx,
  onNavigateToRooms,
+ isSaved = false,
+ onToggleSave,
 }) {
  const propertyTitle = stay?.propertyName || stay?.title || 'Stay Property';
 
@@ -245,6 +248,8 @@ export function PropertyOverviewSection({
             foodIncluded={Boolean(stay?.foodIncluded)}
             foodPlans={Array.isArray(stay?.foodPlans) ? stay.foodPlans : []}
             foodMenuPhoto={stay?.foodMenuPhoto || ''}
+            isSaved={isSaved}
+            onToggleSave={onToggleSave}
           />
         </div>
 
@@ -591,6 +596,8 @@ function PropertyChecks({
   foodIncluded = false,
   foodPlans = [],
   foodMenuPhoto = '',
+  isSaved = false,
+  onToggleSave,
 }) {
   const [activeModalTab, setActiveModalTab] = useState(null);
   const close = () => setActiveModalTab(null);
@@ -666,6 +673,16 @@ function PropertyChecks({
             {rules.length}
           </span>
         </button>
+
+        {onToggleSave && (
+          <WishlistHeartButton
+            isSaved={isSaved}
+            onToggle={onToggleSave}
+            className="ml-auto w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-full bg-white hover:bg-rose-50/70 border border-[#FF385C]/80 shadow-xs shrink-0"
+            iconClassName="w-5 h-5"
+            unsavedIconClassName="text-[#FF385C]"
+          />
+        )}
       </div>
       {activeModalTab && (
         <InstantDialog

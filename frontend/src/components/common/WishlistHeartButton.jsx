@@ -1,7 +1,13 @@
 /**
  * Shared floating circular wishlist toggle button for stay media/hero containers.
  */
-export function WishlistHeartButton({ isSaved, onToggle, className = '' }) {
+export function WishlistHeartButton({
+  isSaved,
+  onToggle,
+  className = '',
+  iconClassName = 'w-7 h-7 sm:w-8 sm:h-8',
+  unsavedIconClassName = 'text-white',
+}) {
   const saved = Boolean(isSaved);
   return (
     <button
@@ -19,8 +25,8 @@ export function WishlistHeartButton({ isSaved, onToggle, className = '' }) {
     >
       <svg
         aria-hidden="true"
-        className={`w-7 h-7 sm:w-8 sm:h-8 transition-all duration-200 ${
-          saved ? 'text-[#FF385C] scale-105' : 'text-white'
+        className={`${iconClassName} transition-all duration-200 ${
+          saved ? 'text-[#FF385C] scale-105' : unsavedIconClassName
         }`}
         viewBox="0 0 32 32"
         fill={saved ? '#FF385C' : 'none'}
