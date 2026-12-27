@@ -37,15 +37,29 @@ let inFlightWarmUp = null;
 let wakeMonitorTimer = null;
 let inFlightWakePing = false;
 let isServerSleeping = false;
+let wakeSecondsLeft = 7;
+
+const WAKE_INTERVAL_SECONDS = 7;
+
+function emitWakeState(active, secondsLeft) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent('stayin:wake_state', {
+      detail: { active, secondsLeft },
+    })
+  );
+}
 
 export function markServerAwake() {
   const wasSleeping = isServerSleeping;
   isServerSleeping = false;
+  wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
   if (wakeMonitorTimer !== null) {
     clearInterval(wakeMonitorTimer);
     wakeMonitorTimer = null;
   }
   if (wasSleeping && typeof window !== 'undefined') {
+    emitWakeState(false, 0);
     window.dispatchEvent(new CustomEvent('stayin:server_awake'));
     window.dispatchEvent(new CustomEvent('stayhub_rooms_updated', { detail: { sender: 'ServerWakeMonitor' } }));
   }
@@ -55,6 +69,9 @@ export function startServerWakeMonitor() {
   if (typeof window === 'undefined' || typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return;
   isServerSleeping = true;
   if (wakeMonitorTimer !== null) return;
+
+  wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
+  emitWakeState(true, wakeSecondsLeft);
 
   const pingHealth = async () => {
     if (inFlightWakePing) return;
@@ -69,13 +86,24 @@ export function startServerWakeMonitor() {
         markServerAwake();
       }
     } catch {
-      // Backend still waking up; next 7-second tick will retry
+      // Backend still waking up; next 7-second cycle will retry
     } finally {
       inFlightWakePing = false;
     }
   };
 
-  wakeMonitorTimer = setInterval(pingHealth, 7 * 1000);
+  wakeMonitorTimer = setInterval(() => {
+    if (!isServerSleeping) return;
+    wakeSecondsLeft -= 1;
+    if (wakeSecondsLeft <= 0) {
+      emitWakeState(true, 0);
+      window.dispatchEvent(new CustomEvent('stayin:wake_retry'));
+      pingHealth();
+      wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
+      return;
+    }
+    emitWakeState(true, wakeSecondsLeft);
+  }, 1000);
 }
 
 export function warmUpServer() {

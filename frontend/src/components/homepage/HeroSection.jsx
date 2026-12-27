@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Home, User } from 'lucide-react';
-import { staysAPI } from '../../services/api';
+import { staysAPI, startServerWakeMonitor, markServerAwake } from '../../services/api';
 import { triggerGlobalLoader } from '../common/DotGridWaveLoader';
 
 export function HeroSection() {
@@ -175,11 +175,24 @@ export function HeroSection() {
     stats.staysCount >= 0;
 
   useEffect(() => {
-    if (hasValidCounts) return undefined;
-    const wakeInterval = setInterval(() => {
+    if (hasValidCounts) {
+      markServerAwake();
+      return undefined;
+    }
+
+    const startGraceTimer = setTimeout(() => {
+      startServerWakeMonitor();
+    }, 1500);
+
+    const handleWakeRetry = () => {
       loadStatsRef.current?.(true, true);
-    }, 7 * 1000);
-    return () => clearInterval(wakeInterval);
+    };
+
+    window.addEventListener('stayin:wake_retry', handleWakeRetry);
+    return () => {
+      clearTimeout(startGraceTimer);
+      window.removeEventListener('stayin:wake_retry', handleWakeRetry);
+    };
   }, [hasValidCounts]);
 
   const shouldReduceMotion = useReducedMotion();
