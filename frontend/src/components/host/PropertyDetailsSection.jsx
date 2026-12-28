@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from '../../context/ToastContext';
 import { staysAPI } from '../../services/api';
 import { getCollectedPaidAmount, isOnlineGuest, isPaidGuest } from '../../utils/guestFilters';
@@ -114,7 +115,35 @@ export function PropertyDetailsSection({
   onSwitchTab,
   activeSubTabIndex,
   onSubTabChange,
+  subscriptionInfo = null,
 }) {
+  const navigate = useNavigate();
+  const propertyTypeLower = String(hostProperty?.propertyType || hostProperty?.type || '').trim().toLowerCase();
+  const billingMode = subscriptionInfo?.billingMode || 'PLAN';
+  const isNightlyBilling =
+    billingMode === 'NIGHTLY_BILLING' || ['hotel', 'homestay'].includes(propertyTypeLower);
+  const unpaidNightlyBills = Array.isArray(subscriptionInfo?.nightlyBilling?.unpaidBills)
+    ? subscriptionInfo.nightlyBilling.unpaidBills
+    : [];
+  const isBlockedByUnpaidBill = isNightlyBilling && unpaidNightlyBills.length > 0;
+  const isApprovedLive =
+    !isPending &&
+    hostProperty?.isPublished !== false &&
+    hostProperty?.isApproved !== false &&
+    hostProperty?.status !== 'Pending Approval';
+  const isSubActive = Boolean(
+    subscriptionInfo?.isLive ||
+    subscriptionInfo?.subscription?.status === 'ACTIVE' ||
+    subscriptionInfo?.subscription?.isLive
+  );
+  const isPropertyLive = Boolean(
+    isApprovedLive &&
+    (isNightlyBilling
+      ? !isBlockedByUnpaidBill && hostProperty?.isLive !== false
+      : subscriptionInfo
+      ? isSubActive
+      : hostProperty?.isLive !== false)
+  );
   const stayId = hostProperty?.stayId || hostProperty?._id;
   const isOwnerView = hostProperty?.propertyRole !== 'PROPERTY_MANAGER' && !hostProperty?.isManager;
   const [managerData, setManagerData] = useState(() => hostProperty?.managerAssignment || null);
@@ -365,126 +394,149 @@ export function PropertyDetailsSection({
       {/* ── 1. Top Section (Fixed / Sticky Property Overview) ── */}
       <div className="sticky [@media(max-height:540px)]:relative [@media(max-height:540px)]:!top-auto top-[70px] sm:top-[88px] z-10 w-full pt-1 sm:pt-2 pb-6 px-4 flex flex-col items-center pointer-events-auto">
         <div className="w-full max-w-md sm:max-w-lg mx-auto">
-          <div className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-7 bg-white border border-black/[0.06] shadow-[0_14px_38px_-6px_rgba(0,0,0,0.20),0_4px_14px_-2px_rgba(0,0,0,0.12)] relative overflow-hidden">
-            {/* Top ambient highlight */}
-            <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
+          <div className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-7 bg-gradient-to-b from-[#141416] via-[#0d0d0f] to-[#121214] border border-[#D4AF37]/45 shadow-[0_22px_50px_-10px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(243,208,107,0.22)] relative overflow-hidden text-[#F5E6C4]">
+            {/* Top gold hairline sheen */}
+            <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#F3D06B]/60 to-transparent pointer-events-none" />
 
-            {/* Title */}
-            <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#111827] leading-tight truncate">
-              {propertyName}
-            </h2>
-
-            {/* Location if available */}
-            {locationText && (
-              <p className="text-[15px] sm:text-base text-slate-600 font-medium tracking-[-0.01em] truncate mt-1.5 flex items-center gap-1.5">
-                <svg className="w-[18px] h-[18px] text-slate-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
-                  <circle cx="12" cy="9" r="2.5" />
-                </svg>
-                <span className="truncate">{locationText}</span>
+            {/* Centered Luxury Header (Title, Gold Subtitle & Gold Bar) */}
+            <div className="text-center">
+              <h2 className="text-2xl sm:text-[28px] font-light tracking-[0.14em] uppercase text-white leading-tight truncate">
+                {propertyName}
+              </h2>
+              <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#D4AF37] mt-1.5">
+                {propertyCategory} Property
               </p>
-            )}
-
-            {/* Category, Rating, and Host Response Time (Unboxed) */}
-            <div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 mt-3.5 pb-4 border-b border-slate-200/70">
-              <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
-                <svg className="w-[17px] h-[17px] text-slate-800 fill-current shrink-0" viewBox="0 0 24 24">
-                  <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                </svg>
-                <span>{propertyCategory} Category</span>
-              </div>
-              <span className="text-slate-300 text-base">&bull;</span>
-              <div className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight">
-                <span className="text-amber-500 text-[17px] leading-none">★</span>
-                <span>{rating}</span>
-              </div>
-              <span className="text-slate-300 text-base">&bull;</span>
-              <div
-                className="inline-flex items-center gap-1.5 text-slate-800 text-[15px] sm:text-base font-semibold tracking-tight"
-                title="Average time taken to approve online booking requests"
-              >
-                <svg className={`w-4 h-4 shrink-0 ${analytics.responseTimeMeasured ? 'text-emerald-600' : 'text-slate-400'}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="9" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
-                </svg>
-                <span>{analytics.responseTimeText}</span>
-              </div>
+              <div className="w-28 sm:w-36 h-[1.5px] bg-gradient-to-r from-[#B8860B] via-[#F3D06B] to-[#B8860B] mx-auto mt-3.5" />
             </div>
 
-            {/* Dual Info: FOR & JOINED (Unboxed with horizontal line separation) */}
-            <div className="grid grid-cols-2 gap-4 py-4 border-b border-slate-200/70">
-              {/* For Gender */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 flex items-center justify-center text-slate-500 shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
+            {/* Vertical Contact / Property Details List with Circular Gold-Outlined Icons */}
+            <div className="mt-5 space-y-3 text-left">
+              {locationText && (
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+                      <circle cx="12" cy="9" r="2.5" />
+                    </svg>
+                  </span>
+                  <span className="text-[14px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] truncate">
+                    {locationText}
+                  </span>
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-xs sm:text-[13px] uppercase font-semibold tracking-[0.06em] text-slate-400 leading-tight">FOR</span>
-                  <span className="text-base sm:text-[17px] font-bold text-slate-900 tracking-tight truncate mt-0.5">
-                    {genderType}
+              )}
+
+              {/* Row 2: Two separate fields — Rating & Avg Response */}
+              <div className="flex items-center justify-between gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                  <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                    </svg>
+                  </span>
+                  <span className="text-[13.5px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] whitespace-nowrap">
+                    Rating: {rating}
+                  </span>
+                </div>
+
+                <div
+                  className="flex items-center gap-2.5 sm:gap-3 min-w-0"
+                  title="Average time taken to approve online booking requests"
+                >
+                  <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+                    </svg>
+                  </span>
+                  <span className="text-[13.5px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] truncate">
+                    Avg Response {analytics.responseTimeText}
                   </span>
                 </div>
               </div>
 
-              {/* Joined Date */}
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 flex items-center justify-center text-slate-500 shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              {/* Row 3: Gender Policy & Reviews Link */}
+              <div className="flex items-center justify-between gap-2.5 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </span>
+                  <span className="text-[14px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] truncate">
+                    For {genderType}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate('/host/reviews', {
+                      state: {
+                        stayId,
+                        propertyName,
+                        reviews: Array.isArray(hostProperty?.reviews) ? hostProperty.reviews : [],
+                        hostProperty,
+                        subscriptionInfo,
+                      },
+                    })
+                  }
+                  className="text-[13.5px] sm:text-[14.5px] font-semibold text-sky-400 hover:text-sky-300 underline decoration-sky-400/70 underline-offset-4 cursor-pointer shrink-0 transition-colors"
+                >
+                  Reviews ({Array.isArray(hostProperty?.reviews) ? hostProperty.reviews.length : 0})
+                </button>
+              </div>
+
+              {/* Row 4: Joined Date (own dedicated row so it is never truncated) */}
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
                     <rect x="3" y="4" width="18" height="18" rx="2" strokeLinecap="round" strokeLinejoin="round" />
                     <line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" strokeLinejoin="round" />
                     <line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" strokeLinejoin="round" />
                     <line x1="3" y1="10" x2="21" y2="10" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-xs sm:text-[13px] uppercase font-semibold tracking-[0.06em] text-slate-400 leading-tight">JOINED</span>
-                  <span className="text-base sm:text-[17px] font-bold text-slate-900 tracking-tight truncate mt-0.5">
-                    {formattedJoinedDate || 'Nov 2026'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* UPI Direct Payment Status (Unboxed with horizontal line separation) */}
-            {hostProperty?.upiSettings?.upiId && (
-              <div className="py-3.5 border-b border-slate-200/70 flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="text-[13px] sm:text-sm font-bold text-slate-900 tracking-tight truncate">
-                    UPI: <span className="font-medium text-slate-600">{hostProperty.upiSettings.upiId}</span>
-                  </span>
-                </div>
-                <span className="text-[13px] sm:text-sm font-bold text-emerald-600 shrink-0">
-                  Active
+                </span>
+                <span className="text-[14px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] truncate">
+                  Joined {formattedJoinedDate || 'Nov 2026'}
                 </span>
               </div>
-            )}
 
-            {/* Action Buttons: Public URL & Edit (Fully Rounded Borders) */}
+              {hostProperty?.upiSettings?.upiId && (
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="w-8 h-8 rounded-full border border-[#D4AF37]/75 text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
+                      <rect x="2" y="5" width="20" height="14" rx="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <line x1="2" y1="10" x2="22" y2="10" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  <span className="text-[14px] sm:text-[15px] font-normal tracking-wide text-[#F3E5AB] truncate">
+                    UPI: {hostProperty.upiSettings.upiId}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons: Public URL & Edit */}
             <div className="grid grid-cols-2 gap-3 mt-5">
-              {/* Public URL */}
               <button
                 type="button"
                 onClick={handleOpenPublicUrl}
-                className="w-full py-3 sm:py-3.5 px-4 rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300/80 text-slate-800 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                className="w-full py-2.5 sm:py-3 px-4 rounded-full text-[14px] sm:text-[15px] font-semibold tracking-wide flex items-center justify-center gap-2 bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/55 text-[#F3E5AB] shadow-2xs active:scale-95 transition-all cursor-pointer"
               >
                 <span>Public URL</span>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.4" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 text-[#D4AF37]" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7m0 0H7m10 0v10" />
                 </svg>
               </button>
 
-              {/* Edit Button */}
               {onEditDetails ? (
                 <button
                   type="button"
                   onClick={onEditDetails}
-                  className="relative overflow-hidden w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
+                  className="relative overflow-hidden w-full py-2.5 sm:py-3 px-4 bg-gradient-to-r from-[#C69736] via-[#E5C158] to-[#C69736] border border-[#F3D06B]/60 text-[#111113] rounded-full text-[14px] sm:text-[15px] font-bold tracking-wide flex items-center justify-center gap-2 shadow-md shadow-black/30 active:scale-95 transition-all cursor-pointer hover:brightness-105"
                 >
                   <span aria-hidden="true" className="button-flash-sweep button-flash-sweep-light" />
-                  <svg className="relative z-10 w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <svg className="relative z-10 w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                   </svg>
                   <span className="relative z-10">Edit</span>
@@ -493,7 +545,7 @@ export function PropertyDetailsSection({
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="w-full py-3 sm:py-3.5 px-4 bg-[#111827] border border-black text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer hover:bg-black"
+                  className="w-full py-2.5 sm:py-3 px-4 bg-gradient-to-r from-[#C69736] via-[#E5C158] to-[#C69736] border border-[#F3D06B]/60 text-[#111113] rounded-full text-[14px] sm:text-[15px] font-bold tracking-wide flex items-center justify-center gap-2 shadow-md shadow-black/30 active:scale-95 transition-all cursor-pointer hover:brightness-105"
                 >
                   <span className="material-symbols-outlined text-[18px]">share</span>
                   <span>Share</span>
@@ -503,32 +555,32 @@ export function PropertyDetailsSection({
 
             {/* Property Manager Control (Owner Only) */}
             {isOwnerView && stayId && (
-              <div className="mt-4 pt-4 border-t border-slate-200/70 space-y-3">
+              <div className="mt-4 pt-4 border-t border-[#D4AF37]/20 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#D4AF37]/90">
                     Property Manager
                   </span>
                   {managerData?.status === 'ACTIVE' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 whitespace-nowrap shrink-0">
                       ACTIVE
                     </span>
                   )}
                   {managerData?.status === 'PENDING' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap shrink-0">
                       PENDING INVITE
                     </span>
                   )}
                 </div>
 
                 {managerData ? (
-                  <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 px-3.5 py-2.5 space-y-0.5">
-                    <p className="text-sm font-bold text-slate-900 leading-snug">
+                  <div className="rounded-2xl bg-white/[0.04] border border-[#D4AF37]/25 px-3.5 py-2.5 space-y-0.5">
+                    <p className="text-sm font-bold text-white leading-snug">
                       {managerData.managerName}
                     </p>
-                    <p className="text-xs font-medium text-slate-600">
+                    <p className="text-xs font-medium text-[#F3E5AB]">
                       +91 {managerData.managerPhone}
                     </p>
-                    <p className="text-xs text-slate-500 break-all">
+                    <p className="text-xs text-slate-400 break-all">
                       {managerData.managerEmail}
                     </p>
                   </div>
@@ -544,7 +596,7 @@ export function PropertyDetailsSection({
                     aria-haspopup="dialog"
                     disabled={mgrSaving}
                     onClick={() => setShowManagerEditor(true)}
-                    className="w-full py-3 sm:py-3.5 px-4 bg-[#7c4a2d] hover:bg-[#6b3e24] border border-[#633820] text-white rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 shadow-md shadow-black/10 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 sm:py-3 px-4 bg-[#1c1a16] hover:bg-[#27231c] border border-[#D4AF37]/50 text-[#F3E5AB] rounded-full text-[14px] sm:text-[15px] font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md shadow-black/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                   >
                     {managerData ? 'Replace' : 'Add Manager'}
                   </button>
@@ -553,7 +605,7 @@ export function PropertyDetailsSection({
                       type="button"
                       disabled={mgrSaving}
                       onClick={handleRemoveManager}
-                      className="w-full py-3 sm:py-3.5 px-4 rounded-full text-base sm:text-[17px] font-semibold tracking-tight flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full py-2.5 sm:py-3 px-4 rounded-full text-[14px] sm:text-[15px] font-semibold tracking-wide flex items-center justify-center gap-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-300 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                     >
                       Remove
                     </button>
@@ -572,6 +624,73 @@ export function PropertyDetailsSection({
                 )}
               </div>
             )}
+
+            {/* Bottom Row: Full-Size Gold Villa Wireframe (Slightly Left) & Live/Hidden Tag (Right Corner) */}
+            <div className="mt-5 pt-2 flex items-end justify-between gap-2 pl-2 sm:pl-4">
+              <div className="flex flex-col items-center pointer-events-none select-none min-w-0">
+                <svg
+                  viewBox="0 0 280 74"
+                  className="w-56 sm:w-64 max-w-full h-auto opacity-85"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <g stroke="#C69736" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+                    {/* Ground line */}
+                    <line x1="12" y1="68" x2="268" y2="68" />
+                    {/* Cypress tree */}
+                    <path d="M58 68 V24 M58 24 C53 34 52 50 58 60 M58 24 C63 34 64 50 58 60" />
+                    {/* Foliage */}
+                    <circle cx="38" cy="54" r="9" />
+                    <circle cx="44" cy="58" r="6" />
+                    {/* Left low wing */}
+                    <rect x="74" y="46" width="54" height="22" />
+                    <line x1="74" y1="53" x2="128" y2="53" />
+                    <line x1="88" y1="46" x2="88" y2="68" />
+                    <line x1="104" y1="46" x2="104" y2="68" />
+                    {/* Main two-story modern block */}
+                    <rect x="128" y="20" width="96" height="48" />
+                    <line x1="124" y1="20" x2="230" y2="20" />
+                    <line x1="124" y1="44" x2="230" y2="44" />
+                    {/* Upper windows */}
+                    <rect x="138" y="26" width="32" height="14" />
+                    <line x1="154" y1="26" x2="154" y2="40" />
+                    <rect x="180" y="26" width="34" height="14" />
+                    <line x1="197" y1="26" x2="197" y2="40" />
+                    {/* Lower windows & entrance */}
+                    <rect x="138" y="48" width="24" height="20" />
+                    <rect x="174" y="48" width="42" height="20" />
+                    <line x1="195" y1="48" x2="195" y2="68" />
+                    {/* Right patio deck */}
+                    <path d="M224 44 L252 50 V68 H224" />
+                    <line x1="224" y1="56" x2="252" y2="56" />
+                  </g>
+                </svg>
+                <p className="mt-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]/90 text-center whitespace-nowrap">
+                  HOST &bull; MANAGE &bull; EARN
+                </p>
+              </div>
+
+              {/* Bottom-Right Visibility Tag (Live / Hidden based on billing & approval status) */}
+              <div
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-sm sm:text-base font-extrabold uppercase tracking-wider select-none shrink-0 ${
+                  isPropertyLive
+                    ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                    : 'bg-rose-500/15 border-rose-400/50 text-rose-300'
+                }`}
+                title={
+                  isPropertyLive
+                    ? 'Visible to users on the platform'
+                    : 'Hidden from users due to unpaid bill or pending status'
+                }
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isPropertyLive ? 'bg-emerald-400' : 'bg-rose-400'
+                  }`}
+                />
+                <span>{isPropertyLive ? 'Live' : 'Hidden'}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -38,6 +38,7 @@ const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m
 const HostUploadPage = lazy(() => import('./pages/HostUploadPage').then((m) => ({ default: m.HostUploadPage || m.default })));
 const HostDashboardPage = lazy(() => import('./pages/HostDashboardPage').then((m) => ({ default: m.HostDashboardPage })));
 const HostRoomsPage = lazy(() => import('./pages/HostRoomsPage').then((m) => ({ default: m.HostRoomsPage })));
+const HostReviewsPage = lazy(() => import('./pages/HostReviewsPage').then((m) => ({ default: m.HostReviewsPage })));
 const HostSubscriptionPage = lazy(() => import('./pages/HostSubscriptionPage').then((m) => ({ default: m.HostSubscriptionPage || m.default })));
 const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
 const PaymentHistoryPage = lazy(() => import('./pages/PaymentHistoryPage').then((m) => ({ default: m.PaymentHistoryPage })));
@@ -397,7 +398,11 @@ function AppContent() {
  />
  <Route
  path="/host/dashboard"
- element={<HostDashboardPage />}
+ element={
+ <ProtectedRoute>
+ <HostDashboardPage />
+ </ProtectedRoute>
+ }
  />
  <Route
  path="/host/subscription"
@@ -418,6 +423,16 @@ function AppContent() {
  element={
  <ProtectedRoute requiredRoles={['host', 'admin']}>
  <HostRoomsPage />
+ </ProtectedRoute>
+ }
+ />
+ <Route
+ path="/host/reviews"
+ element={
+ <ProtectedRoute requiredRoles={['host', 'admin']}>
+ <ErrorBoundary>
+ <HostReviewsPage />
+ </ErrorBoundary>
  </ProtectedRoute>
  }
  />

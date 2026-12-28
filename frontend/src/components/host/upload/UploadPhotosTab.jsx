@@ -33,12 +33,6 @@ export function UploadPhotosTab({
   onSetCoverPhoto,
   onReplacePhoto,
   onSlotUpload,
-  draggedPhotoIndex,
-  dragOverIndex,
-  onPhotoDragStart,
-  onPhotoDragOver,
-  onPhotoDragLeave,
-  onPhotoDrop,
   maxPhotos = 4,
   section = 'all',
 }) {
@@ -50,6 +44,10 @@ export function UploadPhotosTab({
   const imagesList = useMemo(() => {
     return Array.isArray(formData.images) ? formData.images.slice(0, maxPhotos) : [];
   }, [formData.images, maxPhotos]);
+
+  const uploadedPhotosCount = useMemo(() => {
+    return imagesList.filter((img) => Boolean(String(img || '').trim())).length;
+  }, [imagesList]);
 
   const totalMemoryBytes = useMemo(() => {
     return imagesList.reduce((acc, imgUrl) => acc + getImageSize(imgUrl), 0);
@@ -98,13 +96,13 @@ export function UploadPhotosTab({
           {/* Mobile Top Bar */}
           <div className="flex md:hidden items-center justify-end pb-2.5 border-b border-slate-100">
             <div className="flex items-center gap-2 ml-auto">
-              {imagesList.length > 0 && (
+              {uploadedPhotosCount > 0 && (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono tracking-tight bg-slate-100/90 text-slate-800 border border-slate-200 shadow-2xs">
                   {totalMemoryFormatted}
                 </span>
               )}
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight bg-sky-50 text-sky-800 border border-sky-200 shadow-2xs">
-                {imagesList.length} / {maxPhotos} Photos
+                {uploadedPhotosCount} / {maxPhotos} Photos
               </span>
             </div>
           </div>
@@ -113,18 +111,18 @@ export function UploadPhotosTab({
           <div className="hidden md:flex items-center justify-end pb-2.5 border-b border-slate-100">
             {/* Right Pills: Memory Size & Photo Count */}
             <div className="flex items-center gap-2 shrink-0 select-none">
-              {imagesList.length > 0 && (
+              {uploadedPhotosCount > 0 && (
                 <span className="px-2.5 py-0.5 rounded-full text-[11.5px] font-bold font-mono tracking-tight bg-slate-100/90 text-slate-800 border border-slate-200 shadow-2xs">
                   {totalMemoryFormatted}
                 </span>
               )}
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-bold tracking-tight bg-sky-50 text-sky-800 border border-sky-200 shadow-2xs">
-                {imagesList.length} / {maxPhotos} Photos
+                {uploadedPhotosCount} / {maxPhotos} Photos
               </span>
             </div>
           </div>
 
-          {fieldErrors.images && !imagesList.length && (
+          {fieldErrors.images && (!String(imagesList[0] || '').trim() || !String(imagesList[1] || '').trim()) && (
             <p role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.images}</p>
           )}
 
@@ -134,8 +132,6 @@ export function UploadPhotosTab({
               const imgUrl = imagesList[i];
               const hasPhoto = Boolean(imgUrl);
               const isCover = i === 0;
-              const isBeingDragged = draggedPhotoIndex === i;
-              const isDragTarget = dragOverIndex === i;
               const size = hasPhoto ? getImageSize(imgUrl) : 0;
               const Icon = config.icon;
 
@@ -143,18 +139,13 @@ export function UploadPhotosTab({
                 return (
                   <div
                     key={`photo-slot-${i}`}
-                    draggable
-                    onDragStart={(e) => onPhotoDragStart?.(e, i)}
-                    onDragOver={(e) => onPhotoDragOver?.(e, i)}
-                    onDragLeave={(e) => onPhotoDragLeave?.(e, i)}
-                    onDrop={(e) => onPhotoDrop?.(e, i)}
-                    className={`relative rounded-xl sm:rounded-2xl overflow-hidden w-full group/card bg-slate-900 shadow-xs cursor-grab active:cursor-grabbing transition-all select-none border-2 ${
+                    className={`relative rounded-xl sm:rounded-2xl overflow-hidden w-full group/card bg-slate-900 shadow-xs transition-all select-none border-2 ${
                       i === 0
-                        ? 'col-span-3 aspect-[16/9] border-[#006C4A] ring-2 ring-[#006C4A]/20'
+                        ? 'col-span-3 aspect-[4/3] border-[#006C4A] ring-2 ring-[#006C4A]/20'
+                        : i === 1
+                        ? 'col-span-1 aspect-[3/4] border-slate-200 hover:border-slate-400'
                         : 'col-span-1 max-md:aspect-square md:aspect-[16/10] border-slate-200 hover:border-slate-400'
-                    } ${
-                      isDragTarget ? 'border-emerald-400 scale-[1.02] shadow-lg ring-2 ring-emerald-400/40' : ''
-                    } ${isBeingDragged ? 'opacity-40 scale-95' : 'opacity-100'}`}
+                    }`}
                   >
                     {/* Hidden Replace Input */}
                     <input
@@ -197,7 +188,7 @@ export function UploadPhotosTab({
                       {/* Top Right Cross Button matching room card cross button size */}
                       <button
                         type="button"
-                        onClick={(e) => onRemovePhoto(imgUrl, e)}
+                        onClick={(e) => onRemovePhoto(i, e)}
                         className="pointer-events-auto z-20 w-[27px] h-[27px] sm:w-[29px] sm:h-[29px] rounded-full flex items-center justify-center bg-rose-500 hover:bg-rose-600 active:bg-rose-700 text-white border border-white/40 shadow-md shadow-rose-950/30 transition-all duration-150 active:scale-90 cursor-pointer"
                         title="Remove photo"
                       >
@@ -210,13 +201,13 @@ export function UploadPhotosTab({
                       {isCover ? (
                         <span className="text-[10px] sm:text-xs font-semibold text-emerald-300 flex items-center gap-1 drop-shadow-sm">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                          <span>Front View • Shown first</span>
+                          <span>Front View (4:3)</span>
+                        </span>
+                      ) : i === 1 ? (
+                        <span className="text-[10px] sm:text-xs font-semibold text-sky-200 drop-shadow-sm">
+                          Side View (3:4)
                         </span>
                       ) : <div />}
-
-                      <span className="text-[10px] text-white/70 font-medium hidden sm:inline-block drop-shadow-sm">
-                        Drag to reorder
-                      </span>
                     </div>
                   </div>
                 );
@@ -272,7 +263,9 @@ export function UploadPhotosTab({
                     max-md:bg-sky-50/50 max-md:border-sky-300 max-md:hover:bg-sky-50/80
                     md:bg-[#f7f4ee]/50 md:border-slate-300 md:hover:bg-emerald-50/30 md:hover:border-[#006C4A] ${
                       i === 0
-                        ? 'aspect-[16/9]'
+                        ? 'aspect-[4/3]'
+                        : i === 1
+                        ? 'aspect-[3/4]'
                         : 'max-md:aspect-square md:aspect-[16/10]'
                     }`}
                   >
@@ -291,9 +284,14 @@ export function UploadPhotosTab({
                       >
                         + Add {config.label}
                       </span>
-                      {isCover && (
+                      {i === 0 && (
                         <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/70 px-1.5 py-0.2 rounded">
-                          Cover
+                          4:3 • Required
+                        </span>
+                      )}
+                      {i === 1 && (
+                        <span className="text-[10px] font-semibold text-sky-700 bg-sky-100/80 px-1.5 py-0.2 rounded">
+                          3:4 • Required
                         </span>
                       )}
                     </div>

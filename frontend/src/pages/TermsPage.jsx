@@ -133,7 +133,7 @@ const TERMS_SECTIONS = [
     points: [
       'Stay In provides the web application and digital booking tools on an “as is” and “as available” basis. To the fullest extent permitted by law, Stay In is not liable for offline disputes, property condition changes, utility interruptions, personal property loss, or direct UPI transactions between Guests and Hosts.',
       'Stay In may revise these Terms & Conditions as platform features evolve. The “Updated” badge reflects the latest revision, and continued use constitutes acceptance of the updated terms.',
-      'For questions, listing concerns, or legal notices regarding STAY IN Inc., email harshchhikara1516@gmail.com or reach out via our Contact Us page.',
+      'For questions, listing concerns, or legal notices regarding STAY IN Inc., email harshchhikara1517@gmail.com or reach out via our Contact Us page.',
     ],
   },
 ];

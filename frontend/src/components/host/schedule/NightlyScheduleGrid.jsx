@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 /**
  * Renders the 7-column nightly/daily calendar grid with month selector pills for HostScheduleCalendar.
@@ -24,17 +24,53 @@ export function NightlyScheduleGrid({
   setActiveDateModalISO,
   handleToggleSlotDay,
 }) {
+  const touchStartRef = useRef(null);
+  const swipeDirRef = useRef(1);
+
+  const handleSelectMonth = (nextIdx) => {
+    if (nextIdx === selectedMonthIdx || nextIdx < 0 || nextIdx >= monthGroups.length) return;
+    swipeDirRef.current = nextIdx > selectedMonthIdx ? 1 : -1;
+    setSelectedMonthIdx(nextIdx);
+  };
+
+  const handleTouchStart = (e) => {
+    if (monthGroups.length <= 1 || e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || monthGroups.length <= 1 || e.changedTouches.length === 0) return;
+
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0 && selectedMonthIdx < monthGroups.length - 1) {
+        handleSelectMonth(selectedMonthIdx + 1);
+      } else if (dx > 0 && selectedMonthIdx > 0) {
+        handleSelectMonth(selectedMonthIdx - 1);
+      }
+    }
+  };
+
   return (
     <div className="space-y-3.5">
       {monthGroups.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {monthGroups.map((group, gIdx) => {
             const isCurrent = selectedMonthIdx === gIdx;
             return (
               <button
                 key={group.monthYear}
                 type="button"
-                onClick={() => setSelectedMonthIdx(gIdx)}
+                onClick={() => handleSelectMonth(gIdx)}
                 className="relative px-5 sm:px-6 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[15px] cursor-pointer whitespace-nowrap outline-none select-none transition-colors"
               >
                 {isCurrent && (
@@ -60,14 +96,18 @@ export function NightlyScheduleGrid({
         </div>
       )}
 
-      <div className={`flex flex-col w-full bg-transparent border-0 shadow-none p-0 ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}>
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className={`flex flex-col w-full bg-transparent border-0 shadow-none p-0 touch-pan-y ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}
+      >
         <div className={`grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none ${forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'}`}>
           {weekdays.map((wd) => (
             <span key={wd}>{wd}</span>
           ))}
         </div>
 
-        <div className="relative w-full">
+        <div className="relative w-full overflow-hidden">
           <div className="w-full relative pb-2.5 sm:pb-3">
             {(() => {
               const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
@@ -92,7 +132,15 @@ export function NightlyScheduleGrid({
               };
 
               return (
-                <div key={activeGroup.monthYear} className="w-full">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeGroup.monthYear}
+                    initial={{ opacity: 0, x: swipeDirRef.current * 36 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: swipeDirRef.current * -36 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="w-full"
+                  >
                     <div className="grid grid-cols-7 gap-y-0 items-center text-center">
                       {leadingBlanks.map((_, bIdx) => (
                         <div
@@ -291,7 +339,8 @@ export function NightlyScheduleGrid({
                         );
                       })}
                     </div>
-                </div>
+                  </motion.div>
+                </AnimatePresence>
               );
             })()}
           </div>

@@ -3,9 +3,9 @@ import { Mail, Copy, Check, ExternalLink } from 'lucide-react';
 import { InfoPageLayout } from '../components/common/InfoPageLayout';
 import { toast } from '../context/ToastContext';
 
-const CONTACT_EMAIL = 'harshchhikara1516@gmail.com';
-const INSTAGRAM_HANDLE = 'chhikara5731';
-const INSTAGRAM_URL = 'https://www.instagram.com/chhikara5731/';
+const CONTACT_EMAIL = 'harshchhikara1517@gmail.com';
+const INSTAGRAM_HANDLE = 'stayin_org';
+const INSTAGRAM_URL = 'https://www.instagram.com/stayin_org/';
 
 export function ContactPage() {
   const [copiedField, setCopiedField] = useState('');

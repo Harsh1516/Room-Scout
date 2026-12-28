@@ -92,8 +92,14 @@ export const getHostStepError = (stepNumber, formData) => {
   }
 
   if (stepNumber === 4) {
-    if (!formData?.images || formData.images.length === 0) {
-      return { field: 'images', message: 'Please upload at least 1 showcase photo.', summary: 'Upload at least 1 photo' };
+    const imgs = Array.isArray(formData?.images) ? formData.images : [];
+    const hasFront = Boolean(String(imgs[0] || '').trim());
+    const hasSide = Boolean(String(imgs[1] || '').trim());
+    if (!hasFront) {
+      return { field: 'images', message: 'Front View photo (4:3) is compulsory.', summary: 'Upload Front View (4:3) photo' };
+    }
+    if (!hasSide) {
+      return { field: 'images', message: 'Side View photo (3:4) is compulsory.', summary: 'Upload Side View (3:4) photo' };
     }
     return null;
   }

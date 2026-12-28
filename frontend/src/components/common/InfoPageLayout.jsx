@@ -213,10 +213,10 @@ export function InfoPageLayout({
                 <span>
                   Need help? Email{' '}
                   <a
-                    href="mailto:harshchhikara1516@gmail.com"
+                    href="mailto:harshchhikara1517@gmail.com"
                     className="text-white underline underline-offset-2 hover:text-emerald-300 break-all"
                   >
-                    harshchhikara1516@gmail.com
+                    harshchhikara1517@gmail.com
                   </a>
                   .
                 </span>

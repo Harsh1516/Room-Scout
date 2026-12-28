@@ -318,7 +318,7 @@ export function GuestDetailsCard({
   const amountCardTitle = isHost
     ? isUserRequestSelection
       ? 'Total Payable'
-      : 'Total Paid'
+      : 'Total Amount'
     : isPendingBooking
     ? 'Total Amount'
     : 'Total Payable';

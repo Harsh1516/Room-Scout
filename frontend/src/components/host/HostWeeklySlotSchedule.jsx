@@ -363,10 +363,9 @@ export default function HostWeeklySlotSchedule({
  if (!selectedRoomCard) return [];
  const list = [];
  const seenBookingIds = new Set();
- const seenKeys = new Set();
  const rawCardNum = String(selectedRoomCard.roomNumber || '').replace(/[^0-9]/g, '');
 
- guests.forEach((g) => {
+ guests.forEach((g, idx) => {
  const gStatus = String(g.status || '').toUpperCase();
  if (gStatus === 'REJECTED' || gStatus === 'CANCELLED' || gStatus === 'CHECKED_OUT' || gStatus.includes('PENDING')) return;
  const gNum = String(g.roomNumber || '').replace(/[^0-9]/g, '');
@@ -378,12 +377,10 @@ export default function HostWeeklySlotSchedule({
  const mail = g.userEmail || g.email || g.guestEmail || '';
  const phone = (g.userPhone || g.phone || g.guestPhone || '').trim();
  const cleanDigits = phone.replace(/\D/g, '').slice(-10);
- const uniqueKey = cleanDigits || phone || g.bookingReferenceId || g._id;
- const bId = g._id || g.bookingReferenceId;
+ const bId = g._id || g.bookingId || g.bookingReferenceId || `${cleanDigits || phone || 'guest'}_${g.checkInISO || g.checkIn || idx}`;
 
- if (!seenKeys.has(uniqueKey) && !seenBookingIds.has(bId)) {
- seenKeys.add(uniqueKey);
- if (bId) seenBookingIds.add(bId);
+ if (!seenBookingIds.has(bId)) {
+ seenBookingIds.add(bId);
  list.push({
  ...g,
  _id: g._id || bId,

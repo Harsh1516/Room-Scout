@@ -471,17 +471,11 @@ export function HostUploadPage() {
 
   const {
     fileInputRef,
-    draggedPhotoIndex,
-    dragOverIndex,
     handleFileUpload,
     handleSetCoverPhoto,
     handleRemovePhoto,
     handleReplacePhoto,
     handleSlotUpload,
-    handlePhotoDragStart,
-    handlePhotoDragOver,
-    handlePhotoDragLeave,
-    handlePhotoDrop,
   } = useHostPhotoUpload({
     formData,
     setFormData,
@@ -757,12 +751,6 @@ export function HostUploadPage() {
                   onSetCoverPhoto={handleSetCoverPhoto}
                   onReplacePhoto={handleReplacePhoto}
                   onSlotUpload={handleSlotUpload}
-                  draggedPhotoIndex={draggedPhotoIndex}
-                  dragOverIndex={dragOverIndex}
-                  onPhotoDragStart={handlePhotoDragStart}
-                  onPhotoDragOver={handlePhotoDragOver}
-                  onPhotoDragLeave={handlePhotoDragLeave}
-                  onPhotoDrop={handlePhotoDrop}
                   maxPhotos={MAX_PHOTOS}
                   section="all"
                 />

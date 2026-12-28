@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useRef } from 'react';
 import { toast } from '../context/ToastContext';
 import { MAX_PHOTOS } from '../utils/hostDraftStorage';
 
@@ -33,7 +33,7 @@ export const compressImage = (file) => {
   });
 };
 
-export const validate16x9Ratio = (file) => {
+export const validateSlotAspectRatio = (file, slotIndex) => {
   return new Promise((resolve) => {
     if (!file || !file.type.startsWith('image/')) {
       resolve({ valid: false, message: 'Please select a valid image file.' });
@@ -49,7 +49,25 @@ export const validate16x9Ratio = (file) => {
           resolve({ valid: false, message: 'Unable to detect image dimensions.' });
           return;
         }
-        // Accepts all resolutions and aspect ratios (Airbnb standard: 4:3, 16:9, portrait, etc.)
+        const ratio = width / height;
+        const tolerance = 0.08;
+        if (slotIndex === 0) {
+          if (Math.abs(ratio - 4 / 3) > tolerance) {
+            resolve({
+              valid: false,
+              message: `Front View photo must be 4:3 aspect ratio (uploaded ${width}×${height}).`,
+            });
+            return;
+          }
+        } else if (slotIndex === 1) {
+          if (Math.abs(ratio - 3 / 4) > tolerance) {
+            resolve({
+              valid: false,
+              message: `Side View photo must be 3:4 aspect ratio (uploaded ${width}×${height}).`,
+            });
+            return;
+          }
+        }
         resolve({ valid: true, isLandscape: width >= height, width, height });
       };
       img.onerror = () => resolve({ valid: false, message: `Failed to read image "${file.name}".` });
@@ -60,10 +78,10 @@ export const validate16x9Ratio = (file) => {
   });
 };
 
+export const validate16x9Ratio = (file) => validateSlotAspectRatio(file, null);
+
 export function useHostPhotoUpload({ formData, setFormData, showToast = () => {} }) {
   const fileInputRef = useRef(null);
-  const [draggedPhotoIndex, setDraggedPhotoIndex] = useState(null);
-  const [dragOverIndex, setDragOverIndex] = useState(null);
 
   const handleFileUpload = async (e) => {
     e?.preventDefault?.();
@@ -125,15 +143,27 @@ export function useHostPhotoUpload({ formData, setFormData, showToast = () => {}
     showToast('Cover photo updated! ⭐', 'success');
   };
 
-  const handleRemovePhoto = (imgUrl, e) => {
+  const handleRemovePhoto = (imgUrlOrIndex, e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
     setFormData((prev) => {
-      const remaining = prev.images.filter((img) => img !== imgUrl);
+      const updated = [...(prev.images || [])];
+      const idx =
+        typeof imgUrlOrIndex === 'number'
+          ? imgUrlOrIndex
+          : updated.indexOf(imgUrlOrIndex);
+      if (idx !== -1) {
+        updated[idx] = '';
+      }
+      // Trim only trailing empty slots so earlier slots never shift position
+      while (updated.length > 0 && !updated[updated.length - 1]) {
+        updated.pop();
+      }
+      const firstValid = updated.find(Boolean) || '';
       return {
         ...prev,
-        images: remaining,
-        image: remaining[0] || '',
+        images: updated,
+        image: updated[0] || firstValid,
       };
     });
     showToast('Photo removed.');
@@ -141,7 +171,7 @@ export function useHostPhotoUpload({ formData, setFormData, showToast = () => {}
 
   const handleReplacePhoto = async (index, file) => {
     if (!file) return;
-    const validation = await validate16x9Ratio(file);
+    const validation = await validateSlotAspectRatio(file, index);
     if (!validation.valid) {
       toast.error(validation.message || 'Please upload a valid image file');
       return;
@@ -174,7 +204,7 @@ export function useHostPhotoUpload({ formData, setFormData, showToast = () => {}
       const slotIndex = targetIndex + fIdx;
       if (slotIndex >= MAX_PHOTOS) break;
 
-      const validation = await validate16x9Ratio(file);
+      const validation = await validateSlotAspectRatio(file, slotIndex);
       if (!validation.valid) {
         toast.error(validation.message || 'Please upload a valid image file');
         continue;
@@ -208,62 +238,12 @@ export function useHostPhotoUpload({ formData, setFormData, showToast = () => {}
     }
   };
 
-  const handlePhotoDragStart = (e, index) => {
-    setDraggedPhotoIndex(index);
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handlePhotoDragOver = (e, index) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (dragOverIndex !== index) {
-      setDragOverIndex(index);
-    }
-  };
-
-  const handlePhotoDragLeave = (e, index) => {
-    e.preventDefault();
-    if (dragOverIndex === index) {
-      setDragOverIndex(null);
-    }
-  };
-
-  const handlePhotoDrop = (e, targetIndex) => {
-    e.preventDefault();
-    if (draggedPhotoIndex === null || draggedPhotoIndex === targetIndex) {
-      setDraggedPhotoIndex(null);
-      setDragOverIndex(null);
-      return;
-    }
-
-    setFormData((prev) => {
-      const updated = [...prev.images];
-      const [draggedItem] = updated.splice(draggedPhotoIndex, 1);
-      updated.splice(targetIndex, 0, draggedItem);
-      return {
-        ...prev,
-        images: updated,
-        image: updated[0] || '',
-      };
-    });
-
-    setDraggedPhotoIndex(null);
-    setDragOverIndex(null);
-    showToast('Photos reordered!');
-  };
-
   return {
     fileInputRef,
-    draggedPhotoIndex,
-    dragOverIndex,
     handleFileUpload,
     handleSetCoverPhoto,
     handleRemovePhoto,
     handleReplacePhoto,
     handleSlotUpload,
-    handlePhotoDragStart,
-    handlePhotoDragOver,
-    handlePhotoDragLeave,
-    handlePhotoDrop,
   };
 }

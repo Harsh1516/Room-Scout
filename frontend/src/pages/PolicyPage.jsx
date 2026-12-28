@@ -21,7 +21,7 @@ const POLICY_HIGHLIGHTS = [
     accent: 'bg-amber-50 text-amber-700 border-amber-200/80',
     title: 'Control & Data Deletion',
     description:
-      'Cancel unconfirmed requests anytime or email harshchhikara1516@gmail.com to update or delete your account records.',
+      'Cancel unconfirmed requests anytime or email harshchhikara1517@gmail.com to update or delete your account records.',
   },
 ];
 
@@ -85,7 +85,7 @@ const POLICY_SECTIONS = [
     summary: 'How to request updates, exports, or account deletion.',
     points: [
       'You can cancel pending unconfirmed booking requests, remove saved wishlist properties, or clear form drafts directly within the app.',
-      'To request correction or deletion of your account, booking history, or uploaded Aadhaar photo records, contact harshchhikara1516@gmail.com from your registered email address.',
+      'To request correction or deletion of your account, booking history, or uploaded Aadhaar photo records, contact harshchhikara1517@gmail.com from your registered email address.',
     ],
   },
   {
@@ -95,7 +95,7 @@ const POLICY_SECTIONS = [
     summary: 'How policy changes are communicated and who to contact.',
     points: [
       'We may update this Privacy & Platform Policy when adding new features or compliance safeguards. The “Updated” badge at the top indicates the latest revision.',
-      'For any privacy questions or concerns, email harshchhikara1516@gmail.com or message @chhikara5731 on Instagram.',
+      'For any privacy questions or concerns, email harshchhikara1517@gmail.com or message @chhikara5731 on Instagram.',
     ],
   },
 ];

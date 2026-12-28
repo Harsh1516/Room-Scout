@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Utensils } from 'lucide-react';
 import { InstantDialog } from '../common/InstantDialog';
 import { WishlistHeartButton } from '../common/WishlistHeartButton';
+import { WingedRatingBadge } from '../common/WingedRatingBadge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyRoomCategoriesCard } from './PropertyRoomCategoriesCard';
 import { normalizeReviewStarRating } from '../../utils/ratingUtils';
@@ -27,6 +28,8 @@ export function PropertyOverviewSection({
  googleMapsUrl,
  user,
  onAddReview,
+ onDeleteReview,
+ deletingReviewId = null,
  newRating = 5,
  setNewRating,
  newReviewText = '',
@@ -55,16 +58,31 @@ export function PropertyOverviewSection({
  const hostBio = hostData.bio || stay?.bio || stay?.description;
  const hostJoined = hostData.joinedDate || hostData.createdAt || stay?.hostJoined || stay?.joinedDate || stay?.createdAt;
 
- const formattedJoinedDate = useMemo(() => {
- if (!hostJoined) return null;
- const d = new Date(hostJoined);
- if (isNaN(d.getTime())) return null;
- return d.toLocaleDateString('en-IN', {
- day: 'numeric',
- month: 'short',
- year: 'numeric',
- });
- }, [hostJoined]);
+  const formattedJoinedDate = useMemo(() => {
+    if (!hostJoined) return null;
+    const d = new Date(hostJoined);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }, [hostJoined]);
+
+  const formattedAvgResponse = useMemo(() => {
+    const ms = stay?.hostAvgResponseMs;
+    const count = Number(stay?.hostResponseCount || 0);
+    if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0 || count <= 0) {
+      return 'New Host';
+    }
+    if (ms < 60_000) return '< 1 min';
+    const mins = Math.round(ms / 60_000);
+    if (mins < 60) return `~${mins} ${mins === 1 ? 'min' : 'mins'}`;
+    const hrs = Math.round(ms / 3_600_000);
+    if (hrs < 24) return `~${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`;
+    const days = Math.round(ms / 86_400_000);
+    return `~${days} ${days === 1 ? 'day' : 'days'}`;
+  }, [stay?.hostAvgResponseMs, stay?.hostResponseCount]);
 
  // Exact Host Facilities / Amenities
  const actualAmenities = (Array.isArray(stay?.facilities) && stay.facilities.length > 0)
@@ -174,39 +192,21 @@ export function PropertyOverviewSection({
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start w-full">
  {/* Left Side: Explainer & Property Details (Pic 2 Left Side) */}
  <div className="lg:col-span-7 space-y-3.5 sm:space-y-4 text-left">
- {/* Top: Stay Title with Google Maps on rightmost side */}
+ {/* Top: Stay Title with Wishlist button on rightmost side */}
  <div className="flex items-center justify-between gap-3 sm:gap-4">
  <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.02] text-[#2A160D] drop-shadow-xs">
  {propertyTitle}
  </h1>
 
-          <a
-            href={googleMapsUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="apple-liquid-nav liquid-gray-border inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4.5 h-[40px] sm:h-[42px] md:h-[44px] min-h-[40px] rounded-full text-slate-800 hover:text-slate-950 shadow-xs cursor-pointer shrink-0 select-none ml-auto active:scale-95 transition-all duration-200"
-            title="Open location on Google Maps"
-          >
-            {/* Official Google Maps Multi-Color Pin Icon (No background, extra enlarged size) */}
-            <svg className="w-6 h-6 sm:w-[26px] sm:h-[26px] shrink-0" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="url(#gmaps-pin-grad)" />
-              <circle cx="12" cy="9" r="2.8" fill="#FFFFFF" />
-              <circle cx="12" cy="9" r="1.6" fill="#1A73E8" />
-              <defs>
-                <linearGradient id="gmaps-pin-grad" x1="5" y1="2" x2="19" y2="22" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#EA4335" />
-                  <stop offset="35%" stopColor="#FBBC04" />
-                  <stop offset="68%" stopColor="#34A853" />
-                  <stop offset="100%" stopColor="#4285F4" />
-                </linearGradient>
-              </defs>
-            </svg>
-
-            {/* Typography: Matched to Lewasal address text size */}
-            <span className="text-[15px] sm:text-base md:text-lg font-bold tracking-tight text-slate-800">
-              Location
-            </span>
-          </a>
+          {onToggleSave && (
+            <WishlistHeartButton
+              isSaved={isSaved}
+              onToggle={onToggleSave}
+              className="ml-auto w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] rounded-full bg-white hover:bg-rose-50/70 border border-[#FF385C]/80 shadow-xs shrink-0"
+              iconClassName="w-5 h-5 sm:w-5.5 sm:h-5.5"
+              unsavedIconClassName="text-[#FF385C]"
+            />
+          )}
  </div>
 
  {/* Location / Address at bottom of name (Bigger text size) */}
@@ -251,9 +251,33 @@ export function PropertyOverviewSection({
             foodPlans={Array.isArray(stay?.foodPlans) ? stay.foodPlans : []}
             foodMenuPhoto={stay?.foodMenuPhoto || ''}
             foodMenuPhotos={Array.isArray(stay?.foodMenuPhotos) ? stay.foodMenuPhotos : []}
-            isSaved={isSaved}
-            onToggleSave={onToggleSave}
+            googleMapsUrl={googleMapsUrl}
           />
+
+          {/* Avg Response, Winged Rating & Reviews */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5 sm:gap-2 pt-1 w-full">
+            <div className="justify-self-start flex flex-col items-center justify-center py-1.5 text-center">
+              <span className="text-[13px] sm:text-sm font-extrabold text-slate-900 leading-none truncate max-w-full">
+                {formattedAvgResponse}
+              </span>
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 leading-tight mt-0.5">
+                Response
+              </span>
+            </div>
+
+            <div className="justify-self-center flex items-end justify-center shrink-0">
+              <WingedRatingBadge rating={currentRating} />
+            </div>
+
+            <div className="justify-self-end flex flex-col items-center justify-center py-1.5 text-center">
+              <span className="text-[13px] sm:text-sm font-extrabold text-slate-900 leading-none">
+                {Array.isArray(reviews) ? reviews.length : 0}
+              </span>
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 leading-tight mt-0.5">
+                Reviews
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Right Side: Embedded Price Option Card (Pic 2 Right Side) */}
@@ -574,6 +598,25 @@ export function PropertyOverviewSection({
                         <p className="text-[15px] sm:text-[16px] text-slate-700 font-normal leading-relaxed">
                           {rev.text || rev.comment}
                         </p>
+                        {isMyRev && typeof onDeleteReview === 'function' && rev._id && (
+                          <div className="flex justify-end pt-2.5">
+                            <button
+                              type="button"
+                              disabled={deletingReviewId === rev._id}
+                              onClick={() => onDeleteReview(rev._id)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                            >
+                              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                <path d="M10 11v6" />
+                                <path d="M14 11v6" />
+                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                              </svg>
+                              <span>{deletingReviewId === rev._id ? 'Deleting...' : 'Delete'}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -600,8 +643,7 @@ function PropertyChecks({
   foodPlans = [],
   foodMenuPhoto = '',
   foodMenuPhotos = [],
-  isSaved = false,
-  onToggleSave,
+  googleMapsUrl,
 }) {
   const [activeModalTab, setActiveModalTab] = useState(null);
   const [showFoodLightbox, setShowFoodLightbox] = useState(false);
@@ -619,7 +661,7 @@ function PropertyChecks({
 
   return (
     <>
-      <div className="flex items-center gap-3 sm:gap-3.5 pt-2.5 flex-wrap">
+      <div className="flex items-center gap-1.5 sm:gap-3 pt-2.5 flex-nowrap">
         {hasFoodDetails && (
           <button
             type="button"
@@ -632,15 +674,15 @@ function PropertyChecks({
                 setActiveModalTab('food');
               }
             }}
-            className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+            className="group relative inline-flex items-center gap-1 sm:gap-2 h-[34px] sm:h-[40px] px-2.5 sm:px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[11.5px] sm:text-[14px] whitespace-nowrap touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none shrink-0"
           >
             <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
               <span className="button-flash-sweep pointer-events-none" />
             </span>
-            <Utensils className="w-4 h-4 text-emerald-600 shrink-0 relative z-10" />
+            <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0 relative z-10" />
             <span className="relative z-10">Food</span>
             {foodPlans.length > 0 && (
-              <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
+              <span className="absolute -top-2 -right-1.5 z-20 min-w-[18px] sm:min-w-[20px] h-[18px] sm:h-[20px] px-1 sm:px-1.5 rounded-full bg-emerald-600 text-white text-[10px] sm:text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
                 {foodPlans.length}
               </span>
             )}
@@ -651,19 +693,19 @@ function PropertyChecks({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('facilities')}
-          className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative inline-flex items-center gap-1 sm:gap-2 h-[34px] sm:h-[40px] px-2.5 sm:px-4 rounded-full bg-white hover:bg-emerald-50/60 text-slate-900 border border-emerald-600/80 hover:border-emerald-600 font-bold text-[11.5px] sm:text-[14px] whitespace-nowrap touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none shrink-0"
         >
           {/* Premium flash type sweep line passing from left to right */}
           <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
             <span className="button-flash-sweep pointer-events-none" />
           </span>
 
-          <svg className="w-4 h-4 text-emerald-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="m9 12 2 2 4-4" />
           </svg>
           <span className="relative z-10">Facilities</span>
-          <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
+          <span className="absolute -top-2 -right-1.5 z-20 min-w-[18px] sm:min-w-[20px] h-[18px] sm:h-[20px] px-1 sm:px-1.5 rounded-full bg-emerald-600 text-white text-[10px] sm:text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
             {facilities.length}
           </span>
         </button>
@@ -672,33 +714,50 @@ function PropertyChecks({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setActiveModalTab('rules')}
-          className="group relative inline-flex items-center gap-2 h-[38px] sm:h-[40px] px-4 rounded-full bg-white hover:bg-indigo-50/60 text-slate-900 border border-indigo-600/80 hover:border-indigo-600 font-bold text-[13px] sm:text-[14px] touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none"
+          className="group relative inline-flex items-center gap-1 sm:gap-2 h-[34px] sm:h-[40px] px-2.5 sm:px-4 rounded-full bg-white hover:bg-indigo-50/60 text-slate-900 border border-indigo-600/80 hover:border-indigo-600 font-bold text-[11.5px] sm:text-[14px] whitespace-nowrap touch-manipulation transition-colors cursor-pointer shadow-xs hover:shadow-sm active:scale-95 select-none shrink-0"
         >
           {/* Premium flash type sweep line passing from left to right */}
           <span aria-hidden="true" className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
             <span className="button-flash-sweep pointer-events-none" />
           </span>
 
-          <svg className="w-4 h-4 text-indigo-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 transition-colors duration-200 shrink-0 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <polyline points="14 2 14 8 20 8" />
             <line x1="16" y1="13" x2="8" y2="13" />
             <line x1="16" y1="17" x2="8" y2="17" />
           </svg>
           <span className="relative z-10">Rules</span>
-          <span className="absolute -top-2 -right-1.5 z-20 min-w-[20px] h-[20px] px-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
+          <span className="absolute -top-2 -right-1.5 z-20 min-w-[18px] sm:min-w-[20px] h-[18px] sm:h-[20px] px-1 sm:px-1.5 rounded-full bg-indigo-600 text-white text-[10px] sm:text-[11px] font-extrabold leading-none border-2 border-white shadow-xs inline-flex items-center justify-center">
             {rules.length}
           </span>
         </button>
 
-        {onToggleSave && (
-          <WishlistHeartButton
-            isSaved={isSaved}
-            onToggle={onToggleSave}
-            className="ml-auto w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-full bg-white hover:bg-rose-50/70 border border-[#FF385C]/80 shadow-xs shrink-0"
-            iconClassName="w-5 h-5"
-            unsavedIconClassName="text-[#FF385C]"
-          />
+        {googleMapsUrl && (
+          <a
+            href={googleMapsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="apple-liquid-nav liquid-gray-border ml-auto inline-flex items-center gap-1 sm:gap-1.5 h-[34px] sm:h-[40px] px-2.5 sm:px-4 rounded-full text-slate-800 hover:text-slate-950 shadow-xs cursor-pointer shrink-0 select-none active:scale-95 transition-all duration-200 whitespace-nowrap"
+            title="Open location on Google Maps"
+          >
+            <svg className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 shrink-0" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="url(#gmaps-pin-grad)" />
+              <circle cx="12" cy="9" r="2.8" fill="#FFFFFF" />
+              <circle cx="12" cy="9" r="1.6" fill="#1A73E8" />
+              <defs>
+                <linearGradient id="gmaps-pin-grad" x1="5" y1="2" x2="19" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#EA4335" />
+                  <stop offset="35%" stopColor="#FBBC04" />
+                  <stop offset="68%" stopColor="#34A853" />
+                  <stop offset="100%" stopColor="#4285F4" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span className="text-[11.5px] sm:text-[14px] font-bold tracking-tight text-slate-800">
+              Location
+            </span>
+          </a>
         )}
       </div>
       {activeModalTab && (

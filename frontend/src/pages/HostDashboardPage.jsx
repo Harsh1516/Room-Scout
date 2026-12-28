@@ -82,9 +82,37 @@ export function HostDashboardPage() {
  return 'property';
  });
 
- const [visitedSubTab, setVisitedSubTab] = useState(
- () => resolveVisitedSubTabFromSearch(location.search) || 'requests'
- );
+ const [visitedSubTab, setVisitedSubTabState] = useState(() => {
+ const querySub = resolveVisitedSubTabFromSearch(location.search);
+ if (querySub) return querySub;
+ if (typeof window !== 'undefined' && window.sessionStorage) {
+ try {
+ const saved = window.sessionStorage.getItem('stayin_host_visited_subtab');
+ if (saved && ['requests', 'checkin', 'checkout'].includes(saved)) {
+ return saved;
+ }
+ } catch {
+ /* ignore */
+ }
+ }
+ return 'requests';
+ });
+
+ const setVisitedSubTab = useCallback((nextSubTab) => {
+ setVisitedSubTabState((prev) => {
+ const resolved = typeof nextSubTab === 'function' ? nextSubTab(prev) : nextSubTab;
+ if (typeof window !== 'undefined' && window.sessionStorage && resolved) {
+ try {
+ window.sessionStorage.setItem('stayin_host_visited_subtab', resolved);
+ } catch {
+ /* ignore */
+ }
+ }
+ return resolved;
+ });
+ }, []);
+
+ const tabScrollPositionsRef = useRef({ property: 0, room: 0, users: 0, paid: 0 });
  const [propertySubTabIndex, setPropertySubTabIndex] = useState(0);
  const [tabDirection, setTabDirection] = useState(1);
  const [hasSwitchedTab, setHasSwitchedTab] = useState(false);
@@ -210,6 +238,9 @@ export function HostDashboardPage() {
 
  const handleTabSwitch = useCallback((nextTab) => {
  const prevTab = activeTabRef.current;
+ if (typeof window !== 'undefined' && prevTab) {
+   tabScrollPositionsRef.current[prevTab] = window.scrollY || 0;
+ }
  if (prevTab !== nextTab) {
    const prevIdx = TAB_ORDER.indexOf(prevTab);
    const nextIdx = TAB_ORDER.indexOf(nextTab);
@@ -220,9 +251,10 @@ export function HostDashboardPage() {
  setMountedTabs((prev) => (prev[nextTab] ? prev : { ...prev, [nextTab]: true }));
  setActiveTab(nextTab);
  if (typeof window !== 'undefined') {
-   if (window.scrollY > 0) {
-     window.scrollTo({ top: 0, behavior: 'auto' });
-   }
+   const targetScroll = tabScrollPositionsRef.current[nextTab] || 0;
+   window.requestAnimationFrame(() => {
+     window.scrollTo({ top: targetScroll, behavior: 'auto' });
+   });
    if (window.sessionStorage) {
      try {
        window.sessionStorage.setItem('stayin_host_active_tab', nextTab);
@@ -532,6 +564,7 @@ export function HostDashboardPage() {
  onSwitchTab={handleTabSwitch}
  activeSubTabIndex={propertySubTabIndex}
  onSubTabChange={setPropertySubTabIndex}
+ subscriptionInfo={subscriptionInfo}
  />
  </Suspense>
  </ErrorBoundary>

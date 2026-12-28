@@ -437,17 +437,17 @@ export function useStayShowcase({
   // Gender label computation
   const genderLabel = useMemo(() => resolveGenderPolicy(currentStay).label, [currentStay]);
 
-  // Host Name computation: "Host - Host Name (in camel case only)"
+  // Host Name computation: "Hosted by Host Name (in title case)"
   const hostDisplayName = useMemo(() => {
     const raw = currentStay?.hostId?.name || currentStay?.hostName || currentStay?.host?.name || 'Verified Host';
-    const stripped = raw.replace(/^host\s*[-:]*\s*/i, '').trim();
+    const stripped = raw.replace(/^(?:hosted\s+by|host)\s*[-:]*\s*/i, '').trim();
     const camelCased = stripped
       ? stripped
           .split(/\s+/)
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
           .join(' ')
       : 'Verified Host';
-    return `Host - ${camelCased}`;
+    return `Hosted by ${camelCased}`;
   }, [currentStay]);
 
   // Joined date computation

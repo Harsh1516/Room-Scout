@@ -508,47 +508,37 @@ export function HostScheduleCalendar({
  ref={calendarCardRef}
  className={`w-full flex-1 flex flex-col select-none relative min-h-0 bg-transparent border-0 shadow-none ${forceLight ? 'pb-2' : 'pb-20 sm:pb-24'}`}
  >
-		{/* Occupant + Add Guest Actions */}
+		{/* Occupant + Add Guest Actions (Fixed Vertical Rectangular Icon Buttons at Bottom-Right above console bar) */}
 		{typeof onOpenAddGuestModal === 'function' && (
-		<div className={`px-2.5 sm:px-4 py-2 sm:py-2.5 border-b relative z-10 w-full ${forceLight ? 'border-slate-100 bg-transparent' : 'max-xl:border-slate-100 max-xl:bg-transparent xl:border-white/15 xl:bg-white/10'}`}>
-			<div className="flex items-center justify-center w-full gap-2">
-				<div className="flex items-center gap-2 shrink-0">
-						<button
-							type="button"
-							onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
-							className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full font-semibold text-[15px] shadow-sm border transition-all active:scale-95 cursor-pointer shrink-0 ${
-								forceLight
-									? 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
-									: 'max-xl:bg-white max-xl:hover:bg-slate-50 max-xl:text-slate-800 max-xl:border-slate-200 xl:bg-white/15 xl:hover:bg-white/25 xl:text-white xl:border-white/25'
-							}`}
-							title="View occupants for this room"
-						>
-							<span className="material-symbols-outlined text-[18px]">group</span>
-							<span className="leading-none tracking-tight">Occupant</span>
-							{roomOccupantsList.length > 0 && (
-								<span
-									className={`min-w-[20px] h-[20px] px-1 rounded-full text-[11px] font-mono font-semibold inline-flex items-center justify-center leading-none ${
-										forceLight
-											? 'bg-slate-900 text-white'
-											: 'max-xl:bg-slate-900 max-xl:text-white xl:bg-white/25 xl:text-white'
-									}`}
-								>
-									{roomOccupantsList.length}
-								</span>
-							)}
-						</button>
+		<div className="fixed right-3.5 sm:right-5 bottom-[84px] sm:bottom-[96px] z-30 flex flex-col items-end gap-2.5 pointer-events-none">
+			<button
+				type="button"
+				onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
+				className={`pointer-events-auto relative w-[62px] h-[62px] sm:w-[66px] sm:h-[66px] rounded-2xl inline-flex items-center justify-center shadow-lg border transition-all active:scale-95 cursor-pointer ${
+					forceLight
+						? 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200/90'
+						: 'max-xl:bg-white max-xl:hover:bg-slate-50 max-xl:text-slate-800 max-xl:border-slate-200/90 xl:bg-white/95 xl:hover:bg-white xl:text-slate-800 xl:border-white'
+				}`}
+				title="View occupants for this room"
+				aria-label="Occupants"
+			>
+				<span className="material-symbols-outlined text-[31px] leading-none">group</span>
+				{roomOccupantsList.length > 0 && (
+					<span className="absolute -top-1.5 -right-1.5 min-w-[23px] h-[23px] px-1 rounded-full bg-slate-900 text-white text-[11.5px] font-mono font-bold inline-flex items-center justify-center leading-none border-2 border-white shadow-xs">
+						{roomOccupantsList.length}
+					</span>
+				)}
+			</button>
 
-						<button
-							type="button"
-							onClick={onOpenAddGuestModal}
-							className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-[#1f1b16] hover:bg-black text-white font-semibold text-[15px] shadow-sm border border-white/20 transition-all active:scale-95 cursor-pointer shrink-0"
-							title="Add a new guest to this room"
-						>
-							<span className="material-symbols-outlined text-[18px] text-emerald-400 font-medium">person_add</span>
-							<span className="leading-none tracking-tight">Add Guest</span>
-						</button>
-					</div>
-			</div>
+			<button
+				type="button"
+				onClick={onOpenAddGuestModal}
+				className="pointer-events-auto w-[62px] h-[62px] sm:w-[66px] sm:h-[66px] rounded-2xl inline-flex items-center justify-center bg-[#1f1b16] hover:bg-black text-white shadow-lg border border-white/25 transition-all active:scale-95 cursor-pointer"
+				title="Add a new guest to this room"
+				aria-label="Add Guest"
+			>
+				<span className="material-symbols-outlined text-[31px] leading-none text-emerald-400 font-medium">person_add</span>
+			</button>
 		</div>
 		)}
 

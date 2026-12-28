@@ -343,6 +343,32 @@ export function PropertyDetailPage({ onLoginClick }) {
     }
   };
 
+  const [deletingReviewId, setDeletingReviewId] = useState(null);
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!reviewId || deletingReviewId) return;
+    const stayId = stay?._id || stay?.id || id;
+    if (!stayId) return;
+
+    const previousReviews = reviews;
+    setDeletingReviewId(reviewId);
+    setReviews((prev) => prev.filter((r) => String(r._id) !== String(reviewId)));
+
+    try {
+      const res = await staysAPI.deleteReview(stayId, reviewId);
+      if (res && Array.isArray(res.reviews)) {
+        setReviews(res.reviews);
+      }
+      toast.success('Review deleted');
+    } catch (err) {
+      console.warn('API error deleting review:', err);
+      setReviews(previousReviews);
+      toast.error(err?.response?.data?.message || 'Could not delete review. Please try again.');
+    } finally {
+      setDeletingReviewId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white sm:bg-slate-50 text-slate-900 transition-colors duration-300 font-body-md host-font-scope antialiased">
       {/* ── TOP FLOATING NAVIGATION CAPSULES (MATCHING SEARCH / EXPLORE NAVBAR STYLE) ── */}
@@ -457,6 +483,8 @@ export function PropertyDetailPage({ onLoginClick }) {
                 user={user}
                 navigate={navigate}
                 onAddReview={handleAddReview}
+                onDeleteReview={handleDeleteReview}
+                deletingReviewId={deletingReviewId}
                 newRating={newRating}
                 setNewRating={setNewRating}
                 newReviewText={newReviewText}

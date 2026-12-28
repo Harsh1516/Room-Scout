@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const TOTAL_SECONDS = 10;
 const RING_RADIUS = 46;
@@ -6,30 +6,67 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /**
  * Centered circular countdown overlay shown only while the backend is waking from sleep.
- * Displays the live 10 -> 0 countdown in exact sync with api.js's wake-up monitor.
+ * Displays a live 10 -> 0 countdown with a continuous 60fps decrementing clock border.
  */
 export function ServerWakeTimerOverlay() {
   const [wakeState, setWakeState] = useState({ active: false, secondsLeft: TOTAL_SECONDS });
+  const [smoothProgress, setSmoothProgress] = useState(1);
+  const startTimeRef = useRef(null);
 
   useEffect(() => {
     const handleWakeState = (event) => {
       const detail = event?.detail || {};
-      setWakeState({
-        active: Boolean(detail.active),
-        secondsLeft:
-          typeof detail.secondsLeft === 'number'
-            ? Math.max(0, Math.min(TOTAL_SECONDS, detail.secondsLeft))
-            : TOTAL_SECONDS,
-      });
+      const nextActive = Boolean(detail.active);
+      const nextSeconds =
+        typeof detail.secondsLeft === 'number'
+          ? Math.max(0, Math.min(TOTAL_SECONDS, detail.secondsLeft))
+          : TOTAL_SECONDS;
+
+      if (nextActive) {
+        const expectedStart = performance.now() - (TOTAL_SECONDS - nextSeconds) * 1000;
+        if (startTimeRef.current === null || nextSeconds === TOTAL_SECONDS) {
+          startTimeRef.current = expectedStart;
+        }
+      } else {
+        startTimeRef.current = null;
+      }
+
+      setWakeState({ active: nextActive, secondsLeft: nextSeconds });
     };
 
     window.addEventListener('stayin:wake_state', handleWakeState);
     return () => window.removeEventListener('stayin:wake_state', handleWakeState);
   }, []);
 
+  useEffect(() => {
+    if (!wakeState.active) {
+      setSmoothProgress(1);
+      return;
+    }
+
+    if (startTimeRef.current === null) {
+      startTimeRef.current = performance.now() - (TOTAL_SECONDS - wakeState.secondsLeft) * 1000;
+    }
+
+    let rafId = null;
+    const tick = (now) => {
+      const elapsedSec = (now - startTimeRef.current) / 1000;
+      const nextProgress = Math.max(0, Math.min(1, 1 - elapsedSec / TOTAL_SECONDS));
+      setSmoothProgress(nextProgress);
+      if (nextProgress > 0) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [wakeState.active]);
+
   if (!wakeState.active) return null;
 
-  const progress = Math.max(0, Math.min(1, wakeState.secondsLeft / TOTAL_SECONDS));
+  const progress = wakeState.secondsLeft <= 0 ? 0 : smoothProgress;
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progress);
 
   return (
@@ -63,7 +100,6 @@ export function ServerWakeTimerOverlay() {
             strokeLinecap="round"
             strokeDasharray={RING_CIRCUMFERENCE}
             strokeDashoffset={strokeDashoffset}
-            className="transition-[stroke-dashoffset] duration-700 ease-linear"
           />
         </svg>
 

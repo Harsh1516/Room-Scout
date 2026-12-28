@@ -693,23 +693,23 @@ export function ResidentIdPassModal({
  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
  </svg>
- <span>Removing...</span>
- </>
- ) : (
- 'Confirm Remove'
- )}
- </button>
- </div>
- ) : (
- <div className="grid grid-cols-3 gap-2">
- <button
- type="button"
- disabled={isUpdatingSlot}
- onClick={() => setConfirmModalDelete(true)}
- className="min-h-[42px] sm:min-h-[44px] px-3 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[13px] sm:text-sm font-semibold cursor-pointer transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
- >
- Remove
- </button>
+                <span>Deleting...</span>
+              </>
+            ) : (
+              'Confirm Delete'
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={isUpdatingSlot}
+            onClick={() => setConfirmModalDelete(true)}
+            className="min-h-[42px] sm:min-h-[44px] px-2 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] sm:text-[12.5px] font-semibold cursor-pointer transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 whitespace-nowrap flex items-center justify-center"
+          >
+            Permanent Delete
+          </button>
 
  {cleanPhoneDigits.length === 10 ? (
  <a

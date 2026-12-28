@@ -164,6 +164,7 @@ export function HostDashboardNavbar({
   subscription,
   subscriptionInfo,
   hostProperty,
+  hideBottomConsole = false,
 }) {
   const navigate = useNavigate();
 
@@ -246,9 +247,6 @@ export function HostDashboardNavbar({
     }
     if (typeof setActiveTab === 'function') {
       setActiveTab(tabKey);
-    }
-    if (tabKey === 'users' && typeof onVisitedSubTabChange === 'function') {
-      onVisitedSubTabChange('requests');
     }
   };
 
@@ -559,6 +557,8 @@ export function HostDashboardNavbar({
       )}
 
       {/* ── 4. MOBILE CENTER CAPSULE (Fixed at bottom on mobile screens with IDENTICAL CAPSULE PILL WIDTHS) ── */}
+      {!hideBottomConsole && (
+      <>
       <div
         aria-hidden="true"
         className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 h-24 sm:h-28 z-40 bg-gradient-to-t from-black/30 via-black/10 to-transparent"
@@ -670,6 +670,8 @@ export function HostDashboardNavbar({
           </button>
         </nav>
       </div>
+      </>
+      )}
     </header>
   );
 }

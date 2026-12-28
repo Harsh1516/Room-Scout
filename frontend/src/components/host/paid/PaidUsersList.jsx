@@ -21,6 +21,7 @@ import { isOnlineGuest, isPaidGuest, matchesGuestSearchQuery } from '../../../ut
 export { isOnlineGuest, isPaidGuest };
 import { usePaidUsersActions } from './usePaidUsersActions';
 import { ResetRevenueModal } from './ResetRevenueModal';
+import { MonthlyRevenueModal } from './MonthlyRevenueModal';
 
 // Extract sortable epoch timestamp so paid records always sort newest-to-oldest
 const getRecordTimestamp = (g) => {
@@ -67,6 +68,7 @@ export function PaidUsersList({
  const [searchQuery, setSearchQuery] = useState('');
  const [filterStatus, setFilterStatus] = useState('ALL');
  const [isFilterOpen, setIsFilterOpen] = useState(false);
+ const [showMonthlyModal, setShowMonthlyModal] = useState(false);
  const filterMenuRef = useRef(null);
  const [sectionFilter, setSectionFilter] = useState('ONLINE');
  const [direction, setDirection] = useState(1);
@@ -142,6 +144,38 @@ export function PaidUsersList({
  [offlineGuests]
  );
  const rawTotalRevenue = useMemo(() => rawOnlineRevenue + rawOfflineRevenue, [rawOnlineRevenue, rawOfflineRevenue]);
+
+ const monthlyRevenueSummary = useMemo(() => {
+   const now = new Date();
+   const currStart = new Date(now.getFullYear(), now.getMonth(), 1);
+   const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+   const makeBucket = (d) => ({
+     key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+     label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+     total: 0,
+     online: 0,
+     offline: 0,
+     count: 0,
+   });
+   const curr = makeBucket(currStart);
+   const prev = makeBucket(prevStart);
+
+   activePaidGuests.forEach((g) => {
+     const ts = getRecordTimestamp(g);
+     if (!ts) return;
+     const d = new Date(ts);
+     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+     const target = key === curr.key ? curr : key === prev.key ? prev : null;
+     if (!target) return;
+     const amt = Number(g.totalAmount || g.paidAmount) || 0;
+     target.total += amt;
+     target.count += 1;
+     if (isOnlineGuest(g)) target.online += amt;
+     else target.offline += amt;
+   });
+
+   return { prevMonth: prev, currentMonth: curr };
+ }, [activePaidGuests]);
 
  // Adjusted Revenue accounting for host manual reset baseline
  // Instant Check-In Action (auto-settles remaining due balance as completed payment)
@@ -342,38 +376,52 @@ export function PaidUsersList({
                 </button>
               )}
 
-              {/* Prominent Revenue Text (Bigger size, NO background box) */}
-              <div className="flex items-baseline gap-2.5 shrink-0">
-                <span className="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight">
-                  Revenue
-                </span>
-                <span className="text-[26px] sm:text-3xl font-extrabold text-emerald-700 font-mono tracking-tight leading-none">
-                  ₹{totalRevenue.toLocaleString('en-IN')}
-                </span>
-              </div>
+              {/* Prominent Revenue Text + Reset Button on its right + Month Button in top-right */}
+              <div className="flex items-center justify-between gap-2 w-full">
+                <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                  <div className="flex items-baseline gap-2 shrink-0">
+                    <span className="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight">
+                      Revenue
+                    </span>
+                    <span className="text-[26px] sm:text-3xl font-extrabold text-emerald-700 font-mono tracking-tight leading-none">
+                      ₹{totalRevenue.toLocaleString('en-IN')}
+                    </span>
+                  </div>
 
-              {/* Manual Reset to ₹0 Button */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowResetModal(true)}
-                  title="Manually reset revenue counter to ₹0"
-                  className="inline-flex items-center gap-2 h-10 sm:h-11 px-4.5 sm:px-5 rounded-full text-[15px] sm:text-base font-bold tracking-tight bg-[#1f1b16]/5 hover:bg-[#1f1b16] text-slate-800 hover:text-white border border-slate-300/80 hover:border-[#1f1b16] transition-all duration-200 cursor-pointer active:scale-95 shadow-xs"
-                >
-                  <RotateCcw className="w-4.5 h-4.5 stroke-[2.3]" />
-                  <span>Reset</span>
-                </button>
-                {isResetActive && (
+                  {/* Manual Reset to ₹0 Button (Right side of revenue amount) */}
                   <button
                     type="button"
                     onClick={() => setShowResetModal(true)}
-                    className="text-[10px] font-semibold text-sky-900/80 underline underline-offset-2 hover:text-sky-950 cursor-pointer transition-colors"
-                    title="Revenue counter is reset for this cycle. Click to view or restore all-time."
+                    title="Manually reset revenue counter to ₹0"
+                    className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 sm:px-4 rounded-full text-[13.5px] sm:text-[15px] font-bold tracking-tight bg-[#1f1b16]/5 hover:bg-[#1f1b16] text-slate-800 hover:text-white border border-slate-300/80 hover:border-[#1f1b16] transition-all duration-200 cursor-pointer active:scale-95 shadow-xs shrink-0"
                   >
-                    (Cycle Reset · All-Time ₹{rawTotalRevenue.toLocaleString('en-IN')})
+                    <RotateCcw className="w-4 h-4 stroke-[2.3]" />
+                    <span>Reset</span>
                   </button>
-                )}
+                </div>
+
+                {/* Top-Right Month Button (Previous & Current Month Revenue) */}
+                <button
+                  type="button"
+                  onClick={() => setShowMonthlyModal(true)}
+                  title="View previous & current month revenue"
+                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 sm:px-4 rounded-full text-[13.5px] sm:text-[15px] font-bold tracking-tight bg-white hover:bg-sky-50 text-sky-900 border border-sky-300/90 transition-all duration-200 cursor-pointer active:scale-95 shadow-xs shrink-0"
+                >
+                  <Calendar className="w-4 h-4 text-sky-700 shrink-0" />
+                  <span>Month</span>
+                </button>
               </div>
+
+              {isResetActive && (
+                <button
+                  type="button"
+                  onClick={() => setShowResetModal(true)}
+                  className="text-[10.5px] font-semibold text-sky-900/80 underline underline-offset-2 hover:text-sky-950 cursor-pointer transition-colors -mt-1"
+                  title="Revenue counter is reset for this cycle. Click to view or restore all-time."
+                >
+                  (Cycle Reset · All-Time ₹{rawTotalRevenue.toLocaleString('en-IN')})
+                </button>
+              )}
 
               {/* Clean breakdown text (NO background boxes) */}
               <div className="hidden xl:flex items-center gap-2 text-xs shrink-0">
@@ -773,6 +821,13 @@ export function PaidUsersList({
         previewUrl={aadharPreviewUrl}
         errorMessage={aadharErrorMsg}
         onClose={closeAadharLightbox}
+      />
+
+      <MonthlyRevenueModal
+        isOpen={showMonthlyModal}
+        onClose={() => setShowMonthlyModal(false)}
+        prevMonth={monthlyRevenueSummary.prevMonth}
+        currentMonth={monthlyRevenueSummary.currentMonth}
       />
     </div>
   );
