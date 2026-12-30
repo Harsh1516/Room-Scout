@@ -1,11 +1,17 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, useAnimationControls } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { WhenControl } from './controls/WhenControl';
 import { WhatControl } from './controls/WhatControl';
 import { WhereControl } from './controls/WhereControl';
 import { WhoControl } from './controls/WhoControl';
 
 export function Console({
+ checkIn = '',
+ checkOut = '',
+ onChangeDates,
+ showWhenPicker = false,
+ setShowWhenPicker,
  selectedType,
  setSelectedType,
  selectedLocation,
@@ -41,9 +47,10 @@ export function Console({
 
   useLayoutEffect(() => {
     if (!isDrawerMounted || !isExpanded) return;
-    const btnW = searchBtnRef.current?.offsetWidth || 126;
-    const drawerW = drawerInnerRef.current?.offsetWidth || 194;
-    const expandedW = drawerW + 10 + btnW + 10;
+    const btnW = searchBtnRef.current?.offsetWidth || 90;
+    const drawerW = drawerInnerRef.current?.scrollWidth || drawerInnerRef.current?.offsetWidth || 194;
+    const maxW = typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 16) : 1024;
+    const expandedW = Math.min(drawerW + 10 + btnW + 10, maxW);
 
     if (!hasAnimatedOpenRef.current) {
       hasAnimatedOpenRef.current = true;
@@ -55,10 +62,10 @@ export function Console({
     } else {
       navControls.set({ width: expandedW, x: 0 });
     }
-  }, [isDrawerMounted, isExpanded, selectedType, selectedLocation, selectedWho, navControls]);
+  }, [isDrawerMounted, isExpanded, checkIn, checkOut, selectedType, selectedLocation, selectedWho, navControls]);
 
   const openSearch = () => {
-    const btnW = searchBtnRef.current?.offsetWidth || 126;
+    const btnW = Math.ceil(searchBtnRef.current?.getBoundingClientRect().width || 126);
     const collapsedW = btnW + 10;
     const currentLeft = navElRef.current?.getBoundingClientRect().left;
     const centeredLeft = (window.innerWidth - collapsedW) / 2;
@@ -79,11 +86,12 @@ export function Console({
     isExpandedRef.current = false;
     hasAnimatedOpenRef.current = false;
     setIsExpanded(false);
+    setShowWhenPicker?.(false);
     setShowWhatPicker?.(false);
     setShowWherePicker?.(false);
     setShowWhoPicker?.(false);
 
-    const btnW = searchBtnRef.current?.offsetWidth || 126;
+    const btnW = Math.ceil(searchBtnRef.current?.getBoundingClientRect().width || 126);
     const collapsedW = btnW + 10;
     navControls
       .start({
@@ -100,11 +108,11 @@ export function Console({
       });
   };
 
- // Notify parent whenever search console active state changes
+ // Notify parent whenever search console is expanded or a picker is open (keep Left/Right visible when collapsed)
   useEffect(() => {
-    const isAnyActive = isExpanded || Boolean(isFilterActive) || showWhatPicker || showWherePicker || showWhoPicker;
+    const isAnyActive = isExpanded || showWhenPicker || showWhatPicker || showWherePicker || showWhoPicker;
     onSearchActiveChange?.(isAnyActive);
-  }, [isExpanded, isFilterActive, showWhatPicker, showWherePicker, showWhoPicker, onSearchActiveChange]);
+  }, [isExpanded, showWhenPicker, showWhatPicker, showWherePicker, showWhoPicker, onSearchActiveChange]);
 
   // Click outside to collapse smoothly
   useEffect(() => {
@@ -116,7 +124,7 @@ export function Console({
       }
     }
 
-    if (isExpanded || showWhatPicker || showWherePicker || showWhoPicker) {
+    if (isExpanded || showWhenPicker || showWhatPicker || showWherePicker || showWhoPicker) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('touchstart', handleClickOutside);
     }
@@ -124,7 +132,7 @@ export function Console({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
     };
-  }, [isExpanded, showWhatPicker, showWherePicker, showWhoPicker, setShowWhatPicker, setShowWherePicker, setShowWhoPicker]);
+  }, [isExpanded, showWhenPicker, showWhatPicker, showWherePicker, showWhoPicker, setShowWhenPicker, setShowWhatPicker, setShowWherePicker, setShowWhoPicker]);
 
  const handleClearAndGoHome = (e) => {
  e.preventDefault();
@@ -144,7 +152,8 @@ export function Console({
  selectedLocation !== 'All Locations' &&
  selectedLocation.trim() !== ''
  );
- const canSearch = isWhatSelected || isWhereSelected || Boolean(selectedWho);
+ const isWhenSelected = Boolean(checkIn && checkOut);
+ const canSearch = isWhenSelected || isWhatSelected || isWhereSelected || Boolean(selectedWho);
 
  const activeSummary = [
  isWhatSelected ? selectedType : null,
@@ -159,14 +168,34 @@ export function Console({
         animate={navControls}
         initial={false}
         style={{ borderRadius: 9999 }}
-        className="relative flex items-center p-1 rounded-full bg-white/50 border border-white/65 shadow-sm overflow-hidden select-none max-w-[calc(100vw-16px)] sm:max-w-none min-w-[130px] sm:min-w-[145px] h-[54px] sm:h-[56px] min-h-[54px] will-change-[transform,width] transform-gpu"
+        className="relative flex items-center justify-center p-1 rounded-full bg-slate-100/90 border border-slate-300/80 shadow-[0_8px_24px_-4px_rgba(15,23,42,0.16)] overflow-hidden select-none max-w-[calc(100vw-16px)] sm:max-w-none h-[54px] sm:h-[56px] min-h-[54px] will-change-[transform,width] transform-gpu"
  >
  {/* 1. Expandable 3-Segment Controls (What, Where, Who) — static card uncovered by Search sliding right */}
  {isDrawerMounted && (
  <div
  ref={drawerInnerRef}
- className="absolute left-1 top-1 bottom-1 z-0 flex items-center bg-white rounded-full shrink-0 shadow-2xs"
+ className={`absolute left-1 top-1 bottom-1 z-0 flex items-center bg-white border border-slate-200/80 rounded-full shrink-0 shadow-xs max-w-[calc(100%-98px)] sm:max-w-none overflow-x-auto no-scrollbar transition-opacity duration-200 ${
+   isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none'
+ }`}
  >
+ {/* 0. When: Check-in / Check-out Date Range (First position, per-night stays) */}
+ <WhenControl
+ checkIn={checkIn}
+ checkOut={checkOut}
+ onChangeDates={onChangeDates}
+ isOpen={showWhenPicker}
+ onToggle={() => {
+ setShowWhenPicker?.(!showWhenPicker);
+ setShowWhatPicker(false);
+ setShowWherePicker(false);
+ setShowWhoPicker(false);
+ }}
+ onClose={() => setShowWhenPicker?.(false)}
+ dropdownPortal={dropdownPortalEl}
+ />
+
+ <span aria-hidden="true" className="w-px h-5 sm:h-6 bg-slate-200 shrink-0 pointer-events-none" />
+
  {/* 1. What: Stay Type Selector */}
  <WhatControl
  selectedType={selectedType}
@@ -174,6 +203,7 @@ export function Console({
  isOpen={showWhatPicker}
  onToggle={() => {
  setShowWhatPicker(!showWhatPicker);
+ setShowWhenPicker?.(false);
  setShowWherePicker(false);
  setShowWhoPicker(false);
  }}
@@ -190,6 +220,7 @@ export function Console({
  isOpen={showWherePicker}
  onToggle={() => {
  setShowWherePicker(!showWherePicker);
+ setShowWhenPicker?.(false);
  setShowWhatPicker(false);
  setShowWhoPicker(false);
  }}
@@ -207,6 +238,7 @@ export function Console({
  isOpen={showWhoPicker}
  onToggle={() => {
  setShowWhoPicker(!showWhoPicker);
+ setShowWhenPicker?.(false);
  setShowWhatPicker(false);
  setShowWherePicker(false);
  }}
@@ -229,7 +261,7 @@ export function Console({
             }
           }}
           title={!isExpanded ? 'Click to expand search options' : (canSearch ? 'Search verified stays' : 'Select filters or search')}
-          className={`${isDrawerMounted ? 'absolute right-1 top-1 bottom-1' : 'relative h-full'} z-10 font-bold min-w-[125px] sm:min-w-[140px] px-4 sm:px-5 bg-[#00A6FF] hover:bg-[#0095E8] active:bg-[#0084D1] text-white shadow-[0_6px_18px_-3px_rgba(0,166,255,0.45)] rounded-full shrink-0 select-none flex items-center justify-center gap-2 sm:gap-2.5 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A6FF] focus-visible:ring-offset-2 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap`}
+          className={`${isDrawerMounted ? 'absolute right-1 top-1 bottom-1' : 'relative h-full'} z-10 font-bold min-w-[84px] sm:min-w-[126px] px-2.5 sm:px-5 text-[13px] sm:text-[15px] bg-[#00A6FF] hover:bg-[#0095E8] active:bg-[#0084D1] text-white shadow-[0_6px_18px_-3px_rgba(0,166,255,0.45)] rounded-full shrink-0 select-none flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A6FF] focus-visible:ring-offset-2 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap`}
         >
           {/* Search Magnifying Glass or Spinner */}
           <svg
@@ -276,7 +308,7 @@ export function Console({
 
  {/* Premium Floating Cross Reset Button Centered Below the Console */}
  <AnimatePresence>
- {isFilterActive && !showWhatPicker && !showWherePicker && !showWhoPicker && (
+ {isFilterActive && !showWhenPicker && !showWhatPicker && !showWherePicker && !showWhoPicker && (
  <motion.button
  type="button"
  initial={{ opacity: 0, scale: 0.7, y: -6 }}
@@ -284,12 +316,12 @@ export function Console({
  exit={{ opacity: 0, scale: 0.7, y: -6 }}
  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
  onClick={handleClearAndGoHome}
- className="absolute top-full left-1/2 -translate-x-1/2 mt-2 sm:mt-2.5 w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full bg-red-400 hover:bg-red-500 active:bg-red-600 text-white border-2 border-white shadow-md shadow-slate-900/10 flex items-center justify-center transition-all cursor-pointer active:scale-90 hover:scale-105 z-30"
+ className="absolute top-full left-1/2 -translate-x-1/2 mt-7 sm:mt-8 w-11 h-11 sm:w-12 sm:h-12 min-w-[44px] min-h-[44px] rounded-full bg-white/50 hover:bg-white/70 text-slate-800 border border-white/65 shadow-sm flex items-center justify-center transition-all cursor-pointer active:scale-90 hover:scale-105 z-30"
  title="Reset all filters"
  aria-label="Reset all filters"
  >
  <svg
- className="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.8]"
+ className="w-5 h-5 sm:w-6 sm:h-6 text-slate-700 stroke-[2.8]"
  viewBox="0 0 24 24"
  fill="none"
  stroke="currentColor"

@@ -61,7 +61,7 @@ export function NightlyScheduleGrid({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 flex-1 flex flex-col">
       {monthGroups.length > 1 && (
         <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {monthGroups.map((group, gIdx) => {
@@ -99,7 +99,7 @@ export function NightlyScheduleGrid({
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`flex flex-col w-full bg-transparent border-0 shadow-none p-0 touch-pan-y ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}
+        className={`flex flex-col flex-1 w-full bg-transparent border-0 shadow-none p-0 touch-pan-y ${forceLight ? 'text-slate-900' : 'max-xl:text-slate-900 text-white'}`}
       >
         <div className={`grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none ${forceLight ? 'text-slate-500' : 'max-xl:text-slate-500 text-sky-200'}`}>
           {weekdays.map((wd) => (
@@ -107,7 +107,7 @@ export function NightlyScheduleGrid({
           ))}
         </div>
 
-        <div className="relative w-full overflow-hidden">
+        <div className="relative flex-1 w-full overflow-hidden">
           <div className="w-full relative pb-2.5 sm:pb-3">
             {(() => {
               const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);

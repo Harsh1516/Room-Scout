@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getOccupantsForRoomInMonth } from '../../../utils/dateUtils';
 import { MonthlyScheduleGrid } from './MonthlyScheduleGrid';
@@ -139,6 +140,7 @@ export function HostScheduleCalendar({
  onRefreshBookings = null,
  isLoadingGuests = false,
  forceLight = false,
+ showFloatingActions = true,
 }) {
  const [activeMonthModalKey, setActiveMonthModalKey] = useState(null);
  const [activeDateModalISO, setActiveDateModalISO] = useState(null);
@@ -509,16 +511,12 @@ export function HostScheduleCalendar({
  className={`w-full flex-1 flex flex-col select-none relative min-h-0 bg-transparent border-0 shadow-none ${forceLight ? 'pb-2' : 'pb-20 sm:pb-24'}`}
  >
 		{/* Occupant + Add Guest Actions (Fixed Vertical Rectangular Icon Buttons at Bottom-Right above console bar) */}
-		{typeof onOpenAddGuestModal === 'function' && (
+		{showFloatingActions && typeof onOpenAddGuestModal === 'function' && typeof document !== 'undefined' && createPortal(
 		<div className="fixed right-3.5 sm:right-5 bottom-[84px] sm:bottom-[96px] z-30 flex flex-col items-end gap-2.5 pointer-events-none">
 			<button
 				type="button"
 				onClick={() => openOccupantWindow(() => setIsRoomOccupantsModalOpen(true))}
-				className={`pointer-events-auto relative w-[62px] h-[62px] sm:w-[66px] sm:h-[66px] rounded-2xl inline-flex items-center justify-center shadow-lg border transition-all active:scale-95 cursor-pointer ${
-					forceLight
-						? 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200/90'
-						: 'max-xl:bg-white max-xl:hover:bg-slate-50 max-xl:text-slate-800 max-xl:border-slate-200/90 xl:bg-white/95 xl:hover:bg-white xl:text-slate-800 xl:border-white'
-				}`}
+				className="pointer-events-auto relative w-[62px] h-[62px] sm:w-[66px] sm:h-[66px] rounded-2xl inline-flex items-center justify-center shadow-lg border bg-[#c0c1ff] hover:bg-[#b0b2ff] text-[#07006c] border-[#a5a7f8] transition-all active:scale-95 cursor-pointer"
 				title="View occupants for this room"
 				aria-label="Occupants"
 			>
@@ -539,10 +537,11 @@ export function HostScheduleCalendar({
 			>
 				<span className="material-symbols-outlined text-[31px] leading-none text-emerald-400 font-medium">person_add</span>
 			</button>
-		</div>
+		</div>,
+		document.body
 		)}
 
-		<div className={`px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold w-full ${forceLight ? 'text-[#0b0b0b]' : 'max-xl:text-[#0b0b0b] xl:text-white'}`}>
+		<div className={`px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold w-full ${!isMonthly ? 'flex-1' : ''} ${forceLight ? 'text-[#0b0b0b]' : 'max-xl:text-[#0b0b0b] xl:text-white'}`}>
 
 		{/* User Request Display-Only Banner */}
  <AnimatePresence initial={false} mode="sync">

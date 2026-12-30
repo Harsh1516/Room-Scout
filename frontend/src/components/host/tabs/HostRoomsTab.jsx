@@ -9,6 +9,7 @@ function DashboardSkeletonLoader() {
 }
 
 export function HostRoomsTab({
+	isActive = true,
 	HostWeeklySlotScheduleComponent,
 	hostProperty,
 	guests,
@@ -147,6 +148,7 @@ export function HostRoomsTab({
 							{selectedRoomCard && HostWeeklySlotScheduleComponent ? (
 								<Suspense fallback={<DashboardSkeletonLoader />}>
 									<HostWeeklySlotScheduleComponent
+										isActive={isActive}
 										selectedRoomCard={selectedRoomCard}
 										activeCategory={activeCategory}
 										upcomingWeek={upcomingWeek}

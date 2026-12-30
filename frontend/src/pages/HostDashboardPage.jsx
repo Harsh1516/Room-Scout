@@ -583,6 +583,7 @@ export function HostDashboardPage() {
  }
  >
  <HostRoomsTab
+ isActive={activeTab === 'room'}
  HostWeeklySlotScheduleComponent={HostWeeklySlotSchedule}
  hostProperty={hostProperty}
  guests={guests}

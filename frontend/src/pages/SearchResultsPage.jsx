@@ -90,6 +90,7 @@ export function SearchResultsPage({
  const activeFiltersCount = useMemo(() => {
  let count = 0;
  if (filters.isNearby) count++;
+ if (filters.checkIn && filters.checkOut) count++;
  if (filters.category && filters.category !== 'All') count++;
  if (filters.type && filters.type !== 'All' && filters.type !== filters.category) count++;
  if (filters.gender && filters.gender !== 'All') count++;

@@ -9,8 +9,10 @@ import {
   isMonthlyRateUnit,
   isRoomMatchingCategory,
   getUpcoming12Months,
+  getUpcoming30Days,
   getRoomBookedMonthsSet,
   getRoomBookedSlotsSet,
+  calculateCategoryFreePercentage,
 } from '../../utils/dateUtils';
 
 /**
@@ -182,7 +184,9 @@ export function PropertyRoomCategoriesCard({
   const categoryAvailMap = useMemo(() => {
     const map = {};
     const todayISO = new Date().toISOString().split('T')[0];
-    const currentMonthKey = getUpcoming12Months()[0]?.monthKey;
+    const upcomingMonths = getUpcoming12Months();
+    const upcomingWeek = getUpcoming30Days();
+    const currentMonthKey = upcomingMonths[0]?.monthKey;
 
     displayRates.forEach((rate, idx) => {
       const matchingRooms = roomGrid.filter((r) =>
@@ -191,28 +195,37 @@ export function PropertyRoomCategoriesCard({
       const totalCount = matchingRooms.length;
       const isCatMonthly = isMonthlyRateUnit(rate?.rateUnit || stay?.rateUnit);
 
+      if (!isCatMonthly) {
+        const { percentFree } = calculateCategoryFreePercentage({
+          rooms: matchingRooms,
+          rate,
+          allRoomsBookedSlots,
+          allRoomsBookedMonths,
+          upcomingWeek,
+          upcomingMonths,
+        });
+        const percentFull = Math.max(0, Math.min(100, 100 - percentFree));
+        map[idx] = { isMonthly: false, percentFull, totalCount };
+        return;
+      }
+
       const availableCount = matchingRooms.filter((rm) => {
-        if (isCatMonthly) {
-          const rmCap = Math.max(1, Number(rm.capacity) || rate?.capacity || 1);
-          const occupiedThisMonth = Number(
-            (currentMonthKey && allRoomsBookedMonthCounts && (
-              allRoomsBookedMonthCounts[rm._id]?.[currentMonthKey] ??
-              allRoomsBookedMonthCounts[rm.id]?.[currentMonthKey] ??
-              allRoomsBookedMonthCounts[String(rm.roomNumber)?.trim()]?.[currentMonthKey]
-            )) || 0
-          );
-          if (occupiedThisMonth > 0) {
-            return occupiedThisMonth < rmCap;
-          }
-          const bookedMonthsSet = getRoomBookedMonthsSet(rm, allRoomsBookedMonths);
-          return !(bookedMonthsSet && currentMonthKey && bookedMonthsSet.has(currentMonthKey));
-        } else {
-          const bookedDatesSet = getRoomBookedSlotsSet(rm, allRoomsBookedSlots);
-          return !(bookedDatesSet && bookedDatesSet.has(todayISO));
+        const rmCap = Math.max(1, Number(rm.capacity) || rate?.capacity || 1);
+        const occupiedThisMonth = Number(
+          (currentMonthKey && allRoomsBookedMonthCounts && (
+            allRoomsBookedMonthCounts[rm._id]?.[currentMonthKey] ??
+            allRoomsBookedMonthCounts[rm.id]?.[currentMonthKey] ??
+            allRoomsBookedMonthCounts[String(rm.roomNumber)?.trim()]?.[currentMonthKey]
+          )) || 0
+        );
+        if (occupiedThisMonth > 0) {
+          return occupiedThisMonth < rmCap;
         }
+        const bookedMonthsSet = getRoomBookedMonthsSet(rm, allRoomsBookedMonths);
+        return !(bookedMonthsSet && currentMonthKey && bookedMonthsSet.has(currentMonthKey));
       }).length;
 
-      map[idx] = { availableCount, totalCount };
+      map[idx] = { isMonthly: true, availableCount, totalCount };
     });
 
     return map;
@@ -368,6 +381,32 @@ export function PropertyRoomCategoriesCard({
                         {(() => {
                           const stats = categoryAvailMap[idx];
                           if (!stats || stats.totalCount <= 0) return null;
+                          if (!stats.isMonthly) {
+                            const pct = stats.percentFull ?? 0;
+                            const isHigh = pct >= 80;
+                            const isMid = pct > 0 && pct < 80;
+                            return (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-px h-3.5 shrink-0 transition-colors duration-150 ${
+                                    isSelected ? 'bg-white/30' : 'bg-white/15'
+                                  }`}
+                                />
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px] font-bold tracking-tight whitespace-nowrap border ${
+                                    isHigh
+                                      ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                                      : isMid
+                                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                                      : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                                  }`}
+                                >
+                                  {pct}% Full
+                                </span>
+                              </>
+                            );
+                          }
                           const isFull = stats.availableCount === 0;
                           return (
                             <>

@@ -801,10 +801,10 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  </header>
 
  {/* MAIN CONTAINER */}
- <main className="flex-1 w-full flex flex-col justify-start xl:justify-center xl:my-auto min-h-0 overflow-y-auto xl:overflow-y-visible pt-[68px] sm:pt-[76px] xl:pt-16 pb-32 xl:pb-4 relative z-10">
- <div className="w-full max-w-[1680px] mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-3 flex flex-col justify-start xl:flex-1 xl:justify-center xl:my-auto min-h-0 space-y-3 sm:space-y-4">
+ <main className={`flex-1 w-full flex flex-col justify-start xl:justify-center xl:my-auto min-h-0 overflow-y-auto xl:overflow-y-visible pt-[68px] sm:pt-[76px] xl:pt-16 ${!isMonthly ? 'pb-4' : 'pb-32'} xl:pb-4 relative z-10`}>
+ <div className="w-full max-w-[1680px] mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-3 flex-1 flex flex-col justify-start xl:flex-1 xl:justify-center xl:my-auto min-h-0 space-y-3 sm:space-y-4">
  {/* 3-COLUMN OR 2-COLUMN ARCHITECTURE (VERTICALLY CENTERED ON DESKTOP) */}
- <div className={`grid grid-cols-1 content-start xl:content-center ${
+ <div className={`grid grid-cols-1 ${!isMonthly ? 'flex-1 grid-rows-[auto_1fr] xl:grid-rows-none' : 'content-start'} xl:content-center ${
  showGuestDetailsTab
  ? 'xl:grid-cols-12'
  : 'xl:grid-cols-12 max-w-[1340px] mx-auto w-full'
@@ -835,7 +835,7 @@ export function RoomAvailabilityPage({ onLoginClick }) {
  <div
               className={`${
                 showGuestDetailsTab ? 'xl:col-span-5' : 'xl:col-span-7'
-              } flex flex-col xl:justify-center items-center xl:my-auto min-h-0 w-full px-0 transition-all duration-300`}>
+              } flex flex-col ${!isMonthly ? 'h-full flex-1' : ''} xl:justify-center items-center xl:my-auto min-h-0 w-full px-0 transition-all duration-300`}>
  <AnimatePresence mode="wait" initial={false}>
  <UserMonthlySlotCard
  key={selectedRoom ? `room-slot-${getRoomKey(selectedRoom)}` : 'room-slot-active'}

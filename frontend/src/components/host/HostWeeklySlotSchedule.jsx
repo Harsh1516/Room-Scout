@@ -17,6 +17,7 @@ import { isPerPersonPricing } from '../../utils/priceUtils';
 import { ResidentIdPassModal } from './schedule/ResidentIdPassModal';
 
 export default function HostWeeklySlotSchedule({
+ isActive = true,
  selectedRoomCard,
  activeCategory,
  upcomingWeek = [],
@@ -502,6 +503,7 @@ export default function HostWeeklySlotSchedule({
  <div className="grid grid-cols-1 xl:grid-cols-8 gap-gutter-desktop items-start xl:items-start">
  <div className="xl:col-span-5 w-full flex flex-col justify-center items-center my-auto min-h-0">
  <HostScheduleCalendar
+ showFloatingActions={isActive}
  isMonthly={isMonthly}
  isPropertyApproved={isPropertyApproved}
  hostProperty={hostProperty}

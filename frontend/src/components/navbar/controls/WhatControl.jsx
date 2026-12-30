@@ -102,10 +102,10 @@ export function WhatControl({
           e.stopPropagation();
           onToggle();
         }}
-        className={getConsoleSegmentClassName(isTypeActive, 'rounded-l-full rounded-r-none')}
+        className={getConsoleSegmentClassName(isTypeActive, 'rounded-none')}
         title="Filter by stay type"
       >
-        <span className="max-w-20 sm:max-w-28 truncate text-center font-bold text-[14px] sm:text-[15px] tracking-tight leading-none">{displayLabel}</span>
+        <span className="max-w-20 sm:max-w-28 truncate text-center font-bold text-[13px] sm:text-[15px] tracking-tight leading-none">{displayLabel}</span>
       </button>
 
       {/* Minimal Pop-up Tab (No Heading) */}

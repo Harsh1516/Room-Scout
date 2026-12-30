@@ -222,6 +222,17 @@ export function HostDashboardNavbar({
       ? Math.max(0, Math.ceil((new Date(activeSub.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
       : null;
 
+  const hasUnpaidPastBill = unpaidNightlyBills.some((b) => Number(b?.totalAmountDue || 0) > 0);
+  const hasCurrentMonthDue =
+    Number(currentNightlyBill?.totalAmountDue || 0) > 0 && currentNightlyBill?.status !== 'PAID';
+  const pillThemeDaysLeft = isNightlyBilling
+    ? hasUnpaidPastBill
+      ? 0
+      : hasCurrentMonthDue
+      ? 5
+      : null
+    : daysLeft;
+
   const planDisplayText = isNightlyBilling
     ? unpaidNightlyBills.length > 0
       ? `Total Bill : ₹${Number(unpaidNightlyBills[0]?.totalAmountDue || 0).toLocaleString('en-IN')}`
@@ -336,7 +347,7 @@ export function HostDashboardNavbar({
             title="View Active Subscription Plan"
             aria-label={planDisplayText}
           >
-            <WavyPurplePillBg width={216} height={54} lobes={10} gradId="planMobilePurpleGrad" daysLeft={daysLeft} />
+            <WavyPurplePillBg width={216} height={54} lobes={10} gradId="planMobilePurpleGrad" daysLeft={pillThemeDaysLeft} />
             <svg
               className="relative z-10 w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-[2.2] shrink-0"
               viewBox="0 0 24 24"
@@ -466,7 +477,7 @@ export function HostDashboardNavbar({
             title="View Subscription & Plan Details"
             aria-label={planDisplayText}
           >
-            <WavyPurplePillBg width={236} height={60} lobes={10} gradId="planDesktopPurpleGrad" daysLeft={daysLeft} />
+            <WavyPurplePillBg width={236} height={60} lobes={10} gradId="planDesktopPurpleGrad" daysLeft={pillThemeDaysLeft} />
             <svg
               className="relative z-10 w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-100 fill-purple-200/30 stroke-current stroke-[2] shrink-0"
               viewBox="0 0 24 24"

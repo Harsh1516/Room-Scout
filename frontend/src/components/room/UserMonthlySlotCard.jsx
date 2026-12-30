@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useMemo, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { groupDaysByMonth } from '../../utils/dateUtils';
 import { PersonOccupancyGrid } from '../common/PersonOccupancyGrid';
 import { isPerPersonPricing } from '../../utils/priceUtils';
@@ -38,6 +38,35 @@ export function UserMonthlySlotCard({
 }) {
   const monthGroups = useMemo(() => groupDaysByMonth(upcomingWeek), [upcomingWeek]);
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
+  const swipeDirRef = useRef(1);
+  const touchStartRef = useRef({ x: 0, y: 0 });
+
+  const selectMonth = (nextIdx) => {
+    if (nextIdx < 0 || nextIdx >= monthGroups.length || nextIdx === selectedMonthIdx) return;
+    swipeDirRef.current = nextIdx > selectedMonthIdx ? 1 : -1;
+    setSelectedMonthIdx(nextIdx);
+  };
+
+  const handleTouchStart = (e) => {
+    if (isMonthly) return;
+    const t = e.touches?.[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e) => {
+    if (isMonthly) return;
+    const t = e.changedTouches?.[0];
+    if (!t) return;
+    const dx = t.clientX - touchStartRef.current.x;
+    const dy = t.clientY - touchStartRef.current.y;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    if (dx < 0 && selectedMonthIdx < monthGroups.length - 1) {
+      selectMonth(selectedMonthIdx + 1);
+    } else if (dx > 0 && selectedMonthIdx > 0) {
+      selectMonth(selectedMonthIdx - 1);
+    }
+  };
 
   const sortedSelected = useMemo(() => {
     return isMonthly
@@ -160,7 +189,7 @@ export function UserMonthlySlotCard({
 
   return (
     <div
-      className="w-full flex flex-col bg-transparent border-0 rounded-none shadow-none overflow-visible select-none host-page-scope host-font-scope font-body-md antialiased"
+      className="w-full flex-1 flex flex-col bg-transparent border-0 rounded-none shadow-none overflow-visible select-none host-page-scope host-font-scope font-body-md antialiased"
     >
       {/* Desktop Occupancy Pill (when nightly) */}
       {!isMonthly && selectedRoomFreeStat && (() => {
@@ -174,7 +203,7 @@ export function UserMonthlySlotCard({
         );
       })()}
 
-      <div className="w-full px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold text-[#0b0b0b]">
+      <div className="w-full flex-1 px-1 sm:px-3 pb-3 sm:pb-3.5 pt-2 sm:pt-2.5 flex flex-col gap-2 font-bold text-[#0b0b0b]">
 
         {/* Schedule Matrix */}
         {isMonthly ? (
@@ -273,14 +302,14 @@ export function UserMonthlySlotCard({
           <>
             {/* Month Filter Pill Buttons matching HostScheduleCalendar */}
             {monthGroups.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-2">
+              <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-2">
                 {monthGroups.map((group, gIdx) => {
                   const isCurrent = selectedMonthIdx === gIdx;
                   return (
                     <button
                       key={group.monthYear}
                       type="button"
-                      onClick={() => setSelectedMonthIdx(gIdx)}
+                      onClick={() => selectMonth(gIdx)}
                       className="relative px-5 sm:px-6 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[15px] cursor-pointer whitespace-nowrap outline-none select-none transition-colors"
                     >
                       {isCurrent && (
@@ -307,15 +336,19 @@ export function UserMonthlySlotCard({
             )}
 
             {/* Open Matrix Calendar matching HostScheduleCalendar */}
-            <div className="flex flex-col w-full bg-transparent border-0 shadow-none p-0 text-slate-900">
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className="flex flex-col flex-1 w-full bg-transparent border-0 shadow-none p-0 pb-28 xl:pb-0 text-slate-900 touch-pan-y"
+            >
               <div className="grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold pb-3.5 pt-1 select-none text-slate-500">
                 {WEEKDAYS.map((wd) => (
                   <span key={wd}>{wd}</span>
                 ))}
               </div>
 
-              <div className="relative w-full">
-                <div className="w-full relative pb-2.5 sm:pb-3 min-h-[346px] sm:min-h-[380px]">
+              <div className="relative flex-1 w-full">
+                <div className="w-full relative pb-2.5 sm:pb-3 min-h-[346px] sm:min-h-[380px] overflow-x-hidden">
                   {(() => {
                     const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
                     if (!activeGroup) return null;
@@ -337,7 +370,16 @@ export function UserMonthlySlotCard({
                     };
 
                     return (
-                      <div key={activeGroup.monthYear} className="w-full">
+                      <AnimatePresence mode="wait" initial={false} custom={swipeDirRef.current}>
+                        <motion.div
+                          key={activeGroup.monthYear}
+                          custom={swipeDirRef.current}
+                          initial={(dir) => ({ opacity: 0, x: dir * 32 })}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={(dir) => ({ opacity: 0, x: -dir * 32 })}
+                          transition={{ duration: 0.18, ease: 'easeOut' }}
+                          className="w-full"
+                        >
                           <div className="grid grid-cols-7 gap-y-0 items-center text-center">
                             {leadingBlanks.map((_, bIdx) => (
                               <div
@@ -457,7 +499,8 @@ export function UserMonthlySlotCard({
                               );
                             })}
                           </div>
-                      </div>
+                        </motion.div>
+                      </AnimatePresence>
                     );
                   })()}
                 </div>

@@ -145,7 +145,7 @@ async function request(endpoint, options = {}) {
  }
 
  const maxAttempts = options.retryOnWake === false ? 1 : 2;
- const timeoutMs = options.timeoutMs || (IS_REMOTE_BACKEND ? 65000 : 25000);
+ const timeoutMs = options.timeoutMs || 25000;
 
  const executeRequest = async (attempt = 0) => {
  const token = localStorage.getItem('stayin_token') || localStorage.getItem('stayhub_jwt_token');
@@ -169,6 +169,13 @@ async function request(endpoint, options = {}) {
  headers,
  signal: options.signal || timeoutSignal,
  };
+
+ const slowWakeTimer =
+ IS_REMOTE_BACKEND && options.wakePrompt !== false && typeof window !== 'undefined'
+ ? window.setTimeout(() => {
+ startServerWakeMonitor();
+ }, 5500)
+ : null;
 
  try {
  const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
@@ -254,10 +261,6 @@ async function request(endpoint, options = {}) {
  error.message?.includes('timeout');
 
  if (isTimeout) {
- if (isGet && IS_REMOTE_BACKEND && !options.signal && attempt + 1 < maxAttempts) {
- await new Promise((resolve) => setTimeout(resolve, 1500));
- return executeRequest(attempt + 1);
- }
  startServerWakeMonitor();
  const timeoutError = new Error('Server is waking up from sleep (cold start). Please try again in a few seconds.');
  timeoutError.status = 504;
@@ -279,6 +282,10 @@ async function request(endpoint, options = {}) {
  }
  console.error(`API Error [${endpoint}]:`, error.message);
  throw error;
+ } finally {
+ if (slowWakeTimer !== null) {
+ window.clearTimeout(slowWakeTimer);
+ }
  }
  };
 

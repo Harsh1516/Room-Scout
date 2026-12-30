@@ -13,12 +13,15 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  const navigate = useNavigate();
 
  // Segment Pickers Open/Close State
+ const [showWhenPicker, setShowWhenPicker] = useState(false);
  const [showWhatPicker, setShowWhatPicker] = useState(false);
  const [showWherePicker, setShowWherePicker] = useState(false);
  const [showWhoPicker, setShowWhoPicker] = useState(false);
  const [isMapModalOpen, setIsMapModalOpen] = useState(false);
 
- // 3-Segment Data States (What, Where, Who)
+ // 4-Segment Data States (When, What, Where, Who)
+ const [checkIn, setCheckIn] = useState('');
+ const [checkOut, setCheckOut] = useState('');
  const [selectedType, setSelectedType] = useState('');
  const [selectedLocation, setSelectedLocation] = useState('');
  const [selectedWho, setSelectedWho] = useState('');
@@ -33,6 +36,7 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
 
  // Check if any filter is active
  const isFilterActive =
+ Boolean(checkIn && checkOut) ||
  (selectedType && selectedType !== 'All') ||
  (selectedLocation && selectedLocation !== 'Enter Location' && selectedLocation !== 'All Locations' && selectedLocation.trim() !== '') ||
  Boolean(selectedWho && selectedWho !== 'Any');
@@ -48,6 +52,7 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  }
 
  if (navRef.current && !navRef.current.contains(event.target)) {
+ setShowWhenPicker(false);
  setShowWhatPicker(false);
  setShowWherePicker(false);
  setShowWhoPicker(false);
@@ -60,9 +65,12 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  // Clear Filters Handler
  const handleClearFilters = (e) => {
  e?.stopPropagation();
+ setCheckIn('');
+ setCheckOut('');
  setSelectedType('');
  setSelectedLocation('');
  setSelectedWho('');
+ setShowWhenPicker(false);
  setShowWhatPicker(false);
  setShowWherePicker(false);
  setShowWhoPicker(false);
@@ -74,6 +82,8 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  type: 'All',
  gender: 'All',
  who: '',
+ checkIn: '',
+ checkOut: '',
  });
  }
  };
@@ -83,6 +93,7 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  e?.preventDefault();
 
  // Close any open segment pickers immediately for clean capsule visibility
+ setShowWhenPicker(false);
  setShowWhatPicker(false);
  setShowWherePicker(false);
  setShowWhoPicker(false);
@@ -103,6 +114,8 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  type: selectedType || 'All',
  gender: normalizedGender,
  who: selectedWho,
+ checkIn,
+ checkOut,
  });
  return;
  }
@@ -132,14 +145,20 @@ export function Center({ onSearchSubmit, onSearchActiveChange }) {
  delay: shouldReduceMotion ? 0 : 0.12,
  ease: [0.16, 1, 0.3, 1],
  }}
- className={`fixed top-2.5 sm:top-5 pointer-events-auto max-w-[calc(100vw-16px)] sm:max-w-none flex justify-center will-change-transform h-[54px] sm:h-[56px] min-h-[54px] w-max ${
-   isConsoleExpanded
-     ? 'left-1/2 -translate-x-1/2 z-50'
-     : 'left-[88px] sm:left-[104px] md:left-1/2 md:-translate-x-1/2 z-40'
+ className={`fixed top-2.5 sm:top-5 left-1/2 -translate-x-1/2 pointer-events-auto max-w-[calc(100vw-16px)] sm:max-w-none flex justify-center will-change-transform h-[54px] sm:h-[56px] min-h-[54px] w-max ${
+   isConsoleExpanded ? 'z-50' : 'z-40'
  }`}
  ref={navRef}
  >
  <Console
+ checkIn={checkIn}
+ checkOut={checkOut}
+ onChangeDates={({ checkIn: nextIn = '', checkOut: nextOut = '' }) => {
+ setCheckIn(nextIn);
+ setCheckOut(nextOut);
+ }}
+ showWhenPicker={showWhenPicker}
+ setShowWhenPicker={setShowWhenPicker}
  selectedType={selectedType}
  setSelectedType={setSelectedType}
  selectedLocation={selectedLocation}

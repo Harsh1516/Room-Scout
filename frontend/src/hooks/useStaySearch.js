@@ -65,12 +65,15 @@ export function useStaySearch() {
  gender: 'All',
  when: '',
  who: '',
+ checkIn: '',
+ checkOut: '',
  minPrice: null,
  maxPrice: null,
  minRating: 0,
  selectedAmenities: [],
  sortOrder: 'price-desc',
  });
+ const [availableStayIdsForDates, setAvailableStayIdsForDates] = useState(null);
 
  // Fetch verified host stays from backend database API with SWR
  const fetchStaysFromAPI = useCallback(async (isForced = false) => {
@@ -231,6 +234,8 @@ export function useStaySearch() {
  gender: searchData.gender || prev.gender || 'All',
  when: searchData.when || prev.when || '',
  who: searchData.who || prev.who || '',
+ checkIn: searchData.checkIn !== undefined ? searchData.checkIn : prev.checkIn,
+ checkOut: searchData.checkOut !== undefined ? searchData.checkOut : prev.checkOut,
  minPrice:
  searchData.minPrice !== undefined && searchData.minPrice !== null
  ? Number(searchData.minPrice)
@@ -288,6 +293,8 @@ export function useStaySearch() {
  gender: 'All',
  when: '',
  who: '',
+ checkIn: '',
+ checkOut: '',
  minPrice: null,
  maxPrice: null,
  minRating: 0,
@@ -297,9 +304,36 @@ export function useStaySearch() {
  setCurrentPage(1);
  };
 
+ // Fetch date-range availability IDs whenever checkIn & checkOut are both set (per-night stays)
+ useEffect(() => {
+ const inStr = String(filters.checkIn || '').trim();
+ const outStr = String(filters.checkOut || '').trim();
+ if (!inStr || !outStr || inStr >= outStr) {
+ setAvailableStayIdsForDates(null);
+ return;
+ }
+ let cancelled = false;
+ staysAPI
+ .getStays({ checkIn: inStr, checkOut: outStr })
+ .then((data) => {
+ if (cancelled) return;
+ const list = Array.isArray(data) ? data : Array.isArray(data?.stays) ? data.stays : [];
+ setAvailableStayIdsForDates(new Set(list.map((s) => String(s._id))));
+ })
+ .catch(() => {
+ if (!cancelled) setAvailableStayIdsForDates(null);
+ });
+ return () => {
+ cancelled = true;
+ };
+ }, [filters.checkIn, filters.checkOut]);
+
  // Compute filtered & sorted stays
  const filteredStays = useMemo(() => {
  let result = allStays.filter((stay) => {
+ if (availableStayIdsForDates instanceof Set && !availableStayIdsForDates.has(String(stay._id))) {
+ return false;
+ }
  // 1. Location match
  const stayLoc = (stay.location || '').toLowerCase();
  const stayCity = (stay.city || '').toLowerCase();
@@ -409,7 +443,7 @@ export function useStaySearch() {
  return priceB - priceA;
  }
  });
- }, [allStays, filters]);
+ }, [allStays, filters, availableStayIdsForDates]);
 
  // Paginated stays slice
  const totalCount = filteredStays.length;

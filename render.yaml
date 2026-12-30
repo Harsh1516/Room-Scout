@@ -36,4 +36,6 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
 

@@ -161,6 +161,81 @@ async function attachPublicManagerContactsToStays(stays = []) {
 // @desc    Get all published property stays with filters, sorting, and pagination
 // @route   GET /api/stays
 // @access  Public
+async function filterStaysByNightlyDateRange(stays, checkInStr, checkOutStr) {
+  if (!Array.isArray(stays) || stays.length === 0) return stays;
+  const parseUtcMidnight = (val) => {
+    const s = String(val || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(`${s}T00:00:00.000Z`);
+    const d = new Date(s);
+    return isNaN(d.getTime())
+      ? null
+      : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  };
+  const inDate = parseUtcMidnight(checkInStr);
+  const outDate = parseUtcMidnight(checkOutStr);
+  if (!inDate || !outDate || inDate >= outDate) return stays;
+
+  const stayIds = stays.map((s) => s?._id).filter(Boolean);
+  if (stayIds.length === 0) return [];
+
+  const overlapping = await Booking.find({
+    stayId: { $in: stayIds },
+    status: { $in: ['CONFIRMED', 'CHECKED_IN', 'AWAITING_PAYMENT'] },
+    checkIn: { $lt: outDate },
+    checkOut: { $gt: inDate },
+  })
+    .select('stayId roomNumber personCount checkIn checkOut')
+    .lean();
+
+  const bookingsByStayRoom = new Map();
+  for (const b of overlapping) {
+    const key = `${String(b.stayId)}:${String(b.roomNumber || '').trim()}`;
+    if (!bookingsByStayRoom.has(key)) bookingsByStayRoom.set(key, []);
+    bookingsByStayRoom.get(key).push(b);
+  }
+
+  const nightStarts = [];
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  for (let t = inDate.getTime(); t < outDate.getTime() && nightStarts.length < 90; t += DAY_MS) {
+    nightStarts.push(t);
+  }
+
+  return stays.filter((stay) => {
+    const rooms = Array.isArray(stay?.rooms) ? stay.rooms : [];
+    const rates = Array.isArray(stay?.roomRates) ? stay.roomRates : [];
+    const stayTypeLower = String(stay?.type || stay?.propertyType || '').trim().toLowerCase();
+
+    return rooms.some((rm) => {
+      const rateEntry = rates.find(
+        (r) => String(r?.type || '').trim().toLowerCase() === String(rm?.type || '').trim().toLowerCase()
+      );
+      const unit = String(rm?.rateUnit || rateEntry?.rateUnit || '').trim().toLowerCase();
+      const isNightlyRoom = unit
+        ? !unit.includes('month')
+        : stayTypeLower === 'hotel' || stayTypeLower === 'homestay' || stayTypeLower === 'home stay';
+      if (!isNightlyRoom) return false;
+
+      const capacity = Math.max(1, Number(rm?.capacity) || 1);
+      const roomBookings = bookingsByStayRoom.get(`${String(stay._id)}:${String(rm?.roomNumber || '').trim()}`) || [];
+      if (roomBookings.length === 0) return true;
+
+      return nightStarts.every((nightStart) => {
+        const nightEnd = nightStart + DAY_MS;
+        let occupied = 0;
+        for (const b of roomBookings) {
+          const bIn = new Date(b.checkIn).getTime();
+          const bOut = new Date(b.checkOut).getTime();
+          if (bIn < nightEnd && bOut > nightStart) {
+            occupied += Math.max(1, Number(b.personCount) || 1);
+            if (occupied >= capacity) return false;
+          }
+        }
+        return occupied < capacity;
+      });
+    });
+  });
+}
+
 export const getAllStays = async (req, res, next) => {
   try {
     const {
@@ -178,6 +253,8 @@ export const getAllStays = async (req, res, next) => {
       limit,
       paginate,
       summary,
+      checkIn,
+      checkOut,
     } = req.query;
 
     const isSummary = summary === 'true';
@@ -212,6 +289,8 @@ export const getAllStays = async (req, res, next) => {
           limit: limit || '',
           paginate: paginate || '',
           summary: isSummary ? '1' : '0',
+          checkIn: checkIn || '',
+          checkOut: checkOut || '',
         })}`
       : null;
 
@@ -330,6 +409,9 @@ export const getAllStays = async (req, res, next) => {
 
     const rawStays = await staysQuery;
     let stays = rawStays.map((s) => formatPublicStayForList(s, { summary: isSummary }));
+    if (checkIn && checkOut) {
+      stays = await filterStaysByNightlyDateRange(stays, checkIn, checkOut);
+    }
     if (parsedMinRating > 0) {
       stays = stays.filter((s) => s.reviewsCount > 0 && s.rating >= parsedMinRating);
     }
