@@ -565,62 +565,71 @@ export function HostUploadPage() {
   });
 
   // Prevent browser/mobile-keypad auto-scrolling on input focus or viewport resize;
-  // user touch/wheel gestures immediately disarm the lock so host scrolling is never blocked.
+  // only user slide/scroll gestures (touchmove / wheel) disarm the lock so host scrolling is never blocked.
   useEffect(() => {
     let lockUntil = 0;
     let lockedY = window.scrollY;
-    let userGestureActive = false;
-    let gestureTimer = null;
+    let userSliding = false;
+    let slideTimer = null;
+    let rafId = 0;
 
-    const disarm = () => {
+    const disarmOnSlide = () => {
       lockUntil = 0;
-      userGestureActive = true;
-      clearTimeout(gestureTimer);
-      gestureTimer = setTimeout(() => {
-        userGestureActive = false;
-      }, 250);
+      userSliding = true;
+      clearTimeout(slideTimer);
+      slideTimer = setTimeout(() => {
+        userSliding = false;
+      }, 200);
     };
 
-    const armLock = () => {
-      if (userGestureActive) return;
-      lockedY = window.scrollY;
-      lockUntil = performance.now() + 650;
-    };
-
-    const handleFocusIn = (e) => {
-      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
-        lockedY = window.scrollY;
-        lockUntil = performance.now() + 650;
-      }
-    };
-
-    const handleScroll = () => {
-      if (!userGestureActive && performance.now() < lockUntil && Math.abs(window.scrollY - lockedY) > 1) {
+    const enforceLockedScroll = () => {
+      if (userSliding || performance.now() >= lockUntil) return;
+      if (Math.abs(window.scrollY - lockedY) > 1) {
         window.scrollTo({ top: lockedY, behavior: 'instant' });
       }
     };
 
-    window.addEventListener('touchstart', disarm, { passive: true });
-    window.addEventListener('touchmove', disarm, { passive: true });
-    window.addEventListener('wheel', disarm, { passive: true });
+    const handleFocusIn = (e) => {
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        if (performance.now() >= lockUntil) {
+          lockedY = window.scrollY;
+        }
+        lockUntil = performance.now() + 900;
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(enforceLockedScroll);
+      }
+    };
+
+    const handleViewportResize = () => {
+      if (userSliding) return;
+      if (performance.now() >= lockUntil) {
+        lockedY = window.scrollY;
+        lockUntil = performance.now() + 650;
+      }
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(enforceLockedScroll);
+    };
+
+    window.addEventListener('touchmove', disarmOnSlide, { passive: true });
+    window.addEventListener('wheel', disarmOnSlide, { passive: true });
     document.addEventListener('focusin', handleFocusIn, true);
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('scroll', enforceLockedScroll, { passive: true });
     const vv = window.visualViewport;
-    vv?.addEventListener('resize', armLock, { passive: true });
+    vv?.addEventListener('resize', handleViewportResize, { passive: true });
 
     return () => {
-      clearTimeout(gestureTimer);
-      window.removeEventListener('touchstart', disarm);
-      window.removeEventListener('touchmove', disarm);
-      window.removeEventListener('wheel', disarm);
+      clearTimeout(slideTimer);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('touchmove', disarmOnSlide);
+      window.removeEventListener('wheel', disarmOnSlide);
       document.removeEventListener('focusin', handleFocusIn, true);
-      window.removeEventListener('scroll', handleScroll);
-      vv?.removeEventListener('resize', armLock);
+      window.removeEventListener('scroll', enforceLockedScroll);
+      vv?.removeEventListener('resize', handleViewportResize);
     };
   }, []);
 
   return (
-    <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-svh [overflow-anchor:none] flex flex-col justify-between relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
+    <div className="bg-[#ebedf0] text-slate-800 host-page-scope font-body-md antialiased min-h-svh [overflow-anchor:none] flex flex-col relative selection:bg-[#006C4A] selection:text-white transition-colors duration-300">
 
       {/* ── Top Header Navigation Bar (Floating Liquid Glass Islands matching Host Dashboard / Pic 2) ── */}
       <header className="relative w-full pointer-events-none select-none z-50 font-body-md antialiased h-0 overflow-visible">

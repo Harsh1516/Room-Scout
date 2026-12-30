@@ -2,10 +2,11 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Receipt } from 'lucide-react';
+import { Receipt, Download } from 'lucide-react';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBookings } from '../../context/BookingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { managersAPI } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { Login } from './Login';
@@ -79,6 +80,8 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
       setLoadingRequests(false);
     }
   }, [isLoggedIn]);
+
+  const { isInstalled, hasNativePrompt, triggerInstall } = usePwaInstall();
 
   useEffect(() => {
     fetchManagerRequests();
@@ -223,6 +226,19 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </span>
  )}
  </button>
+
+ {/* 2c. Install Shortcut / App Button (Desktop - hidden once installed) */}
+ {!isInstalled && hasNativePrompt && (
+ <button
+ type="button"
+ onClick={triggerInstall}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full bg-white/50 hover:bg-white/70 text-indigo-600 border border-white/65 shadow-sm flex items-center justify-center transition-colors cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
+ title="Install Stay In App"
+ aria-label="Install Stay In App"
+ >
+ <Download className="w-5.5 h-5.5 sm:w-6 sm:h-6 text-indigo-600" />
+ </button>
+ )}
 
  {/* 3. Host Manager Requests Button (Desktop - Visible only when PENDING requests exist) */}
  {pendingReqCount > 0 && (
@@ -451,6 +467,22 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </span>
  )}
  </button>
+
+ {/* 5. Install Shortcut / App Button (Mobile - shown until installed) */}
+ {!isInstalled && (
+ <button
+ type="button"
+ onClick={() => {
+ setMobileMenuOpen(false);
+ triggerInstall();
+ }}
+ className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200/80 shadow-xs flex items-center justify-center transition-none cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0"
+ title="Install Stay In Shortcut"
+ aria-label="Install Stay In Shortcut"
+ >
+ <Download className="w-6.5 h-6.5 sm:w-7 sm:h-7 text-indigo-600" />
+ </button>
+ )}
  </div>
 
  </motion.div>
