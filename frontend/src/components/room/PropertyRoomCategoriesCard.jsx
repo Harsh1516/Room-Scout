@@ -336,7 +336,9 @@ export function PropertyRoomCategoriesCard({
               return (
                 <li
                   key={`${rateLabel}-${idx}`}
-                  className="relative pl-4 pr-2.5 py-3.5 sm:pl-5 sm:pr-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 bg-transparent hover:bg-white/10 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-[-2px] has-[button[role='radio']:focus-visible]:outline-white"
+                  className={`relative pl-4 pr-2.5 py-3.5 sm:pl-5 sm:pr-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 transition-all duration-150 has-[button[role='radio']:focus-visible]:outline-2 has-[button[role='radio']:focus-visible]:outline-offset-[-2px] has-[button[role='radio']:focus-visible]:outline-white ${
+                    isSelected ? 'bg-white/[0.18]' : 'bg-transparent hover:bg-white/10'
+                  }`}
                 >
                   <button
                     type="button"

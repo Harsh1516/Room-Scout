@@ -268,7 +268,7 @@ export function HeroSection() {
   );
 
   return (
-    <div className="relative w-full min-h-0 lg:min-h-[calc(100vh-4rem)] flex flex-col justify-center pt-36 sm:pt-40 lg:pt-44 pb-0 lg:pb-16 px-4 sm:px-8 lg:px-14 2xl:px-24">
+    <div className="relative w-full min-h-0 lg:min-h-[calc(100vh-4rem)] flex flex-col justify-center pt-36 sm:pt-40 lg:pt-44 pb-20 sm:pb-24 lg:pb-16 px-4 sm:px-8 lg:px-14 2xl:px-24">
       {/* ── Upper Section Wallpaper Background (Extended height so rounded corners gap is 100% filled) ── */}
       <div 
         aria-hidden="true" 
@@ -282,7 +282,7 @@ export function HeroSection() {
             alt="Alpine mountain monastery valley wallpaper"
             fetchPriority="high"
             decoding="async"
-            className="w-full h-full object-cover object-[center_75%] scale-[1.08] -translate-y-5 select-none"
+            className="w-full h-full object-cover object-[center_55%] scale-[1.04] translate-y-0 select-none"
           />
         </picture>
         <div className="md:hidden absolute inset-0 bg-gradient-to-b from-slate-950/20 via-slate-950/15 to-slate-950/30" />
@@ -308,8 +308,13 @@ export function HeroSection() {
               <span className="block text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
                 Perfect Living
               </span>
-              <span className="block text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
-                Space
+              <span className="flex lg:block items-center justify-between gap-2 w-full">
+                <span className="text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
+                  Space
+                </span>
+                <span className="lg:hidden inline-flex items-center leading-none shrink-0 -translate-y-[2px] sm:-translate-y-[3px]">
+                  {exploreButton}
+                </span>
               </span>
             </h1>
           </motion.div>
@@ -538,11 +543,6 @@ export function HeroSection() {
                 Verified Stays
               </div>
             </motion.div>
-          </div>
-
-          {/* Mobile CTA Action Button: Horizontally & vertically centered between pill and Recently Added */}
-          <div className="lg:hidden w-full h-28 sm:h-32 pt-8 flex items-center justify-center">
-            {exploreButton}
           </div>
         </div>
 
