@@ -1,61 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Home, Images, User } from 'lucide-react';
+import { Home, User } from 'lucide-react';
 import { staysAPI, startServerWakeMonitor, markServerAwake } from '../../services/api';
 import { triggerGlobalLoader } from '../common/DotGridWaveLoader';
 
-const MOBILE_WALLPAPER_STORAGE_KEY = 'stayin_mobile_hero_wp';
-const MOBILE_HERO_WALLPAPERS = [
-  {
-    id: 'monastery',
-    src: '/mobile_hero_monastery.jpg',
-    alt: 'Alpine mountain monastery valley wallpaper',
-    objectPos: 'object-[center_35%]',
-  },
-  {
-    id: 'coffee',
-    src: '/mobile_hero_coffee.jpg',
-    alt: 'Mountain sunrise coffee overlook wallpaper',
-    objectPos: 'object-center',
-  },
-  {
-    id: 'cottage',
-    src: '/mobile_hero_cottage.jpg',
-    alt: 'Himalayan stone cottage & golden peak wallpaper',
-    objectPos: 'object-[center_45%]',
-  },
-  {
-    id: 'chai',
-    src: '/mobile_hero_chai.jpg',
-    alt: 'Snowy peaks tea overlook wallpaper',
-    objectPos: 'object-[center_40%]',
-  },
-];
-
 export function HeroSection() {
   const navigate = useNavigate();
-  const [mobileWallpaperIdx, setMobileWallpaperIdx] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(MOBILE_WALLPAPER_STORAGE_KEY));
-      if (Number.isInteger(saved) && saved >= 0 && saved < MOBILE_HERO_WALLPAPERS.length) {
-        return saved;
-      }
-    } catch { /* ignore storage error */ }
-    return 0;
-  });
-
-  const activeMobileWallpaper = MOBILE_HERO_WALLPAPERS[mobileWallpaperIdx] || MOBILE_HERO_WALLPAPERS[0];
-
-  const handleCycleMobileWallpaper = () => {
-    setMobileWallpaperIdx((prev) => {
-      const next = (prev + 1) % MOBILE_HERO_WALLPAPERS.length;
-      try {
-        localStorage.setItem(MOBILE_WALLPAPER_STORAGE_KEY, String(next));
-      } catch { /* ignore storage error */ }
-      return next;
-    });
-  };
 
   const lastFetchAtRef = useRef(0);
   const loadStatsRef = useRef(null);
@@ -290,65 +241,52 @@ export function HeroSection() {
   const ease = isMobile ? [0.25, 0.1, 0.25, 1] : [0.16, 1, 0.3, 1];
 
   const exploreButton = (
-    <button
-      type="button"
-      onClick={() => {
-        triggerGlobalLoader();
-        navigate('/search');
-      }}
-      className="relative overflow-hidden w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-4 sm:py-3 sm:px-5 lg:py-3.5 lg:px-7 min-h-[40px] sm:min-h-[44px] lg:min-h-[48px] rounded-full bg-black hover:bg-neutral-900 active:bg-neutral-950 text-white font-bold text-[11px] sm:text-xs lg:text-sm tracking-wider uppercase border border-white/25 shadow-[0_6px_18px_-3px_rgba(0,0,0,0.45)] backdrop-blur-xs active:scale-95 transition-all duration-150 cursor-pointer select-none group lg:mx-0 whitespace-nowrap"
-    >
-      <span className="button-flash-sweep button-flash-sweep-light pointer-events-none" />
-      <span className="relative z-10 tracking-[0.14em]">
-        Explore
-      </span>
-      <svg
-        className="relative z-10 w-4 h-4 text-white transition-transform group-hover:translate-x-1"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={2.2}
+    <span className="inline-flex p-[2.5px] rounded-full bg-white/25 backdrop-blur-md border border-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_1px_rgba(255,255,255,0.6)]">
+      <button
+        type="button"
+        onClick={() => {
+          triggerGlobalLoader();
+          navigate('/search');
+        }}
+        className="relative overflow-hidden w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-4 sm:py-3 sm:px-5 lg:py-3.5 lg:px-7 min-h-[40px] sm:min-h-[44px] lg:min-h-[48px] rounded-full bg-black hover:bg-neutral-900 active:bg-neutral-950 text-white font-bold text-[11px] sm:text-xs lg:text-sm tracking-wider uppercase active:scale-95 transition-all duration-150 cursor-pointer select-none group lg:mx-0 whitespace-nowrap"
       >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-      </svg>
-    </button>
+        <span className="button-flash-sweep button-flash-sweep-light pointer-events-none" />
+        <span className="relative z-10 tracking-[0.14em]">
+          Explore
+        </span>
+        <svg
+          className="relative z-10 w-4 h-4 text-white transition-transform group-hover:translate-x-1"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.2}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+      </button>
+    </span>
   );
 
   return (
-    <div className="relative w-full min-h-0 lg:min-h-[calc(100vh-4rem)] flex flex-col justify-center pt-36 sm:pt-40 lg:pt-44 pb-16 sm:pb-20 lg:pb-16 px-4 sm:px-8 lg:px-14 2xl:px-24">
+    <div className="relative w-full min-h-0 lg:min-h-[calc(100vh-4rem)] flex flex-col justify-center pt-36 sm:pt-40 lg:pt-44 pb-0 lg:pb-16 px-4 sm:px-8 lg:px-14 2xl:px-24">
       {/* ── Upper Section Wallpaper Background (Extended height so rounded corners gap is 100% filled) ── */}
       <div 
         aria-hidden="true" 
         className="absolute inset-x-0 top-0 -bottom-16 sm:-bottom-24 pointer-events-none z-0 overflow-hidden"
       >
-        {/* Responsive Wallpaper: Desktop uses landscape mountain hero; Mobile switches among 4 scenic portraits */}
+        {/* Responsive Wallpaper: Desktop uses landscape mountain hero; Mobile uses portrait monastery valley */}
         <picture className="block w-full h-full">
           <source media="(min-width: 768px)" srcSet="/mountain_hero.jpg" />
           <img
-            src={activeMobileWallpaper.src}
-            alt={activeMobileWallpaper.alt}
+            src="/mobile_hero_monastery.jpg"
+            alt="Alpine mountain monastery valley wallpaper"
             fetchPriority="high"
             decoding="async"
-            className={`w-full h-full object-cover ${activeMobileWallpaper.objectPos} md:object-[center_35%] select-none`}
+            className="w-full h-full object-cover object-[center_75%] scale-[1.08] -translate-y-5 select-none"
           />
         </picture>
         <div className="md:hidden absolute inset-0 bg-gradient-to-b from-slate-950/20 via-slate-950/15 to-slate-950/30" />
       </div>
-
-      {/* ── Mobile Wallpaper Switcher Button (centered cleanly below Search pill) ── */}
-      <button
-        type="button"
-        onClick={handleCycleMobileWallpaper}
-        aria-label={`Change mobile background wallpaper (${mobileWallpaperIdx + 1} of ${MOBILE_HERO_WALLPAPERS.length})`}
-        title="Change mobile wallpaper"
-        className="md:hidden absolute top-[74px] sm:top-[84px] left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-full bg-white/75 hover:bg-white/95 active:scale-95 backdrop-blur-md border border-white/85 text-slate-900 text-xs font-semibold shadow-[0_6px_18px_rgba(0,0,0,0.16)] cursor-pointer select-none transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-      >
-        <Images className="w-3.5 h-3.5 text-slate-800 shrink-0" aria-hidden="true" />
-        <span>Wallpaper</span>
-        <span className="px-1.5 py-0.5 rounded-full bg-slate-900/10 text-[10.5px] font-bold tabular-nums leading-none">
-          {mobileWallpaperIdx + 1}/{MOBILE_HERO_WALLPAPERS.length}
-        </span>
-      </button>
 
       <div className="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 xl:gap-16 items-center flex-1 my-0 lg:my-auto relative z-10">
 
@@ -370,11 +308,8 @@ export function HeroSection() {
               <span className="block text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
                 Perfect Living
               </span>
-              <span className="flex lg:block items-center justify-between gap-2 w-full">
-                <span className="text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
-                  Space
-                </span>
-                <span className="lg:hidden shrink-0">{exploreButton}</span>
+              <span className="block text-white/75 font-extrabold tracking-tight text-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.55)]">
+                Space
               </span>
             </h1>
           </motion.div>
@@ -391,8 +326,8 @@ export function HeroSection() {
         </div>
 
         {/* ── Right Column: Staggered Metric Cards (Mobile: 3-column TrustStatsBar from design) ── */}
-        <div className="lg:col-span-5 xl:col-span-4 w-full pt-9 pb-10 sm:pb-12 lg:pt-0 lg:pb-0">
-          <div ref={pillRef} className="relative max-md:grid max-md:grid-cols-[1fr_auto_1fr] max-md:gap-6 max-md:bg-white/75 max-md:backdrop-blur-2xl max-md:px-1.5 max-md:py-2.5 sm:max-md:p-3.5 max-md:rounded-3xl max-md:border max-md:border-white/90 max-md:shadow-[0_12px_32px_rgba(0,0,0,0.08)] md:grid md:grid-cols-2 lg:flex lg:flex-col gap-2.5 sm:gap-3.5 w-full max-w-md lg:max-w-[320px] xl:max-w-[340px] mx-auto lg:ml-auto lg:mr-0">
+        <div className="lg:col-span-5 xl:col-span-4 w-full pt-36 sm:pt-40 pb-1 sm:pb-2 lg:pt-0 lg:pb-0">
+          <div ref={pillRef} className="relative max-md:grid max-md:grid-cols-[1fr_auto_1fr] max-md:gap-6 max-md:bg-white/10 max-md:px-1.5 max-md:py-2.5 sm:max-md:p-3.5 max-md:rounded-3xl max-md:border max-md:border-white/35 max-md:shadow-[0_12px_32px_rgba(0,0,0,0.08)] md:grid md:grid-cols-2 lg:flex lg:flex-col gap-2.5 sm:gap-3.5 w-full max-w-md lg:max-w-[320px] xl:max-w-[340px] mx-auto lg:ml-auto lg:mr-0">
             {/* Clockwise Rectangular Path Arrows outside the pill: Top (Residents -> Stays) & Bottom (Stays -> Residents) */}
             {!shouldReduceMotion && (() => {
               const { width, leftX, rightX } = arcBounds;
@@ -549,19 +484,19 @@ export function HeroSection() {
               initial={{ opacity: shouldReduceMotion ? 1 : 0, y: offset }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration, delay: shouldReduceMotion ? 0 : (isMobile ? 0.15 : 0.28), ease }}
-              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/75 md:backdrop-blur-xl md:border md:border-white/90 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform"
+              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/10 md:border md:border-white/35 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform"
             >
-              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-slate-950 max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-950 tracking-tight">
+              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-white max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
                 {stats.onlineUsersBooked !== null && stats.onlineUsersBooked !== undefined ? (
                   <span>
                     {stats.onlineUsersBooked > 999 ? `${(stats.onlineUsersBooked / 1000).toFixed(1)}k+` : stats.onlineUsersBooked.toLocaleString()}
                   </span>
                 ) : (
-                  <span className="opacity-40 animate-pulse text-slate-400">—</span>
+                  <span className="opacity-60 animate-pulse text-white/70">—</span>
                 )}
-                <User className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-slate-800 shrink-0 stroke-[2.3]" aria-hidden="true" />
+                <User className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white shrink-0 stroke-[2.3]" aria-hidden="true" />
               </div>
-              <div className="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              <div className="text-xs sm:text-sm text-white/95 font-semibold mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
                 Happy Residents
               </div>
             </motion.div>
@@ -587,22 +522,27 @@ export function HeroSection() {
               initial={{ opacity: shouldReduceMotion ? 1 : 0, y: offset }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration, delay: shouldReduceMotion ? 0 : (isMobile ? 0.28 : 0.46), ease }}
-              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/75 md:backdrop-blur-xl md:border md:border-white/90 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform md:col-span-2 lg:col-span-1"
+              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/10 md:border md:border-white/35 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform md:col-span-2 lg:col-span-1"
             >
-              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-slate-950 max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-950 tracking-tight">
+              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-white max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
                 {stats.staysCount !== null && stats.staysCount !== undefined ? (
                   <span>
                     {stats.staysCount > 999 ? `${(stats.staysCount / 1000).toFixed(1)}k+` : stats.staysCount.toLocaleString()}
                   </span>
                 ) : (
-                  <span className="opacity-40 animate-pulse text-slate-400">—</span>
+                  <span className="opacity-60 animate-pulse text-white/70">—</span>
                 )}
-                <Home className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-slate-800 shrink-0 stroke-[2.2]" aria-hidden="true" />
+                <Home className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white shrink-0 stroke-[2.2]" aria-hidden="true" />
               </div>
-              <div className="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              <div className="text-xs sm:text-sm text-white/95 font-semibold mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
                 Verified Stays
               </div>
             </motion.div>
+          </div>
+
+          {/* Mobile CTA Action Button: Horizontally & vertically centered between pill and Recently Added */}
+          <div className="lg:hidden w-full h-40 sm:h-44 pt-6 flex items-center justify-center">
+            {exploreButton}
           </div>
         </div>
 
