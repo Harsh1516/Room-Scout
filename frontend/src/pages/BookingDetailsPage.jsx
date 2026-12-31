@@ -130,7 +130,7 @@ export function BookingDetailsPage({ onLoginClick }) {
 
   if (error || !booking) {
     return (
-      <div className="min-h-screen pt-24 pb-16 px-4 bg-[#ebedf0] flex items-center justify-center">
+      <div className="min-h-screen pt-24 pb-16 px-4 bg-[#f7f4ee] flex items-center justify-center">
         <div className="max-w-md w-full p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-4 shadow-xl">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 mx-auto flex items-center justify-center">
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -165,7 +165,7 @@ export function BookingDetailsPage({ onLoginClick }) {
   }
 
   return (
-    <div className="min-h-screen pt-[146px] sm:pt-[162px] pb-32 sm:pb-36 px-3 sm:px-6 lg:px-8 bg-[#ebedf0] text-slate-800 transition-colors relative">
+    <div className="min-h-screen pt-[146px] sm:pt-[162px] pb-32 sm:pb-36 px-3 sm:px-6 lg:px-8 bg-[#f7f4ee] text-[#1f1b16] transition-colors relative">
       {/* Navbar: Fixed Left (Back Button) */}
       <header className="relative w-full pointer-events-none select-none z-50">
         <Left

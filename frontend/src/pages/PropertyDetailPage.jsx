@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWishlist } from '../context/WishlistContext';
@@ -57,6 +57,11 @@ export function PropertyDetailPage({ onLoginClick }) {
   const [newReviewText, setNewReviewText] = useState('');
   const [newRating, setNewRating] = useState(5);
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [deletingReviewId, setDeletingReviewId] = useState(null);
+  const stayRef = useRef(stay);
+  useEffect(() => {
+    stayRef.current = stay;
+  }, [stay]);
 
   useEffect(() => {
     if (!isLightboxOpen) return;
@@ -78,7 +83,7 @@ export function PropertyDetailPage({ onLoginClick }) {
   const fetchStayData = useCallback(async (isInitial = false) => {
     if (!id) return;
     try {
-      if (isInitial && !stay) {
+      if (isInitial && !stayRef.current) {
         setLoading(true);
       }
       const data = await staysAPI.getStayById(id);
@@ -116,7 +121,7 @@ export function PropertyDetailPage({ onLoginClick }) {
         setLoading(false);
       }
     }
-  }, [id, stay]);
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -342,8 +347,6 @@ export function PropertyDetailPage({ onLoginClick }) {
       setSubmittingReview(false);
     }
   };
-
-  const [deletingReviewId, setDeletingReviewId] = useState(null);
 
   const handleDeleteReview = async (reviewId) => {
     if (!reviewId || deletingReviewId) return;

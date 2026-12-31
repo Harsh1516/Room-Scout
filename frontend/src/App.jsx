@@ -457,10 +457,12 @@ function AppContent() {
  <Route
  path="/stay/:id"
  element={
+ <ErrorBoundary>
  <PropertyDetailPage
  onBookClick={handleOpenBooking}
  onLoginClick={() => handleOpenLoginModal('user', '')}
  />
+ </ErrorBoundary>
  }
  />
  <Route

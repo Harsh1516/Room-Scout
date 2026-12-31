@@ -49,8 +49,8 @@ export function GuestPayableCard({
       </div>
 
       {isEditable ? (
-        <span className="shrink-0 inline-flex items-baseline gap-0.5 border-b border-dashed border-slate-400 focus-within:border-[#111318] pb-0.5">
-          <span className="text-[21px] sm:text-[22px] font-black text-[#111318] tracking-tight leading-none select-none">
+        <span className="shrink-0 inline-flex items-baseline gap-0.5 border-b border-dashed border-emerald-400 focus-within:border-emerald-700 pb-0.5">
+          <span className="text-[21px] sm:text-[22px] font-black text-emerald-700 tracking-tight leading-none select-none">
             ₹
           </span>
           <input
@@ -68,11 +68,11 @@ export function GuestPayableCard({
             placeholder="0"
             aria-label="Paid amount in rupees"
             style={{ width: `${Math.min(7, Math.max(2, String(paidAmount || '0').length))}ch` }}
-            className="min-w-[2.5ch] py-1 bg-transparent text-right text-[21px] sm:text-[22px] font-black text-[#111318] tracking-tight tabular-nums leading-none focus:outline-none placeholder:text-slate-300"
+            className="min-w-[2.5ch] py-1 bg-transparent text-right text-[21px] sm:text-[22px] font-black text-emerald-700 tracking-tight tabular-nums leading-none focus:outline-none placeholder:text-slate-300"
           />
         </span>
       ) : (
-        <span className="shrink-0 text-[21px] sm:text-[22px] font-black text-[#111318] tracking-tight tabular-nums leading-none whitespace-nowrap">
+        <span className="shrink-0 text-[21px] sm:text-[22px] font-black text-emerald-700 tracking-tight tabular-nums leading-none whitespace-nowrap">
           ₹{Number(displayAmount || 0).toLocaleString('en-IN')}
         </span>
       )}

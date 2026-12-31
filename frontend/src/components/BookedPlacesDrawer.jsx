@@ -332,7 +332,7 @@ export function BookedPlacesDrawer({ onLoginClick }) {
                           {status.type === 'approved' && item.paymentDeadline && (
                             <LivePaymentTimer deadline={item.paymentDeadline} />
                           )}
-                          {(status.type === 'completed' || status.type === 'rejected' || status.type === 'cancelled' || status.type === 'expired' || String(item.status || '').toUpperCase() === 'CHECKED_OUT') && (
+                          {(status.type === 'completed' || status.type === 'rejected' || status.type === 'cancelled' || status.type === 'expired' || status.type === 'upi_rejected' || String(item.status || '').toUpperCase() === 'CHECKED_OUT') && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -462,23 +462,23 @@ export function BookedPlacesDrawer({ onLoginClick }) {
           label="Remove Booking"
           busy={isDeleting}
           onDismiss={() => setBookingToDelete(null)}
-          className="w-[calc(100%_-_2rem)] max-w-sm"
-          backdrop="backdrop:bg-black/60"
+          className="w-[calc(100vw_-_24px)] max-w-[400px]"
+          backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
         >
-          <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl select-none">
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600 shrink-0">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <div className="rounded-[28px] bg-white border border-slate-200/90 p-5 sm:p-6 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] select-none">
+            <div className="flex flex-col items-center text-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600 shrink-0">
+                <svg className="w-5.5 h-5.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
               </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-medium text-[#1f1b16]">
+              <div className="min-w-0">
+                <h3 className="text-[17px] font-bold text-[#1f1b16] tracking-tight">
                   Remove Booking?
                 </h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed">
                   Are you sure you want to remove your reservation for{' '}
-                  <strong className="text-slate-700">
+                  <strong className="font-semibold text-[#1f1b16]">
                     {bookingToDelete.stayTitle && bookingToDelete.stayTitle !== 'Host Room Stay' && bookingToDelete.stayTitle !== 'Host Stay'
                       ? bookingToDelete.stayTitle
                       : typeof bookingToDelete.stayId === 'object' && bookingToDelete.stayId?.title
@@ -490,12 +490,12 @@ export function BookedPlacesDrawer({ onLoginClick }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex items-center gap-2.5 pt-5">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setBookingToDelete(null)}
-                className="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-[42px] px-4 py-2 text-[13.5px] font-semibold rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80 transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 Cancel
               </button>
@@ -523,7 +523,7 @@ export function BookedPlacesDrawer({ onLoginClick }) {
                     setIsDeleting(false);
                   }
                 }}
-                className="px-4 py-2 text-xs font-medium rounded-xl text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-xs shadow-rose-600/30 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="flex-1 min-h-[42px] px-4 py-2 text-[13.5px] font-semibold rounded-full text-white bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-sm shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 {isDeleting ? 'Removing...' : 'Confirm Remove'}
               </button>

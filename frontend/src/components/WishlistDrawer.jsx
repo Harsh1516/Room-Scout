@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { InstantDialog } from './common/InstantDialog';
 import { useWishlist } from '../context/WishlistContext';
 import { getOptimizedImageUrl } from '../utils/imageOptimizer';
+import { getGstInclusivePerNightDisplayPrice } from '../utils/gstQuote';
 
 export function WishlistDrawer({ onStayClick }) {
   const { wishlist, removeFromWishlist, isWishlistOpen, setIsWishlistOpen } = useWishlist();
@@ -42,8 +43,10 @@ export function WishlistDrawer({ onStayClick }) {
           {wishlist.length > 0 ? (
             wishlist.map((stay) => {
               const stayId = stay._id;
-              const priceNum = parseInt(String(stay.price || 3500).replace(/[^0-9]/g, ''), 10) || 3500;
+              const rawPriceNum = parseInt(String(stay.price || 3500).replace(/[^0-9]/g, ''), 10) || 3500;
               const rateUnit = stay.rateUnit || '/month';
+              const isPerNight = String(rateUnit).toLowerCase().includes('night') || String(rateUnit).toLowerCase().includes('day');
+              const priceNum = getGstInclusivePerNightDisplayPrice(stay, rawPriceNum, isPerNight);
               const displayTitle = stay.title || stay.propertyName || 'Stay';
               const img =
                 stay.image ||

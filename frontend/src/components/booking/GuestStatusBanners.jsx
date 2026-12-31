@@ -98,7 +98,7 @@ export function GuestStatusBanners({
           </span>
         </div>
       ) : selectedCount > 0 && reservationDetails ? (
-        <div className="px-3.5 py-2.5 rounded-2xl text-[13px] sm:text-[13.5px] leading-snug flex items-center justify-between gap-2 border bg-[#f7f4ee] border-slate-200/60 text-slate-600">
+        <div className="min-h-[44px] sm:min-h-[46px] px-3.5 py-2 rounded-2xl text-[13px] sm:text-[13.5px] leading-snug flex items-center justify-between gap-2 border bg-[#f7f4ee] border-slate-200/60 text-slate-600">
           <span className="truncate font-medium">
             {formatRangeSummary(reservationDetails, isMonthly)}
           </span>
@@ -108,7 +108,7 @@ export function GuestStatusBanners({
           </span>
         </div>
       ) : (
-        <div className="px-3.5 py-2.5 rounded-2xl text-[12.5px] sm:text-[13px] leading-relaxed flex items-center gap-2 border bg-[#f7f4ee] border-slate-200/60 text-slate-600">
+        <div className="min-h-[44px] sm:min-h-[46px] px-3.5 py-2 rounded-2xl text-[12.5px] sm:text-[13px] leading-snug flex items-center gap-2 border bg-[#f7f4ee] border-slate-200/60 text-slate-600">
           <span className="material-symbols-outlined text-[16px] shrink-0 text-slate-400" aria-hidden="true">
             info
           </span>

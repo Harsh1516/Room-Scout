@@ -2,11 +2,16 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Receipt, Download } from 'lucide-react';
+import { Receipt, Download, X } from 'lucide-react';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBookings } from '../../context/BookingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from '../../context/ToastContext';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { isBookingRequestExpired } from '../../utils/dateUtils';
+import { getOptimizedImageUrl } from '../../utils/imageOptimizer';
+import { InstantDialog } from '../common/InstantDialog';
+import { LivePaymentTimer } from '../common/LivePaymentTimer';
 import { managersAPI } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { Login } from './Login';
@@ -53,12 +58,15 @@ function RotatingCurlyBorder() {
 
 export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = false }) {
  const { wishlist, setIsWishlistOpen } = useWishlist();
- const { bookings, setIsBookingsOpen } = useBookings();
+ const { bookings, setIsBookingsOpen, deleteBooking } = useBookings();
  const { isAuthenticated, user } = useAuth();
  const location = useLocation();
  const isLoggedIn = Boolean(isAuthenticated && user);
  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
  const [requestsModalOpen, setRequestsModalOpen] = useState(false);
+ const [pendingPaymentModalOpen, setPendingPaymentModalOpen] = useState(false);
+ const [confirmCancelId, setConfirmCancelId] = useState(null);
+ const [cancellingId, setCancellingId] = useState(null);
  const [managerRequests, setManagerRequests] = useState([]);
  const [loadingRequests, setLoadingRequests] = useState(false);
   const menuRef = useRef(null);
@@ -116,8 +124,89 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
   }, [isLoggedIn, location.search, fetchManagerRequests]);
 
   const navigate = useNavigate();
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  const activeTimerBookings = bookings.filter((b) => {
+    if (!b) return false;
+    const st = String(b.status || '').toUpperCase();
+    const isApprovedStatus =
+      st === 'AWAITING_PAYMENT' ||
+      st === 'APPROVED - PAYMENT PENDING' ||
+      st === 'PAYMENT_PENDING' ||
+      st === 'APPROVED';
+    if (!isApprovedStatus) return false;
+
+    const upiVerification = String(b.upiPayment?.verificationStatus || '').toUpperCase();
+    if (upiVerification === 'PENDING_VERIFICATION' || upiVerification === 'VERIFIED') return false;
+
+    if (isBookingRequestExpired(b)) return false;
+    if (b.paymentDeadline) {
+      const deadlineMs = new Date(b.paymentDeadline).getTime();
+      if (!Number.isNaN(deadlineMs) && deadlineMs <= nowTick) return false;
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    const hasDeadlines = bookings.some((b) => b?.paymentDeadline);
+    if (!hasDeadlines) return undefined;
+    const timer = setInterval(() => setNowTick(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [bookings]);
+
   const pendingReqCount = managerRequests.filter((r) => r.status === 'PENDING').length;
-  const totalReqBadge = pendingReqCount;
+  const totalReqBadge = pendingReqCount + activeTimerBookings.length;
+  const primaryTimerDeadline =
+    activeTimerBookings.find((b) => b?.paymentDeadline)?.paymentDeadline || null;
+
+  useEffect(() => {
+    if (pendingPaymentModalOpen && activeTimerBookings.length === 0) {
+      setPendingPaymentModalOpen(false);
+    }
+  }, [pendingPaymentModalOpen, activeTimerBookings.length]);
+
+  const handleOpenPendingBooking = (item) => {
+    if (!item) return;
+    setConfirmCancelId(null);
+    setPendingPaymentModalOpen(false);
+    const bookingIdentifier =
+      item.bookingReferenceId ||
+      (typeof item._id === 'object' && item._id?._id ? String(item._id._id) : item._id) ||
+      item.slotBookingId;
+    if (bookingIdentifier) {
+      navigate(`/booking/${encodeURIComponent(bookingIdentifier)}`);
+    } else {
+      setIsBookingsOpen(true);
+    }
+  };
+
+  const handleCancelPendingBooking = async (item, keyId) => {
+    const bookingIdentifier =
+      item.bookingReferenceId ||
+      (typeof item._id === 'object' && item._id?._id ? String(item._id._id) : item._id) ||
+      item.slotBookingId;
+    if (!bookingIdentifier || !deleteBooking) return;
+    try {
+      setCancellingId(keyId);
+      await deleteBooking(bookingIdentifier);
+      toast.success('Pending booking cancelled.');
+      setConfirmCancelId(null);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to cancel booking.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleBellClick = () => {
+    if (activeTimerBookings.length > 0 && pendingReqCount === 0) {
+      setMobileMenuOpen(false);
+      setPendingPaymentModalOpen(true);
+      return;
+    }
+    fetchManagerRequests();
+    setRequestsModalOpen(true);
+  };
   const completedBookingsCount = bookings.filter(
     (b) => String(b?.status || '').toUpperCase() === 'CHECKED_OUT'
   ).length;
@@ -240,18 +329,15 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  </button>
  )}
 
- {/* 3. Host Manager Requests Button (Desktop - Visible only when PENDING requests exist) */}
- {pendingReqCount > 0 && (
+ {/* 3. Host Manager Requests / Approved Payment Timer Bell Button (Desktop) */}
+ {totalReqBadge > 0 && (
  <motion.button
  type="button"
- onClick={() => {
- fetchManagerRequests();
- setRequestsModalOpen(true);
- }}
+ onClick={handleBellClick}
  style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
  className="relative w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full !bg-transparent text-amber-400 flex items-center justify-center transition-transform cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0 shrink-0"
- title="Requests"
- aria-label="Open Host Requests"
+ title={activeTimerBookings.length > 0 && pendingReqCount === 0 ? 'Complete Approved Booking Payment' : 'Requests'}
+ aria-label={activeTimerBookings.length > 0 && pendingReqCount === 0 ? 'Open Approved Booking Payment' : 'Open Host Requests'}
  >
  <RotatingCurlyBorder />
  <motion.svg
@@ -272,6 +358,12 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  <span className="absolute -top-1 -right-1 z-20 px-1.5 min-w-4.5 h-4.5 rounded-full bg-amber-600 text-white font-bold text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
  {totalReqBadge}
  </span>
+ )}
+ {primaryTimerDeadline && (
+ <LivePaymentTimer
+ deadline={primaryTimerDeadline}
+ className="absolute top-full mt-1 left-1/2 -translate-x-1/2 z-30 shadow-xs pointer-events-none !text-[12.5px] !px-2.5 !py-0.5"
+ />
  )}
  </motion.button>
  )}
@@ -325,18 +417,15 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
         )}
  </button>
 
- {/* Requests Button directly below the 2-line menu button (when menu is closed & PENDING requests exist) */}
- {!mobileMenuOpen && pendingReqCount > 0 && (
+ {/* Bell Button directly below the 2-line menu button (when menu is closed & requests or approved payment timer exist) */}
+ {!mobileMenuOpen && totalReqBadge > 0 && (
  <motion.button
  type="button"
- onClick={() => {
- fetchManagerRequests();
- setRequestsModalOpen(true);
- }}
+ onClick={handleBellClick}
  style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
  className="md:hidden absolute top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-40 w-[54px] h-[54px] sm:w-[56px] sm:h-[56px] rounded-full !bg-transparent text-amber-400 flex items-center justify-center transition-transform cursor-pointer select-none active:scale-95 focus:outline-none focus:ring-0"
- title="Requests"
- aria-label="Open Host Requests"
+ title={activeTimerBookings.length > 0 && pendingReqCount === 0 ? 'Complete Approved Booking Payment' : 'Requests'}
+ aria-label={activeTimerBookings.length > 0 && pendingReqCount === 0 ? 'Open Approved Booking Payment' : 'Open Host Requests'}
  >
  <RotatingCurlyBorder />
  <motion.svg
@@ -357,6 +446,12 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  <span className="absolute -top-1 -right-1 z-20 px-1 min-w-5 h-5 rounded-full bg-amber-600 text-white font-bold text-[10px] flex items-center justify-center shadow-xs border-2 border-white">
  {totalReqBadge}
  </span>
+ )}
+ {primaryTimerDeadline && (
+ <LivePaymentTimer
+ deadline={primaryTimerDeadline}
+ className="absolute top-full mt-1 left-1/2 -translate-x-1/2 z-30 shadow-xs pointer-events-none !text-[12.5px] !px-2.5 !py-0.5"
+ />
  )}
  </motion.button>
  )}
@@ -499,6 +594,138 @@ export function Right({ onLoginClick, onOpenBookings, bookingsCount, isHidden = 
  loading={loadingRequests}
  onRequestsChanged={fetchManagerRequests}
  />
+ {pendingPaymentModalOpen && activeTimerBookings.length > 0 && (
+ <InstantDialog
+ label="Pending Payment"
+ onDismiss={() => setPendingPaymentModalOpen(false)}
+ className="w-[calc(100vw_-_24px)] max-w-[380px] sm:max-w-[420px]"
+ backdrop="backdrop:bg-[#121418]/60 backdrop:backdrop-blur-xs"
+ >
+ <div className="flex flex-col bg-white border border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-24px)] select-none rounded-[28px] sm:rounded-[32px] overflow-hidden">
+ <div className="flex items-center justify-center px-5 py-3.5 border-b border-slate-100 shrink-0">
+ <h2 className="text-[22px] sm:text-[24px] font-bold text-[#1f1b16] tracking-tight leading-none text-center">
+ Pending Payment
+ </h2>
+ </div>
+
+ <div className="overflow-y-auto p-3.5 space-y-3">
+ {activeTimerBookings.map((item, idx) => {
+ const img =
+ item.stayImage ||
+ (typeof item.stayId === 'object' && (item.stayId?.image || item.stayId?.images?.[0])) ||
+ item.image ||
+ (Array.isArray(item.images) && item.images[0]) ||
+ null;
+ const displayTitle =
+ item.stayTitle && item.stayTitle !== 'Host Room Stay' && item.stayTitle !== 'Host Stay'
+ ? item.stayTitle
+ : typeof item.stayId === 'object' && item.stayId?.title
+ ? item.stayId.title
+ : item.propertyName || item.title || 'Stay';
+ const totalAmount = item.totalAmount || item.amount || 0;
+ const keyId = item._id || item.bookingReferenceId || idx;
+
+ return (
+ <div
+ key={keyId}
+ className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+ >
+ <div className="flex items-center justify-between gap-2 px-3 py-2 border-b bg-amber-50 border-amber-200/70">
+ <div className="flex items-center gap-1.5 min-w-0">
+ <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500 animate-pulse" />
+ <span className="text-[12px] sm:text-[13px] font-semibold leading-none truncate text-amber-800">
+ Approved — Pay Now
+ </span>
+ </div>
+ {item.paymentDeadline && (
+ <LivePaymentTimer
+ deadline={item.paymentDeadline}
+ className="!text-[13px] sm:!text-[13.5px] !px-2.5 !py-1"
+ />
+ )}
+ </div>
+
+ <div
+ onClick={() => handleOpenPendingBooking(item)}
+ className="relative w-full h-36 sm:h-40 bg-slate-100 overflow-hidden cursor-pointer group"
+ >
+ {img ? (
+ <img
+ decoding="async"
+ loading="lazy"
+ src={getOptimizedImageUrl(img, 450)}
+ alt={displayTitle}
+ className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+ />
+ ) : (
+ <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+ No Image
+ </div>
+ )}
+ <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
+ <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between pointer-events-none">
+ <h3 className="text-[15px] font-bold text-white tracking-tight truncate drop-shadow-xs">
+ {displayTitle}
+ </h3>
+ </div>
+ </div>
+
+ <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 bg-white">
+ <div className="flex flex-col min-w-0">
+ <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 leading-none">
+ Price
+ </span>
+ <span className="text-[16px] sm:text-[17px] font-extrabold text-[#1f1b16] tracking-tight leading-tight mt-1">
+ ₹{Number(totalAmount).toLocaleString('en-IN')}
+ </span>
+ </div>
+ <div className="flex items-center gap-2 shrink-0">
+ {confirmCancelId === keyId ? (
+ <>
+ <button
+ type="button"
+ disabled={cancellingId === keyId}
+ onClick={() => setConfirmCancelId(null)}
+ className="min-h-[42px] px-3.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[13.5px] font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+ >
+ Keep
+ </button>
+ <button
+ type="button"
+ disabled={cancellingId === keyId}
+ onClick={() => handleCancelPendingBooking(item, keyId)}
+ className="min-h-[42px] px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13.5px] font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+ >
+ {cancellingId === keyId ? 'Cancelling...' : 'Confirm'}
+ </button>
+ </>
+ ) : (
+ <>
+ <button
+ type="button"
+ onClick={() => setConfirmCancelId(keyId)}
+ className="min-h-[42px] px-3.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 active:scale-95 text-[13px] sm:text-[14px] font-bold tracking-tight transition-all flex items-center justify-center cursor-pointer shrink-0 whitespace-nowrap"
+ >
+ Cancel Booking
+ </button>
+ <button
+ type="button"
+ onClick={() => handleOpenPendingBooking(item)}
+ className="min-h-[42px] px-4 sm:px-5 rounded-full bg-[#1f1b16] hover:bg-[#0f766e] active:scale-95 text-white text-[13px] sm:text-[14px] font-bold tracking-tight transition-all shadow-xs flex items-center justify-center cursor-pointer shrink-0 whitespace-nowrap"
+ >
+ Pay Now
+ </button>
+ </>
+ )}
+ </div>
+ </div>
+ </div>
+ );
+ })}
+ </div>
+ </div>
+ </InstantDialog>
+ )}
  </div>
  );
 }

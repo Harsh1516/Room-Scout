@@ -227,7 +227,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
     ? 'Extend Payable'
     : hasPendingUtr
     ? isPendingAdvanceUtr
-      ? 'Verify Advance'
+      ? 'Advance Paid'
       : 'Verify'
     : isAdvancePartial
     ? 'Advance Paid'
@@ -255,6 +255,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   const entryPassCode = subTab === 'checkin' ? resolveGuestEntryPassCode(guest) : '';
 
   // 4. Status Badge matching user mockup
+  let cardBorderClass = 'border-[1.5px] border-[#8fd9a8]';
   let statusBadge = (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3] ${
@@ -279,6 +280,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
 
   if (subTab === 'paid') {
     if (isCheckedOut) {
+      cardBorderClass = 'border-[1.5px] border-purple-300';
       statusBadge = (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
           <CheckCircle2 className="w-4 h-4 text-purple-600" />
@@ -286,6 +288,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </span>
       );
     } else if (isCheckedIn) {
+      cardBorderClass = 'border-[1.5px] border-[#8fd9a8]';
       statusBadge = (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]">
           <CheckCircle2 className="w-4 h-4 text-[#1e8346] fill-[#1e8346] text-white" />
@@ -293,6 +296,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </span>
       );
     } else if (isAdvancePartial) {
+      cardBorderClass = 'border-[1.5px] border-amber-300';
       statusBadge = (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300">
           <Clock className="w-4 h-4 text-amber-600 shrink-0" />
@@ -300,6 +304,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </span>
       );
     } else {
+      cardBorderClass = 'border-[1.5px] border-amber-300';
       statusBadge = (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
           <Clock className="w-4 h-4 text-amber-600" />
@@ -308,6 +313,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       );
     }
   } else if (isCancelled) {
+    cardBorderClass = 'border-[1.5px] border-rose-300';
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-300">
         <X className="w-3.5 h-3.5 text-rose-600 shrink-0" />
@@ -315,6 +321,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       </span>
     );
   } else if (isExtensionPending) {
+    cardBorderClass = 'border-[1.5px] border-indigo-300';
     const formattedUtr = formatUtrNumber(submittedUtr);
     statusBadge = (
       <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -324,27 +331,29 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
         </span>
         {submittedUtr && (
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]"
             title={`Submitted 12-digit UTR: ${formattedUtr}`}
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#1e8346] shrink-0" />
             <span className="font-mono">UTR: {formattedUtr}</span>
           </span>
         )}
       </div>
     );
   } else if (hasPendingUtr) {
+    cardBorderClass = 'border-[1.5px] border-[#8fd9a8]';
     const formattedUtr = formatUtrNumber(submittedUtr);
     statusBadge = (
       <span
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300"
+        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3]"
         title={`Submitted 12-digit UTR: ${formattedUtr}`}
       >
-        <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+        <ShieldCheck className="w-4 h-4 text-[#1e8346] shrink-0" />
         <span className="font-mono tracking-wide">UTR: {formattedUtr}</span>
       </span>
     );
   } else if (isOnline && (isAwaitingPayment || isPendingVerification)) {
+    cardBorderClass = 'border-[1.5px] border-violet-300';
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
         <ShieldCheck className="w-4 h-4 text-violet-600" />
@@ -352,6 +361,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       </span>
     );
   } else if (isAwaitingPayment) {
+    cardBorderClass = 'border-[1.5px] border-amber-300';
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
         <Clock className="w-4 h-4 text-amber-600" />
@@ -359,6 +369,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       </span>
     );
   } else if (subTab === 'requests' && isPending) {
+    cardBorderClass = 'border-[1.5px] border-amber-300';
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
         <Clock className="w-4 h-4 text-amber-600" />
@@ -366,6 +377,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       </span>
     );
   } else if (isCheckedOut) {
+    cardBorderClass = 'border-[1.5px] border-purple-300';
     statusBadge = (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
         <CheckCircle2 className="w-4 h-4 text-purple-600" />
@@ -373,6 +385,7 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
       </span>
     );
   } else if (isCheckedIn) {
+    cardBorderClass = 'border-[1.5px] border-[#8fd9a8]';
     statusBadge = (
       <span
         className={`inline-flex items-center gap-1.5 rounded-full bg-[#eaf8ee] text-[#1e8346] border border-[#c7efd3] ${
@@ -409,12 +422,10 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
   return (
     <div
       aria-disabled={isCancelled || undefined}
-      className={`relative overflow-hidden w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 gap-3.5 sm:gap-4 select-none ${
+      className={`relative overflow-hidden w-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white shadow-xs transition-all duration-200 gap-3.5 sm:gap-4 select-none ${
         isCancelled
-          ? 'border border-rose-300 opacity-80 pointer-events-none cursor-not-allowed'
-          : hasPendingUtr
-          ? 'border border-yellow-400 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)]'
-          : 'border border-slate-200/90 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)]'
+          ? 'border-[1.5px] border-rose-300 opacity-80 pointer-events-none cursor-not-allowed'
+          : `${cardBorderClass} hover:shadow-md`
       } ${
         !isCancelled && isSlotSelected
           ? `ring-2 ring-blue-500/80 bg-blue-50/10 ${hasPendingUtr ? '' : 'border-blue-400'}`
@@ -491,17 +502,12 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
                 {amountLabel}:
               </span>
               <span
-                className={`text-base sm:text-lg font-extrabold font-mono leading-tight whitespace-nowrap ${
-                  isPaid ? 'text-emerald-700' : 'text-amber-700'
+                className={`text-[19px] sm:text-[21px] font-black tabular-nums tracking-tight leading-none whitespace-nowrap ${
+                  isPaid || (hasPendingUtr && isPendingAdvanceUtr) ? 'text-emerald-700' : 'text-amber-700'
                 }`}
               >
                 {formattedAmount}
               </span>
-              {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
-                <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                  Due ₹{remainingBalance.toLocaleString('en-IN')}
-                </span>
-              )}
             </div>
           )}
         </div>
@@ -513,17 +519,12 @@ export const VisitedGuestCard = memo(function VisitedGuestCard({
               {amountLabel}:
             </span>
             <span
-              className={`text-base sm:text-lg font-extrabold font-mono leading-tight whitespace-nowrap ${
-                isPaid ? 'text-emerald-700' : 'text-amber-700'
+              className={`text-[19px] sm:text-[21px] font-black tabular-nums tracking-tight leading-none whitespace-nowrap ${
+                isPaid || (hasPendingUtr && isPendingAdvanceUtr) ? 'text-emerald-700' : 'text-amber-700'
               }`}
             >
               {formattedAmount}
             </span>
-            {isAdvancePartial && remainingBalance > 0 && subTab !== 'paid' && (
-              <span className="text-[11px] font-semibold font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                Due ₹{remainingBalance.toLocaleString('en-IN')}
-              </span>
-            )}
           </div>
         )}
       </div>

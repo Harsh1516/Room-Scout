@@ -1,12 +1,61 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Home, User } from 'lucide-react';
+import { Home, Images, User } from 'lucide-react';
 import { staysAPI, startServerWakeMonitor, markServerAwake } from '../../services/api';
 import { triggerGlobalLoader } from '../common/DotGridWaveLoader';
 
+const MOBILE_WALLPAPER_STORAGE_KEY = 'stayin_mobile_hero_wp';
+const MOBILE_HERO_WALLPAPERS = [
+  {
+    id: 'monastery',
+    src: '/mobile_hero_monastery.jpg',
+    alt: 'Alpine mountain monastery valley wallpaper',
+    objectPos: 'object-[center_35%]',
+  },
+  {
+    id: 'coffee',
+    src: '/mobile_hero_coffee.jpg',
+    alt: 'Mountain sunrise coffee overlook wallpaper',
+    objectPos: 'object-center',
+  },
+  {
+    id: 'cottage',
+    src: '/mobile_hero_cottage.jpg',
+    alt: 'Himalayan stone cottage & golden peak wallpaper',
+    objectPos: 'object-[center_45%]',
+  },
+  {
+    id: 'chai',
+    src: '/mobile_hero_chai.jpg',
+    alt: 'Snowy peaks tea overlook wallpaper',
+    objectPos: 'object-[center_40%]',
+  },
+];
+
 export function HeroSection() {
   const navigate = useNavigate();
+  const [mobileWallpaperIdx, setMobileWallpaperIdx] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(MOBILE_WALLPAPER_STORAGE_KEY));
+      if (Number.isInteger(saved) && saved >= 0 && saved < MOBILE_HERO_WALLPAPERS.length) {
+        return saved;
+      }
+    } catch { /* ignore storage error */ }
+    return 0;
+  });
+
+  const activeMobileWallpaper = MOBILE_HERO_WALLPAPERS[mobileWallpaperIdx] || MOBILE_HERO_WALLPAPERS[0];
+
+  const handleCycleMobileWallpaper = () => {
+    setMobileWallpaperIdx((prev) => {
+      const next = (prev + 1) % MOBILE_HERO_WALLPAPERS.length;
+      try {
+        localStorage.setItem(MOBILE_WALLPAPER_STORAGE_KEY, String(next));
+      } catch { /* ignore storage error */ }
+      return next;
+    });
+  };
 
   const lastFetchAtRef = useRef(0);
   const loadStatsRef = useRef(null);
@@ -272,13 +321,34 @@ export function HeroSection() {
         aria-hidden="true" 
         className="absolute inset-x-0 top-0 -bottom-16 sm:-bottom-24 pointer-events-none z-0 overflow-hidden"
       >
-        {/* Full Rich Visibility Mountain Wallpaper (No white brightness haze) */}
-        <img
-          src="/mountain_hero.jpg"
-          alt="Alpine Mountain Valley Landscape"
-          className="w-full h-full object-cover object-[center_25%] md:object-[center_35%] select-none"
-        />
+        {/* Responsive Wallpaper: Desktop uses landscape mountain hero; Mobile switches among 4 scenic portraits */}
+        <picture className="block w-full h-full">
+          <source media="(min-width: 768px)" srcSet="/mountain_hero.jpg" />
+          <img
+            src={activeMobileWallpaper.src}
+            alt={activeMobileWallpaper.alt}
+            fetchPriority="high"
+            decoding="async"
+            className={`w-full h-full object-cover ${activeMobileWallpaper.objectPos} md:object-[center_35%] select-none`}
+          />
+        </picture>
+        <div className="md:hidden absolute inset-0 bg-gradient-to-b from-slate-950/20 via-slate-950/15 to-slate-950/30" />
       </div>
+
+      {/* ── Mobile Wallpaper Switcher Button (centered cleanly below Search pill) ── */}
+      <button
+        type="button"
+        onClick={handleCycleMobileWallpaper}
+        aria-label={`Change mobile background wallpaper (${mobileWallpaperIdx + 1} of ${MOBILE_HERO_WALLPAPERS.length})`}
+        title="Change mobile wallpaper"
+        className="md:hidden absolute top-[74px] sm:top-[84px] left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-full bg-white/75 hover:bg-white/95 active:scale-95 backdrop-blur-md border border-white/85 text-slate-900 text-xs font-semibold shadow-[0_6px_18px_rgba(0,0,0,0.16)] cursor-pointer select-none transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+      >
+        <Images className="w-3.5 h-3.5 text-slate-800 shrink-0" aria-hidden="true" />
+        <span>Wallpaper</span>
+        <span className="px-1.5 py-0.5 rounded-full bg-slate-900/10 text-[10.5px] font-bold tabular-nums leading-none">
+          {mobileWallpaperIdx + 1}/{MOBILE_HERO_WALLPAPERS.length}
+        </span>
+      </button>
 
       <div className="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 xl:gap-16 items-center flex-1 my-0 lg:my-auto relative z-10">
 

@@ -38,7 +38,7 @@ export function BookingPaymentSection({
   const [showMethodMenu, setShowMethodMenu] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showUtrGuide, setShowUtrGuide] = useState(false);
-  const [utrAppTab, setUtrAppTab] = useState('gpay');
+  const [utrAppTab, setUtrAppTab] = useState('paytm');
   const [hasSelectedMethod, setHasSelectedMethod] = useState(
     () => !canSplitAdvance || statusMeta.type === 'upi_rejected'
   );
@@ -462,9 +462,9 @@ export function BookingPaymentSection({
                 <div className="px-4 pt-3 pb-2 shrink-0">
                   <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-slate-100 border border-slate-200/80">
                     {[
-                      { id: 'gpay', label: 'Google Pay' },
-                      { id: 'phonepe', label: 'PhonePe' },
                       { id: 'paytm', label: 'Paytm' },
+                      { id: 'phonepe', label: 'PhonePe' },
+                      { id: 'gpay', label: 'Google Pay' },
                     ].map((tab) => (
                       <button
                         key={tab.id}
@@ -591,12 +591,50 @@ export function BookingPaymentSection({
               <strong className="font-mono">₹{verifiedRemainingDue.toLocaleString('en-IN')}</strong> directly to the host at check-in.
             </div>
           )}
-          {(booking?.upiPayment?.transactionRef || transactionRef) && (
-            <div className="flex items-center justify-between text-xs sm:text-sm pt-2 border-t border-slate-200/80">
-              <span className="text-slate-500 font-medium">Submitted Reference (UTR):</span>
-              <span className="font-mono font-bold text-slate-800">{formatUtrNumber(booking.upiPayment?.transactionRef || transactionRef)}</span>
-            </div>
-          )}
+          {(() => {
+            const utrRef = booking?.upiPayment?.transactionRef || transactionRef;
+            const isAdvanceBooking =
+              booking?.paymentPlan === 'ADVANCE_500' ||
+              booking?.upiPayment?.paymentMode === 'ADVANCE_500' ||
+              (Number(booking?.upiPayment?.expectedAmount || 0) > 0 &&
+                Number(booking?.upiPayment?.expectedAmount || 0) < Number(totalAmount || 0));
+            const utrPaidAmt = Number(
+              booking?.upiPayment?.expectedAmount ||
+                booking?.advancePaidAmount ||
+                (isAdvanceBooking ? 500 : 0)
+            );
+            const checkInPaidAmt =
+              verifiedRemainingDue === 0 && isAdvanceBooking && utrPaidAmt > 0
+                ? Math.max(0, verifiedPaidSoFar - utrPaidAmt)
+                : 0;
+
+            return (
+              <div className="space-y-2 pt-2 border-t border-slate-200/80 text-xs sm:text-sm">
+                {checkInPaidAmt > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 font-medium">Advance Paid (via UTR):</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">
+                      ₹{utrPaidAmt.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                )}
+                {utrRef && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 font-medium">Submitted Reference (UTR):</span>
+                    <span className="font-mono font-bold text-slate-800">{formatUtrNumber(utrRef)}</span>
+                  </div>
+                )}
+                {checkInPaidAmt > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 font-medium">Rest Paid at Check-in:</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">
+                      ₹{checkInPaidAmt.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
