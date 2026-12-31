@@ -332,7 +332,7 @@ export function HeroSection() {
 
         {/* ── Right Column: Staggered Metric Cards (Mobile: 3-column TrustStatsBar from design) ── */}
         <div className="lg:col-span-5 xl:col-span-4 w-full pt-[72px] sm:pt-20 pb-0 lg:pt-0 lg:pb-0">
-          <div ref={pillRef} className="relative max-md:grid max-md:grid-cols-[1fr_auto_1fr] max-md:gap-6 max-md:bg-white/10 max-md:px-1.5 max-md:py-2.5 sm:max-md:p-3.5 max-md:rounded-3xl max-md:border max-md:border-white/35 max-md:shadow-[0_12px_32px_rgba(0,0,0,0.08)] md:grid md:grid-cols-2 lg:flex lg:flex-col gap-2.5 sm:gap-3.5 w-full max-w-md lg:max-w-[320px] xl:max-w-[340px] mx-auto lg:ml-auto lg:mr-0">
+          <div ref={pillRef} className="relative max-md:grid max-md:grid-cols-[1fr_auto_1fr] max-md:gap-6 max-md:bg-white/45 max-md:backdrop-blur-lg max-md:backdrop-saturate-150 max-md:px-1.5 max-md:py-2.5 sm:max-md:p-3.5 max-md:rounded-3xl max-md:border max-md:border-white/70 max-md:shadow-[0_12px_32px_rgba(0,0,0,0.12)] md:grid md:grid-cols-2 lg:flex lg:flex-col gap-2.5 sm:gap-3.5 w-full max-w-md lg:max-w-[320px] xl:max-w-[340px] mx-auto lg:ml-auto lg:mr-0">
             {/* Clockwise Rectangular Path Arrows outside the pill: Top (Residents -> Stays) & Bottom (Stays -> Residents) */}
             {!shouldReduceMotion && (() => {
               const { width, leftX, rightX } = arcBounds;
@@ -489,19 +489,19 @@ export function HeroSection() {
               initial={{ opacity: shouldReduceMotion ? 1 : 0, y: offset }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration, delay: shouldReduceMotion ? 0 : (isMobile ? 0.15 : 0.28), ease }}
-              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/10 md:border md:border-white/35 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform"
+              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/45 md:backdrop-blur-lg md:backdrop-saturate-150 md:border md:border-white/70 md:shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-all duration-150 will-change-transform"
             >
-              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-white max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-black max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-black tracking-tight">
                 {stats.onlineUsersBooked !== null && stats.onlineUsersBooked !== undefined ? (
                   <span>
                     {stats.onlineUsersBooked > 999 ? `${(stats.onlineUsersBooked / 1000).toFixed(1)}k+` : stats.onlineUsersBooked.toLocaleString()}
                   </span>
                 ) : (
-                  <span className="opacity-60 animate-pulse text-white/70">—</span>
+                  <span className="opacity-50 animate-pulse text-black/60">—</span>
                 )}
-                <User className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white shrink-0 stroke-[2.3]" aria-hidden="true" />
+                <User className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-black shrink-0 stroke-[2.3]" aria-hidden="true" />
               </div>
-              <div className="text-xs sm:text-sm text-white/95 font-semibold mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+              <div className="text-xs sm:text-sm text-black font-semibold mt-0.5">
                 Happy Residents
               </div>
             </motion.div>
@@ -527,19 +527,19 @@ export function HeroSection() {
               initial={{ opacity: shouldReduceMotion ? 1 : 0, y: offset }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration, delay: shouldReduceMotion ? 0 : (isMobile ? 0.28 : 0.46), ease }}
-              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/10 md:border md:border-white/35 md:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-150 will-change-transform md:col-span-2 lg:col-span-1"
+              className="text-center px-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl md:bg-white/45 md:backdrop-blur-lg md:backdrop-saturate-150 md:border md:border-white/70 md:shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-all duration-150 will-change-transform md:col-span-2 lg:col-span-1"
             >
-              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-white max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 max-md:text-lg max-md:font-extrabold max-md:text-black max-md:tracking-tight text-2xl sm:text-3xl lg:text-4xl font-extrabold text-black tracking-tight">
                 {stats.staysCount !== null && stats.staysCount !== undefined ? (
                   <span>
                     {stats.staysCount > 999 ? `${(stats.staysCount / 1000).toFixed(1)}k+` : stats.staysCount.toLocaleString()}
                   </span>
                 ) : (
-                  <span className="opacity-60 animate-pulse text-white/70">—</span>
+                  <span className="opacity-50 animate-pulse text-black/60">—</span>
                 )}
-                <Home className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white shrink-0 stroke-[2.2]" aria-hidden="true" />
+                <Home className="w-5 h-5 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-black shrink-0 stroke-[2.2]" aria-hidden="true" />
               </div>
-              <div className="text-xs sm:text-sm text-white/95 font-semibold mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+              <div className="text-xs sm:text-sm text-black font-semibold mt-0.5">
                 Verified Stays
               </div>
             </motion.div>
