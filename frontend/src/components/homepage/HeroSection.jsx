@@ -326,7 +326,7 @@ export function HeroSection() {
         </div>
 
         {/* ── Right Column: Staggered Metric Cards (Mobile: 3-column TrustStatsBar from design) ── */}
-        <div className="lg:col-span-5 xl:col-span-4 w-full pt-36 sm:pt-40 pb-1 sm:pb-2 lg:pt-0 lg:pb-0">
+        <div className="lg:col-span-5 xl:col-span-4 w-full pt-8 sm:pt-10 pb-0 lg:pt-0 lg:pb-0">
           <div ref={pillRef} className="relative max-md:grid max-md:grid-cols-[1fr_auto_1fr] max-md:gap-6 max-md:bg-white/10 max-md:px-1.5 max-md:py-2.5 sm:max-md:p-3.5 max-md:rounded-3xl max-md:border max-md:border-white/35 max-md:shadow-[0_12px_32px_rgba(0,0,0,0.08)] md:grid md:grid-cols-2 lg:flex lg:flex-col gap-2.5 sm:gap-3.5 w-full max-w-md lg:max-w-[320px] xl:max-w-[340px] mx-auto lg:ml-auto lg:mr-0">
             {/* Clockwise Rectangular Path Arrows outside the pill: Top (Residents -> Stays) & Bottom (Stays -> Residents) */}
             {!shouldReduceMotion && (() => {
@@ -390,7 +390,7 @@ export function HeroSection() {
                       />
                     </defs>
                     {topDots.map(({ cx, cy, progress }, idx) => (
-                      <circle key={`td-${idx}`} cx={cx} cy={cy} r="2.7" fill="#0f172a" opacity="0">
+                      <circle key={`td-${idx}`} cx={cx} cy={cy} r="2.7" fill="#ffffff" opacity="0">
                         <animate
                           attributeName="opacity"
                           values="1;1;0;0"
@@ -404,7 +404,7 @@ export function HeroSection() {
                     <g opacity="0">
                       <path
                         d={arrowPath}
-                        fill="#000000"
+                        fill="#ffffff"
                       />
                       <animate
                         attributeName="opacity"
@@ -440,7 +440,7 @@ export function HeroSection() {
                       />
                     </defs>
                     {bottomDots.map(({ cx, cy, progress }, idx) => (
-                      <circle key={`bd-${idx}`} cx={cx} cy={cy} r="2.7" fill="#0f172a" opacity="0">
+                      <circle key={`bd-${idx}`} cx={cx} cy={cy} r="2.7" fill="#ffffff" opacity="0">
                         <animate
                           attributeName="opacity"
                           values="1;1;0;0"
@@ -454,7 +454,7 @@ export function HeroSection() {
                     <g opacity="0">
                       <path
                         d={arrowPath}
-                        fill="#000000"
+                        fill="#ffffff"
                       />
                       <animate
                         attributeName="opacity"
@@ -541,7 +541,7 @@ export function HeroSection() {
           </div>
 
           {/* Mobile CTA Action Button: Horizontally & vertically centered between pill and Recently Added */}
-          <div className="lg:hidden w-full h-40 sm:h-44 pt-6 flex items-center justify-center">
+          <div className="lg:hidden w-full h-24 sm:h-28 pt-5 flex items-center justify-center">
             {exploreButton}
           </div>
         </div>
