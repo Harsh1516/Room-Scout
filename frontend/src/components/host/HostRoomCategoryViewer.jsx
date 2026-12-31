@@ -10,6 +10,7 @@ import {
 } from '../../utils/dateUtils';
 import HostRoomCardItem from './HostRoomCardItem';
 import { isRoomOccupiedOnDate } from './roomOccupancyUtils';
+import { getGstInclusivePerNightDisplayPrice } from '../../utils/gstQuote';
 
 export function HostRoomCategoryViewer({
   safeRoomRates,
@@ -26,6 +27,7 @@ export function HostRoomCategoryViewer({
   compact,
   roundedTop,
   isPg,
+  propertyType = 'PG',
   subTab,
   getRoomRequestCount,
   getCategoryRequestTotal,
@@ -153,7 +155,10 @@ export function HostRoomCategoryViewer({
           : rawCategoryRooms
         : rawCategoryRooms;
     const rawPrice = String(activeRate?.price || '').replace(/\D/g, '');
-    const formattedRawPrice = rawPrice ? Number(rawPrice).toLocaleString('en-IN') : '';
+    const displayPrice = rawPrice
+      ? getGstInclusivePerNightDisplayPrice({ type: propertyType }, Number(rawPrice), !isMonthly)
+      : 0;
+    const formattedRawPrice = displayPrice ? Number(displayPrice).toLocaleString('en-IN') : '';
     const priceDisplay = activeRate?.price ? (
       <span className="text-[13px] sm:text-[14px] text-blue-200 font-semibold shrink-0">
         ₹{formattedRawPrice}
@@ -297,7 +302,11 @@ export function HostRoomCategoryViewer({
                       isRoomMatchingCategory(r, rate, idx, safeRoomRates)
                     );
                     const catRawPrice = String(rate.price || '').replace(/\D/g, '');
-                    const formattedCatPrice = catRawPrice ? Number(catRawPrice).toLocaleString('en-IN') : '';
+                    const isCatPerNight = !isMonthlyRateUnit(rate.rateUnit);
+                    const catDisplayPrice = catRawPrice
+                      ? getGstInclusivePerNightDisplayPrice({ type: propertyType }, Number(catRawPrice), isCatPerNight)
+                      : 0;
+                    const formattedCatPrice = catDisplayPrice ? Number(catDisplayPrice).toLocaleString('en-IN') : '';
                     return (
                       <button
                         key={rate._id || idx}

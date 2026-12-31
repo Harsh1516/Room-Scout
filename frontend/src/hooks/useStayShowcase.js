@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getStayPricing, getOtherStayPrices } from '../utils/priceUtils';
+import { getGstInclusivePerNightDisplayPrice } from '../utils/gstQuote';
 import { haptic } from '../utils/haptics';
 import { bookingsAPI } from '../services/api';
 import { getSocket } from '../services/socket';
@@ -531,8 +532,10 @@ export function useStayShowcase({
         const count = specificAvailability.isMonthly && specificAvailability.totalCount > 0
           ? specificAvailability.totalCount
           : countForType(rr.type);
-        const priceNum = typeof rr.price === 'number' ? rr.price : parseFloat(String(rr.price).replace(/[^0-9.]/g, '')) || 0;
+        const rawPriceNum = typeof rr.price === 'number' ? rr.price : parseFloat(String(rr.price).replace(/[^0-9.]/g, '')) || 0;
         const unit = rr.rateUnit ? (String(rr.rateUnit).startsWith('/') ? rr.rateUnit : `/${rr.rateUnit}`) : '/month';
+        const isPerNight = String(unit).toLowerCase().includes('night') || String(unit).toLowerCase().includes('day');
+        const priceNum = getGstInclusivePerNightDisplayPrice(currentStay, rawPriceNum, isPerNight);
 
         list.push({
           label: rr.type.trim(),
@@ -558,8 +561,10 @@ export function useStayShowcase({
         const count = specificAvailability.isMonthly && specificAvailability.totalCount > 0
           ? specificAvailability.totalCount
           : countForType(rm.type);
-        const priceNum = typeof rm.price === 'number' ? rm.price : parseFloat(String(rm.price).replace(/[^0-9.]/g, '')) || 0;
+        const rawPriceNum = typeof rm.price === 'number' ? rm.price : parseFloat(String(rm.price).replace(/[^0-9.]/g, '')) || 0;
         const unit = rm.rateUnit ? (String(rm.rateUnit).startsWith('/') ? rm.rateUnit : `/${rm.rateUnit}`) : '/month';
+        const isPerNight = String(unit).toLowerCase().includes('night') || String(unit).toLowerCase().includes('day');
+        const priceNum = getGstInclusivePerNightDisplayPrice(currentStay, rawPriceNum, isPerNight);
 
         list.push({
           label: rm.type.trim(),

@@ -938,12 +938,12 @@ export function AdminPage() {
       subtitle: `${approvedHostsCount} approved live · ${pendingHostsCount} awaiting review`,
     },
     subscriptions: {
-      title: 'Hotel & HomeStay Nightly Bills',
-      subtitle: 'Monthly ₹50/night online booking bills & payment verification',
+      title: 'Hotel & HomeStay Commission Bills',
+      subtitle: 'Monthly booking commission bills & payment verification',
     },
     upi: {
       title: 'UPI & Billing Settings',
-      subtitle: 'Receiver UPI & nightly rate',
+      subtitle: 'Receiver UPI & booking commission (%)',
     },
   }[activeTab] || { title: 'Admin Console', subtitle: '' };
 

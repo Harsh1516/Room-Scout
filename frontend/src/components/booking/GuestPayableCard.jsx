@@ -10,6 +10,7 @@ export function GuestPayableCard({
   paidAmount,
   onPaidAmountChange,
   displayAmount,
+  onOpenPriceBreakdown = null,
 }) {
   const ContainerTag = isEditable ? 'label' : 'div';
   const containerProps = isEditable ? { htmlFor: inputId, title: 'Click to edit paid amount' } : {};
@@ -27,12 +28,24 @@ export function GuestPayableCard({
         <span className="block text-[14px] sm:text-[14.5px] font-bold text-[#111318] tracking-tight leading-tight">
           {title}
         </span>
-        <span className="block text-[12.5px] font-medium text-slate-600 leading-tight mt-0.5 truncate">
-          {breakdown || (isMonthly ? 'Select month(s) to calculate' : 'Select date(s) to calculate')}
-        </span>
-        <span className="block text-[11px] font-semibold tracking-wide text-slate-500 leading-tight mt-1">
-          All-inclusive · Zero platform fee
-        </span>
+        {!breakdown && (
+          <span className="block text-[12.5px] font-medium text-slate-600 leading-tight mt-0.5 truncate">
+            {isMonthly ? 'Select month(s) to calculate' : 'Select date(s) to calculate'}
+          </span>
+        )}
+        {typeof onOpenPriceBreakdown === 'function' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenPriceBreakdown();
+            }}
+            className="inline-block mt-1 text-[12px] font-semibold text-blue-600 underline hover:text-blue-700 cursor-pointer focus:outline-none"
+          >
+            price breakdown
+          </button>
+        )}
       </div>
 
       {isEditable ? (

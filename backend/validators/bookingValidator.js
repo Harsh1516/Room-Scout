@@ -31,6 +31,15 @@ export const createBookingSchema = z
     roomType: z.string().trim().optional(),
     personCount: z.coerce.number().int().min(1).default(1),
     totalAmount: z.coerce.number().min(0, { message: 'Total amount cannot be negative' }).optional(),
+    clientQuoteTotal: z.coerce.number().min(0).optional(),
+    clientQuoteHash: z.string().trim().optional(),
+    foodPlan: z
+      .object({
+        times: z.string().trim().optional(),
+        price: z.coerce.number().min(0).optional(),
+      })
+      .optional()
+      .nullable(),
     paymentMethod: z.string().trim().optional(),
     stayTitle: z.string().trim().optional(),
     location: z.string().trim().optional(),

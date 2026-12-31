@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSafeImgSrc } from '../../utils/imageUtils';
+import { getGstInclusivePerNightDisplayPrice } from '../../utils/gstQuote';
 import { bookingsAPI } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { useRoomBookingData } from '../../hooks/useRoomBookingData';
@@ -319,10 +320,16 @@ export function PropertyRoomCategoriesCard({
             {displayRates.map((rate, idx) => {
               const isSelected = activeIndex === idx;
               const rateLabel = rate.type || `Type ${idx + 1}`;
-              const formattedPrice = String(rate.price).startsWith('₹')
-                ? rate.price
-                : `₹${Number(rate.price || 0).toLocaleString('en-IN')}`;
               const rateUnit = rate.rateUnit || stay?.rateUnit || '/month';
+              const isPerNight =
+                String(rateUnit).toLowerCase().includes('night') ||
+                String(rateUnit).toLowerCase().includes('day');
+              const basePriceNum =
+                typeof rate.price === 'number'
+                  ? rate.price
+                  : parseFloat(String(rate.price || 0).replace(/[^0-9.]/g, '')) || 0;
+              const displayPriceNum = getGstInclusivePerNightDisplayPrice(stay, basePriceNum, isPerNight);
+              const formattedPrice = `₹${Number(displayPriceNum || 0).toLocaleString('en-IN')}`;
               const stayTypeNorm = String(stay?.type || stay?.propertyType || '').trim().toLowerCase();
               const hasFoodIncluded = Boolean(stay?.foodIncluded) && !['hotel', 'homestay'].includes(stayTypeNorm);
 

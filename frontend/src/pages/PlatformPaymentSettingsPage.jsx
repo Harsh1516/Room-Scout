@@ -3,12 +3,12 @@ import { adminAPI } from '../services/api';
 import { toast } from '../context/ToastContext';
 import { DotGridWaveLoader } from '../components/common/DotGridWaveLoader';
 
-const DEFAULT_NIGHTLY_RATE = 50;
+const DEFAULT_COMMISSION_PERCENT = 5;
 
-const sanitizeNightlyRate = (value) => {
+const sanitizeCommissionPercent = (value) => {
   if (value === '') return '';
   const num = Number(value);
-  return Number.isFinite(num) && num >= 0 ? num : DEFAULT_NIGHTLY_RATE;
+  return Number.isFinite(num) && num >= 0 && num <= 100 ? num : DEFAULT_COMMISSION_PERCENT;
 };
 
 const getStoredPaymentSettings = () => {
@@ -33,7 +33,9 @@ export default function PlatformPaymentSettingsPage() {
   const [form, setForm] = useState(() => ({
     payeeName: cached?.payeeName || '',
     upiId: cached?.upiId || '',
-    nightlyBillingRate: sanitizeNightlyRate(cached?.nightlyBillingRate ?? DEFAULT_NIGHTLY_RATE),
+    nightlyCommissionPercent: sanitizeCommissionPercent(
+      cached?.nightlyCommissionPercent ?? DEFAULT_COMMISSION_PERCENT
+    ),
   }));
 
   const [loading, setLoading] = useState(!cached);
@@ -48,7 +50,9 @@ export default function PlatformPaymentSettingsPage() {
         const newForm = {
           payeeName: settings.payeeName || '',
           upiId: settings.upiId || '',
-          nightlyBillingRate: sanitizeNightlyRate(settings.nightlyBillingRate ?? DEFAULT_NIGHTLY_RATE),
+          nightlyCommissionPercent: sanitizeCommissionPercent(
+            settings.nightlyCommissionPercent ?? DEFAULT_COMMISSION_PERCENT
+          ),
         };
         setForm(newForm);
         saveStoredPaymentSettings(newForm);
@@ -62,11 +66,15 @@ export default function PlatformPaymentSettingsPage() {
 
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
-  const updateNightlyRate = (value) => {
-    const num = value === '' ? '' : Math.max(0, Number(value));
+  const updateCommissionPercent = (value) => {
+    if (value === '') {
+      setForm((current) => ({ ...current, nightlyCommissionPercent: '' }));
+      return;
+    }
+    const num = Math.max(0, Math.min(100, Number(value)));
     setForm((current) => ({
       ...current,
-      nightlyBillingRate: num,
+      nightlyCommissionPercent: Number.isFinite(num) ? num : DEFAULT_COMMISSION_PERCENT,
     }));
   };
 
@@ -77,26 +85,28 @@ export default function PlatformPaymentSettingsPage() {
       return;
     }
 
-    const rateVal = form.nightlyBillingRate;
-    if (rateVal === '' || isNaN(Number(rateVal)) || Number(rateVal) < 0) {
-      toast.error('Enter valid nightly billing amount');
+    const pctVal = form.nightlyCommissionPercent;
+    if (pctVal === '' || isNaN(Number(pctVal)) || Number(pctVal) < 0 || Number(pctVal) > 100) {
+      toast.error('Enter a valid commission percentage (0 to 100)');
       return;
     }
 
     setSaving(true);
     try {
-      const cleanRate = Number(rateVal);
+      const cleanPct = Number(pctVal);
       const payload = {
         payeeName: form.payeeName,
         upiId: form.upiId,
-        nightlyBillingRate: cleanRate,
+        nightlyCommissionPercent: cleanPct,
       };
 
       const result = await adminAPI.updatePlatformPaymentSettings(payload);
       const updatedForm = {
         payeeName: result.settings?.payeeName || form.payeeName,
         upiId: result.settings?.upiId || form.upiId,
-        nightlyBillingRate: sanitizeNightlyRate(result.settings?.nightlyBillingRate ?? cleanRate),
+        nightlyCommissionPercent: sanitizeCommissionPercent(
+          result.settings?.nightlyCommissionPercent ?? cleanPct
+        ),
       };
 
       setForm(updatedForm);
@@ -157,13 +167,13 @@ export default function PlatformPaymentSettingsPage() {
           </div>
         </div>
 
-        {/* ── SECTION 2: NIGHTLY BILLING RATE ── */}
+        {/* ── SECTION 2: PER-BOOKING COMMISSION (%) ── */}
         <div className="p-5 sm:p-6 rounded-3xl bg-[#faf8f4] border border-stone-200/80 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#0f766e]" aria-hidden="true" />
               <h2 className="font-semibold text-base sm:text-[17px] text-[#1f1b16]">
-                Nightly Billing Rate
+                Booking Commission Rate
               </h2>
             </div>
             <span className="text-xs font-semibold text-[#0f766e] bg-emerald-50 border border-emerald-200/80 px-3 py-1 rounded-full">
@@ -173,25 +183,23 @@ export default function PlatformPaymentSettingsPage() {
 
           <label className="block space-y-1.5">
             <span className="text-[13px] font-medium text-stone-600">
-              Rate per booked night
+              Commission percentage applied on every online booking
             </span>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-500 text-base font-semibold">
-                ₹
-              </span>
               <input
                 type="number"
                 min="0"
-                step="1"
-                aria-label="Nightly billing amount per booked night"
-                className="w-full min-h-[50px] rounded-2xl border border-stone-200 bg-white pl-9 pr-20 py-3 text-base font-bold font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16] shadow-xs transition-colors"
-                value={form.nightlyBillingRate}
-                onChange={(e) => updateNightlyRate(e.target.value)}
-                placeholder="50"
+                max="100"
+                step="0.1"
+                aria-label="Booking commission percentage"
+                className="w-full min-h-[50px] rounded-2xl border border-stone-200 bg-white pl-4 pr-28 py-3 text-base font-bold font-mono tabular-nums text-[#1f1b16] outline-none focus:border-[#1f1b16] shadow-xs transition-colors"
+                value={form.nightlyCommissionPercent}
+                onChange={(e) => updateCommissionPercent(e.target.value)}
+                placeholder="5"
                 required
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-medium text-stone-400 pointer-events-none">
-                / night
+                % per booking
               </span>
             </div>
           </label>

@@ -194,6 +194,7 @@ export function HostSubscriptionPage() {
  const nightlyBilling = subscriptionInfo?.nightlyBilling || null;
  const currentBill = nightlyBilling?.currentBill || {
    monthKey: '',
+   commissionPercent: nightlyBilling?.commissionPercent ?? 5,
    ratePerNight: 50,
    totalBookedNights: 0,
    totalAmountDue: 0,
@@ -405,11 +406,19 @@ export function HostSubscriptionPage() {
                         <p className="font-bold text-slate-800 truncate">
                           {entry.guestName || 'Guest'} • Room {entry.roomNumber || 'N/A'}
                         </p>
-                        <p className="text-xs text-slate-500">{entry.bookingReferenceId || ''}</p>
+                        <p className="text-xs text-slate-500">
+                          {entry.bookingReferenceId || ''}
+                          {Number(entry.bookingAmount) > 0
+                            ? ` · Booking ₹${Number(entry.bookingAmount).toLocaleString('en-IN')}`
+                            : ''}
+                        </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="font-bold text-slate-900">+{entry.nightsCount} {entry.nightsCount === 1 ? 'night' : 'nights'}</p>
-                        <p className="text-emerald-600 font-semibold">₹{entry.amount}</p>
+                        <p className="font-bold text-slate-900">
+                          +{entry.nightsCount} {entry.nightsCount === 1 ? 'night' : 'nights'}
+                          {entry.commissionPercent !== undefined ? ` (${entry.commissionPercent}%)` : ''}
+                        </p>
+                        <p className="text-emerald-600 font-semibold">₹{Number(entry.amount || 0).toLocaleString('en-IN')}</p>
                       </div>
                     </div>
                   ))}
@@ -466,8 +475,10 @@ export function HostSubscriptionPage() {
                   </div>
 
                   <div className="px-2 flex flex-col items-center justify-center text-center gap-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rate / Night</span>
-                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900">₹{Number(currentBill.ratePerNight || 50)}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Commission</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                      {Number(currentBill.commissionPercent ?? nightlyBilling?.commissionPercent ?? 5)}%
+                    </span>
                   </div>
 
                   <div className="px-2 flex flex-col items-center justify-center text-center gap-0.5">

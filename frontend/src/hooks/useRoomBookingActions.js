@@ -362,6 +362,10 @@ export function useRoomBookingActions({
  setIsBookingsOpen(true);
  } catch (err) {
  console.error('Error requesting booking approval:', err);
+ if (err?.data?.code === 'PRICE_QUOTE_CHANGED' && err?.data?.quote) {
+   toast.warning(`Updated total: ₹${Number(err.data.quote.finalAmountPayable || 0).toLocaleString('en-IN')}. Please review and confirm.`);
+   return false;
+ }
  toast.error(
  err?.data?.message ||
  err?.message ||
@@ -481,6 +485,10 @@ export function useRoomBookingActions({
  setIsBookingsOpen(true);
  } catch (err) {
  console.error('Error requesting booking approval:', err);
+ if (err?.data?.code === 'PRICE_QUOTE_CHANGED' && err?.data?.quote) {
+   toast.warning(`Updated total: ₹${Number(err.data.quote.finalAmountPayable || 0).toLocaleString('en-IN')}. Please review and confirm.`);
+   return false;
+ }
  toast.error(
  err?.data?.message ||
  err?.message ||

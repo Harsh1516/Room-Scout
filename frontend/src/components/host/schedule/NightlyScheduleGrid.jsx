@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 /**
  * Renders the 7-column nightly/daily calendar grid with month selector pills for HostScheduleCalendar.
@@ -63,36 +63,40 @@ export function NightlyScheduleGrid({
   return (
     <div className="space-y-3.5 flex-1 flex flex-col">
       {monthGroups.length > 1 && (
-        <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {monthGroups.map((group, gIdx) => {
-            const isCurrent = selectedMonthIdx === gIdx;
-            return (
-              <button
-                key={group.monthYear}
-                type="button"
-                onClick={() => handleSelectMonth(gIdx)}
-                className="relative px-5 sm:px-6 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[15px] cursor-pointer whitespace-nowrap outline-none select-none transition-colors"
-              >
-                {isCurrent && (
-                  <motion.span
-                    layoutId="activeMonthSchedulePill"
-                    className="absolute inset-0 rounded-full bg-[#c0c1ff] shadow-sm shadow-[#c0c1ff]/30 z-0"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  />
-                )}
-                {!isCurrent && (
-                  <span className="absolute inset-0 rounded-full bg-slate-100 border border-slate-200/80 z-0" />
-                )}
-                <span className={`relative z-10 transition-colors ${
-                  isCurrent
-                    ? 'text-[#07006c] font-medium'
-                    : 'text-slate-600 hover:text-[#1f1b16] font-medium'
-                }`}>
-                  {group.monthYear}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex items-center justify-center pb-1">
+          <div
+            className="relative inline-grid items-center p-1 rounded-full bg-slate-100 border border-slate-200/80 shadow-2xs max-w-full"
+            style={{ gridTemplateColumns: `repeat(${monthGroups.length}, minmax(0, 1fr))` }}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-1 rounded-full bg-[#c0c1ff] shadow-sm shadow-[#c0c1ff]/30 pointer-events-none will-change-transform"
+              style={{
+                width: `calc((100% - 8px) / ${monthGroups.length})`,
+                transform: `translate3d(${Math.min(selectedMonthIdx, Math.max(0, monthGroups.length - 1)) * 100}%, 0, 0)`,
+                transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
+            {monthGroups.map((group, gIdx) => {
+              const isCurrent = selectedMonthIdx === gIdx;
+              return (
+                <button
+                  key={group.monthYear}
+                  type="button"
+                  onClick={() => handleSelectMonth(gIdx)}
+                  className="relative z-10 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-[13.5px] sm:text-[15px] font-medium cursor-pointer whitespace-nowrap outline-none select-none transition-colors duration-200 text-center"
+                >
+                  <span className={`relative z-10 transition-colors duration-200 ${
+                    isCurrent
+                      ? 'text-[#07006c] font-semibold'
+                      : 'text-slate-600 hover:text-[#1f1b16]'
+                  }`}>
+                    {group.monthYear}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -108,39 +112,35 @@ export function NightlyScheduleGrid({
         </div>
 
         <div className="relative flex-1 w-full overflow-hidden">
-          <div className="w-full relative pb-2.5 sm:pb-3">
-            {(() => {
-              const activeGroup = monthGroups[selectedMonthIdx] || (monthGroups.length > 0 ? monthGroups[0] : null);
-              if (!activeGroup) return null;
+          <div className="w-full relative pb-2.5 sm:pb-3 overflow-hidden">
+            <div
+              className="flex will-change-transform"
+              style={{
+                transform: `translate3d(-${Math.min(selectedMonthIdx, Math.max(0, monthGroups.length - 1)) * 100}%, 0, 0)`,
+                transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              {monthGroups.map((activeGroup) => {
+                const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
+                const leadingBlanks = Array.from({ length: firstDayOfWeek });
+                const totalGridCells = leadingBlanks.length + activeGroup.days.length;
+                const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
+                const rowDividerClass = forceLight
+                  ? 'border-b border-slate-200/80'
+                  : 'border-b border-slate-200/80 xl:border-white/15';
+                const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
+                const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
+                const dateBarHeightClass = 'h-14 sm:h-15.5';
+                const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
+                  if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
+                  if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
+                  if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
+                  if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
+                  return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
+                };
 
-              const firstDayOfWeek = activeGroup.days[0]?.dayOfWeek || 0;
-              const leadingBlanks = Array.from({ length: firstDayOfWeek });
-              const totalGridCells = leadingBlanks.length + activeGroup.days.length;
-              const lastRowStartIdx = Math.floor(Math.max(0, totalGridCells - 1) / 7) * 7;
-              const rowDividerClass = forceLight
-                ? 'border-b border-slate-200/80'
-                : 'border-b border-slate-200/80 xl:border-white/15';
-              const rowCellHeightClass = 'h-[84px] sm:h-[92px]';
-              const dateCircleSizeClass = 'w-14 h-14 sm:w-15.5 sm:h-15.5 max-w-[96%]';
-              const dateBarHeightClass = 'h-14 sm:h-15.5';
-              const buildCapsuleTrackClass = (borderTone, { isRange = false, hasPrev = false, hasNext = false } = {}) => {
-                if (!isRange) return `mx-auto ${dateCircleSizeClass} rounded-full aspect-square shrink-0`;
-                if (hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-none border-y-2 ${borderTone}`;
-                if (hasPrev && !hasNext) return `w-full ${dateBarHeightClass} rounded-r-full rounded-l-none border-y-2 border-r-2 ${borderTone}`;
-                if (!hasPrev && hasNext) return `w-full ${dateBarHeightClass} rounded-l-full rounded-r-none border-y-2 border-l-2 ${borderTone}`;
-                return `${dateCircleSizeClass} rounded-full mx-auto border-2 ${borderTone} aspect-square shrink-0`;
-              };
-
-              return (
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={activeGroup.monthYear}
-                    initial={{ opacity: 0, x: swipeDirRef.current * 36 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: swipeDirRef.current * -36 }}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    className="w-full"
-                  >
+                return (
+                  <div key={activeGroup.monthYear} className="w-full shrink-0">
                     <div className="grid grid-cols-7 gap-y-0 items-center text-center">
                       {leadingBlanks.map((_, bIdx) => (
                         <div
@@ -339,10 +339,10 @@ export function NightlyScheduleGrid({
                         );
                       })}
                     </div>
-                  </motion.div>
-                </AnimatePresence>
-              );
-            })()}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

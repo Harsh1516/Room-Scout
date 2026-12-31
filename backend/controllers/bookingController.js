@@ -5,6 +5,8 @@ import { Stay } from '../models/Stay.js';
 import { Host } from '../models/Host.js';
 import { Payment } from '../models/Payment.js';
 import { User } from '../models/User.js';
+import { PlatformPaymentSettings } from '../models/PlatformPaymentSettings.js';
+import { calculateStayGstQuote, parseRupeeValue } from '../utils/gstCalculator.js';
 import { actorId, assertSelfHostOrAdmin, idsMatch, isAdminUser } from '../middleware/authMiddleware.js';
 import {
   sendBookingRequestToHostEmail,
@@ -497,6 +499,149 @@ export const uploadAadharPhoto = async (req, res, next) => {
   }
 };
 
+async function computeAuthoritativeBookingQuote({ stay, roomNumber, body = {}, platformGstPolicy = null }) {
+  const targetRoom = (stay.rooms || []).find((r) => String(r.roomNumber).trim() === String(roomNumber).trim());
+  const rateMatch = (stay.roomRates || []).find(
+    (r) => String(r?.type || '').trim().toLowerCase() === String(targetRoom?.type || '').trim().toLowerCase()
+  );
+  const rateUnit = String(targetRoom?.rateUnit || rateMatch?.rateUnit || stay.rateUnit || '/month');
+
+  const timings = computeBookingTimings({
+    rateUnit,
+    bookedDates: body.bookedDates,
+    bookedMonths: body.bookedMonths,
+    checkIn: body.checkIn,
+    checkOut: body.checkOut,
+  });
+
+  const isMonthly = rateUnit.includes('month');
+  const unitCount = isMonthly ? (timings.durationMonths || 1) : (timings.durationDays || 1);
+  const rawPrice = targetRoom?.price || rateMatch?.price || stay.price || 0;
+  const roomBaseRate = parseRupeeValue(rawPrice);
+
+  const safePersons = Math.max(1, Number(body.personCount) || 1);
+  const isPerPerson = isPerPersonPricing(stay, targetRoom || rateMatch);
+  const effectiveMultiplier = isPerPerson ? safePersons : 1;
+
+  let selectedFoodPlan = null;
+  let foodAmount = 0;
+  if (stay.foodIncluded && Array.isArray(stay.foodPlans) && stay.foodPlans.length > 0) {
+    const requestedTimes = String(body.foodPlan?.times || '').trim().toLowerCase();
+    const matchedPlan =
+      (requestedTimes
+        ? stay.foodPlans.find(
+            (fp) => String(fp?.times || '').trim().toLowerCase() === requestedTimes && Number(fp?.price) > 0
+          )
+        : null) || stay.foodPlans.find((fp) => Number(fp?.price) > 0);
+    if (matchedPlan) {
+      const foodUnitPrice = Number(matchedPlan.price) || 0;
+      selectedFoodPlan = { times: matchedPlan.times, price: foodUnitPrice };
+      foodAmount = foodUnitPrice * (isMonthly ? unitCount : 1) * safePersons;
+    }
+  }
+
+  // Optional multi-room / mixed-rate items
+  let roomNights = null;
+  if (Array.isArray(body.rooms) && body.rooms.length > 0) {
+    const nightDates = Array.isArray(timings.cleanDates) && timings.cleanDates.length > 0 ? timings.cleanDates : [];
+    roomNights = [];
+    for (const rItem of body.rooms) {
+      const rNum = String(rItem?.roomNumber || roomNumber).trim();
+      const rm = (stay.rooms || []).find((r) => String(r.roomNumber).trim() === rNum);
+      const rmRateMatch = (stay.roomRates || []).find(
+        (r) => String(r?.type || '').trim().toLowerCase() === String(rm?.type || '').trim().toLowerCase()
+      );
+      const rmPrice = parseRupeeValue(rm?.price || rmRateMatch?.price || stay.price || 0);
+      const rmPerPerson = isPerPersonPricing(stay, rm || rmRateMatch) ? safePersons : 1;
+      for (let nIdx = 0; nIdx < unitCount; nIdx += 1) {
+        roomNights.push({
+          roomNumber: rNum,
+          roomType: rm?.type || rItem?.roomType || 'Standard',
+          nightDate: nightDates[nIdx] || '',
+          rentRupees: rmPrice * rmPerPerson,
+        });
+      }
+    }
+  } else if (!isMonthly) {
+    const nightDates = Array.isArray(timings.cleanDates) && timings.cleanDates.length > 0 ? timings.cleanDates : [];
+    roomNights = Array.from({ length: unitCount }, (_, idx) => ({
+      roomNumber: String(roomNumber).trim(),
+      roomType: targetRoom?.type || 'Standard',
+      nightDate: nightDates[idx] || '',
+      rentRupees: roomBaseRate * effectiveMultiplier,
+    }));
+  }
+
+  const quote = calculateStayGstQuote({
+    stay,
+    roomNights,
+    unitRentRupees: roomBaseRate * effectiveMultiplier,
+    roomsCount: Array.isArray(body.rooms) && body.rooms.length > 0 ? body.rooms.length : 1,
+    nightsCount: unitCount,
+    foodAmountRupees: foodAmount,
+    isMonthly,
+    checkInDate: timings.startDate,
+    platformGstPolicy,
+  });
+
+  return {
+    targetRoom,
+    rateMatch,
+    rateUnit,
+    timings,
+    isMonthly,
+    unitCount,
+    safePersons,
+    roomBaseRate,
+    baseAmount: quote.roomSubtotal,
+    selectedFoodPlan,
+    foodAmount: quote.foodAmount,
+    taxes: quote.totalGst,
+    serverTotal: quote.finalAmountPayable,
+    quote,
+  };
+}
+
+// @desc    Get authoritative server-calculated price & GST quote before booking confirmation
+// @route   POST /api/bookings/quote
+// @access  Public / Optional Auth
+export const getBookingQuote = async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    if (!body.stayId || !mongoose.Types.ObjectId.isValid(body.stayId)) {
+      return res.status(400).json({ success: false, message: 'Valid stayId is required.' });
+    }
+
+    const [stay, settingsDoc] = await Promise.all([
+      Stay.findById(body.stayId).lean(),
+      PlatformPaymentSettings.findOne({ key: 'platform' }).select('gstPolicy').lean(),
+    ]);
+
+    if (!stay) {
+      return res.status(404).json({ success: false, message: 'Stay property not found.' });
+    }
+
+    const roomNumber = String(body.roomNumber || stay.rooms?.[0]?.roomNumber || '').trim();
+    if (!roomNumber) {
+      return res.status(400).json({ success: false, message: 'roomNumber is required.' });
+    }
+
+    const computed = await computeAuthoritativeBookingQuote({
+      stay,
+      roomNumber,
+      body,
+      platformGstPolicy: settingsDoc?.gstPolicy || null,
+    });
+
+    return res.json({
+      success: true,
+      quote: computed.quote,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 // @desc    Create a new online booking
 // @route   POST /api/bookings
 // @access  Private / User
@@ -585,39 +730,46 @@ export const createBooking = async (req, res, next) => {
     const paymentMethodRaw = String(body.paymentMethod || 'UPI').toUpperCase();
     const isPayOnArrival = paymentMethodRaw === 'PAY_ON_ARRIVAL' || paymentMethodRaw === 'OFFLINE' || paymentMethodRaw === 'CASH';
 
-    // Exact Server-side Price Calculation from Trusted Database Stay Records
-    const isMonthly = rateUnit.includes('month');
-    const unitCount = isMonthly ? (timings.durationMonths || 1) : (timings.durationDays || 1);
-    const rawPrice = targetRoom?.price || rateMatch?.price || stay.price || 0;
-    const roomBaseRate = typeof rawPrice === 'number' ? rawPrice : Number(String(rawPrice).replace(/[^0-9]/g, '')) || 0;
+    // Exact Server-side Price & GST Calculation from Trusted Database Stay Records
+    const settingsDoc = await PlatformPaymentSettings.findOne({ key: 'platform' }).select('gstPolicy').lean();
+    const computedQuote = await computeAuthoritativeBookingQuote({
+      stay,
+      roomNumber,
+      body,
+      platformGstPolicy: settingsDoc?.gstPolicy || null,
+    });
+    const {
+      quote,
+      isMonthly,
+      unitCount,
+      roomBaseRate,
+      baseAmount,
+      selectedFoodPlan,
+      foodAmount,
+      taxes,
+      serverTotal,
+    } = computedQuote;
 
-    const isPerPerson = isPerPersonPricing(stay, targetRoom || rateMatch);
-    const effectiveMultiplier = isPerPerson ? safePersons : 1;
-    const baseAmount = roomBaseRate * unitCount * effectiveMultiplier;
-
-    let selectedFoodPlan = null;
-    let foodAmount = 0;
-    if (stay.foodIncluded && Array.isArray(stay.foodPlans) && stay.foodPlans.length > 0) {
-      const requestedTimes = String(body.foodPlan?.times || '').trim().toLowerCase();
-      const matchedPlan =
-        (requestedTimes
-          ? stay.foodPlans.find(
-              (fp) => String(fp?.times || '').trim().toLowerCase() === requestedTimes && Number(fp?.price) > 0
-            )
-          : null) || stay.foodPlans.find((fp) => Number(fp?.price) > 0);
-      if (matchedPlan) {
-        const foodUnitPrice = Number(matchedPlan.price) || 0;
-        selectedFoodPlan = { times: matchedPlan.times, price: foodUnitPrice };
-        foodAmount = foodUnitPrice * (isMonthly ? unitCount : 1) * safePersons;
-      }
+    // If client submitted a quote snapshot and prices/taxes changed before confirmation, refresh quote instead of charging stale price
+    const hasClientQuoteTotal =
+      body.clientQuoteTotal !== undefined &&
+      body.clientQuoteTotal !== null &&
+      body.clientQuoteTotal !== '' &&
+      Number.isFinite(Number(body.clientQuoteTotal));
+    if (
+      (hasClientQuoteTotal && Math.round(Number(body.clientQuoteTotal) * 100) !== quote.paise.finalAmountPayable) ||
+      (body.clientQuoteHash && String(body.clientQuoteHash).trim() !== quote.quoteHash)
+    ) {
+      return res.status(409).json({
+        success: false,
+        code: 'PRICE_QUOTE_CHANGED',
+        message: 'Room rent or tax quote changed. Please review the updated total before confirming.',
+        quote,
+      });
     }
-
-    // Security: Always enforce server-computed room + food total instead of trusting client-supplied totalAmount
-    const serverTotal = baseAmount + foodAmount;
 
     const deposit = 0;
     const maintenance = 0;
-    const taxes = 0;
 
     const rawAadharPhoto = String(body.aadharPhoto || body.guestAadharPhoto || '').trim();
     const shouldResolveSavedUserAadhar =
@@ -699,10 +851,29 @@ export const createBooking = async (req, res, next) => {
       foodPlan: selectedFoodPlan || { times: '', price: 0 },
       totalAmount: serverTotal,
       pricingSnapshot: {
+        version: quote.version,
+        ruleSetId: quote.ruleSetId,
+        quoteHash: quote.quoteHash,
         basePrice: roomBaseRate,
         baseAmount,
+        foodAmount,
         rateUnit: isMonthly ? '/month' : '/night',
         unitCount,
+        roomsCount: quote.roomsCount,
+        nightsCount: quote.nightsCount,
+        isTaxable: quote.isTaxable,
+        taxStatus: quote.taxStatus,
+        exemptReason: quote.exemptReason,
+        supplyType: quote.supplyType,
+        placeOfSupplyState: quote.placeOfSupplyState,
+        liabilityParty: quote.liabilityParty,
+        gstRate: quote.gstRate,
+        cgstRate: quote.cgstRate,
+        cgstAmount: quote.cgstAmount,
+        sgstRate: quote.sgstRate,
+        sgstAmount: quote.sgstAmount,
+        igstRate: quote.igstRate,
+        igstAmount: quote.igstAmount,
         taxes,
         maintenance,
         deposit,
@@ -710,6 +881,7 @@ export const createBooking = async (req, res, next) => {
         currency: 'INR',
         recipientUpiId: recipientUpi,
         recipientPayeeName: recipientPayee,
+        lineItems: quote.lineItems,
         snapshotAt: new Date(),
       },
       upiPayment: {

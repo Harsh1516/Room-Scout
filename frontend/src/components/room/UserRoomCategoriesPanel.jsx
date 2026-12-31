@@ -5,6 +5,7 @@ import {
  calculateRoomFreePercentage,
  calculateCategoryFreePercentage,
 } from '../../utils/dateUtils';
+import { getGstInclusivePerNightDisplayPrice } from '../../utils/gstQuote';
 
 /**
  * UserCategoryRoomCarousel
@@ -591,6 +592,10 @@ export function UserRoomCategoriesPanel({
  const isMonthly = isMonthlyRateUnit(rate?.rateUnit);
  const rowKey = rate._id || rate.id || `rate_${index}_${rate.type || ''}`;
  const rawPrice = String(rate.price || '').replace(/[^0-9]/g, '');
+ const displayPrice = rawPrice
+   ? getGstInclusivePerNightDisplayPrice(stay, Number(rawPrice), !isMonthly)
+   : 0;
+ const formattedDisplayPrice = displayPrice ? Number(displayPrice).toLocaleString('en-IN') : '';
  const stats = categoryStatsMap[index] || { totalCount: 0, availableCount: 0, rooms: [] };
  const matchingRooms = stats.rooms || [];
 
@@ -611,7 +616,7 @@ export function UserRoomCategoriesPanel({
         <div className="flex items-center justify-between w-full">
           {rate.price ? (
             <span className="text-[20px] sm:text-[22px] font-semibold text-blue-200 leading-none">
-              ₹{rawPrice}{rate.rateUnit || '/night'}
+              ₹{formattedDisplayPrice}{rate.rateUnit || '/night'}
             </span>
           ) : <div />}
 

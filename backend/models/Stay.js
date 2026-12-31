@@ -135,6 +135,25 @@ const staySchema = new mongoose.Schema(
       type: String,
       default: '/month',
     },
+    gstConfig: {
+      enabled: { type: Boolean, default: true },
+      isExempt: { type: Boolean, default: false },
+      exemptReason: { type: String, trim: true, default: '' },
+      gstin: { type: String, trim: true, uppercase: true, default: '' },
+      supplierState: { type: String, trim: true, default: '' },
+      supplyType: {
+        type: String,
+        enum: ['AUTO', 'INTRA_STATE', 'INTER_STATE'],
+        default: 'AUTO',
+      },
+      liabilityParty: {
+        type: String,
+        enum: ['HOST', 'PLATFORM_ECO', 'PENDING_CA_CONFIRMATION', 'EXEMPT', 'UNCONFIGURED'],
+        default: 'PENDING_CA_CONFIRMATION',
+      },
+      effectiveFrom: { type: Date, default: null },
+      ruleSetId: { type: String, trim: true, default: 'IN_ACCOMMODATION_GST_2026_V1' },
+    },
     rating: {
       type: Number,
       default: 0,

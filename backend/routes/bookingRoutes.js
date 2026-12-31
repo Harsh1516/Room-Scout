@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   createBooking,
+  getBookingQuote,
   createOfflineBooking,
   uploadAadharPhoto,
   getBookingAadharPhoto,
@@ -34,6 +35,7 @@ import {
 
 const router = express.Router();
 
+router.post('/quote', optionalProtect, getBookingQuote);
 router.post('/', bookingLimiter, optionalProtect, validate(createBookingSchema), createBooking);
 router.post('/offline', bookingLimiter, protect, requireHost, validate(createOfflineBookingSchema), createOfflineBooking);
 router.post('/aadhar-photo', bookingLimiter, protect, validate(uploadAadharPhotoSchema), uploadAadharPhoto);

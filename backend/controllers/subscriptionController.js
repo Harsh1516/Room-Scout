@@ -495,7 +495,7 @@ export async function getHostSubscriptionStatus(req, res, next) {
 
     let nightlyBillingPayload = null;
     if (isNightlyBilling) {
-      const configuredRate = await getConfiguredNightlyRate();
+      const configuredCommissionPct = await getConfiguredNightlyRate();
       const currentMonthKey = getBillingMonthKey(now);
       const [bills, paymentHistory] = await Promise.all([
         HostNightlyBilling.find({ hostId: host._id })
@@ -507,20 +507,24 @@ export async function getHostSubscriptionStatus(req, res, next) {
           .limit(50)
           .lean(),
       ]);
-      const currentBill =
-        bills.find((b) => b.monthKey === currentMonthKey) || {
-          monthKey: currentMonthKey,
-          ratePerNight: configuredRate,
-          totalBookedNights: 0,
-          totalAmountDue: 0,
-          status: 'OPEN',
-          entries: [],
-        };
+      const existingCurrent = bills.find((b) => b.monthKey === currentMonthKey);
+      const currentBill = existingCurrent
+        ? { ...existingCurrent, commissionPercent: configuredCommissionPct }
+        : {
+            monthKey: currentMonthKey,
+            commissionPercent: configuredCommissionPct,
+            ratePerNight: configuredCommissionPct,
+            totalBookedNights: 0,
+            totalAmountDue: 0,
+            status: 'OPEN',
+            entries: [],
+          };
       const unpaidBills = bills.filter(
         (b) => b.monthKey < currentMonthKey && Number(b.totalAmountDue || 0) > 0
       );
       nightlyBillingPayload = {
-        ratePerNight: configuredRate,
+        commissionPercent: configuredCommissionPct,
+        ratePerNight: configuredCommissionPct,
         currentMonthKey,
         currentBill,
         unpaidBills,
@@ -1782,6 +1786,7 @@ export const submitNightlyBillPayment = async (req, res, next) => {
       monthKey: bill.monthKey,
       nightsCount: bill.pendingNights,
       ratePerNight: bill.ratePerNight || 50,
+      commissionPercent: bill.commissionPercent ?? 5,
       amount: remainingDue,
       utrNumber: cleanUtr,
       screenshot: uploadedScreenshot || '',

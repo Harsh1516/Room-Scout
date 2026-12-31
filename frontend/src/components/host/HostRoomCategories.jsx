@@ -12,6 +12,7 @@ import {
 import { isRoomOccupiedOnDate } from './roomOccupancyUtils';
 import { HostRoomCategoryViewer } from './HostRoomCategoryViewer';
 import { HostRoomCategoryEditModal } from './HostRoomCategoryEditModal';
+import { calculateClientGstQuote } from '../../utils/gstQuote';
 
 export default function HostRoomCategories({
  roomRates = [],
@@ -207,6 +208,7 @@ export default function HostRoomCategories({
         compact={compact}
         roundedTop={roundedTop}
         isPg={isPg}
+        propertyType={propertyType}
         subTab={subTab}
         getRoomRequestCount={getRoomRequestCount}
         getCategoryRequestTotal={getCategoryRequestTotal}
@@ -227,7 +229,20 @@ export default function HostRoomCategories({
  <div className={`${compact ? 'space-y-2.5' : 'space-y-3.5'} w-full flex flex-col justify-center my-auto`}>
  {categoriesToRender.map(({ rate, originalIndex: index }) => {
 					const rawPrice = String(rate?.price || '').replace(/[^0-9]/g, '');
-					const formattedDisplayPrice = rawPrice ? Number(rawPrice).toLocaleString('en-IN') : '';
+					const rawNum = Number(rawPrice || 0);
+					const isCatPerNight = !isMonthlyRateUnit(rate?.rateUnit);
+					const quote = rawNum > 0
+						? calculateClientGstQuote({
+							stay: { type: propertyType },
+							unitRentRupees: rawNum,
+							roomsCount: 1,
+							nightsCount: 1,
+							isMonthly: !isCatPerNight,
+						})
+						: null;
+					const formattedBasePrice = rawNum > 0 ? rawNum.toLocaleString('en-IN') : '';
+					const formattedDisplayPrice = quote ? Number(quote.finalAmountPayable).toLocaleString('en-IN') : '';
+					const unitLabel = rate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : (rate.rateUnit || '/night');
 					const rowKey = rate._id || `rate_${index}`;
 					const stats = categoryStatsMap[index] || { totalCount: 0, availableCount: 0, occupiedCount: 0 };
 					const matchingRooms = (Array.isArray(rooms) ? rooms : []).filter((r) =>
@@ -281,8 +296,10 @@ export default function HostRoomCategories({
 								<div className="flex items-center justify-between gap-2 w-full pt-0.5">
 									<div className="flex items-center gap-1.5 min-w-0">
 										{rate.price ? (
-											<span className="text-[13px] font-bold text-emerald-700 truncate tracking-tight">
-												₹{formattedDisplayPrice} {rate.rateUnit === '/month' ? (isPg ? '/person/month' : '/month') : (rate.rateUnit || '/night')}
+											<span className="text-[13px] font-bold text-emerald-700 leading-snug tracking-tight">
+												{quote?.isTaxable && quote.gstRate > 0
+													? `₹${formattedBasePrice} + Tax (${quote.gstRate}%) = ₹${formattedDisplayPrice} ${unitLabel}`
+													: `₹${formattedBasePrice} ${unitLabel}`}
 											</span>
 										) : (
 											<span className="text-[12px] font-medium text-slate-400 italic">

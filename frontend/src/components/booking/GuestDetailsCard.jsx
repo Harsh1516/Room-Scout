@@ -9,6 +9,8 @@ import { AadharPhotoLightbox } from '../common/AadharPhotoModal';
 import { GuestStatusBanners } from './GuestStatusBanners';
 import { GuestAadharField } from './GuestAadharField';
 import { GuestPayableCard } from './GuestPayableCard';
+import { PriceBreakdownModal } from './PriceBreakdownModal';
+import { bookingsAPI } from '../../services/api';
 
 function CloudTipBubble({ children }) {
   return (
@@ -151,6 +153,8 @@ export function GuestDetailsCard({
   const paidInputId = useId();
 
   const [previewPhotoUrl, setPreviewPhotoUrl] = useState('');
+  const [serverQuote, setServerQuote] = useState(null);
+  const [isPriceBreakdownOpen, setIsPriceBreakdownOpen] = useState(false);
 
   const allDays = upcomingDays.length > 0 ? upcomingDays : upcomingWeek;
   const sortedSelected = useMemo(
@@ -209,6 +213,82 @@ export function GuestDetailsCard({
   ]);
 
   const isPendingBooking = !isHost && Boolean(computedReservationDetails?.isPending);
+
+  // Fetch authoritative server-side GST quote when customer selects dates/months
+  useEffect(() => {
+    if (isHost || isPendingBooking || !stay?._id || !selectedRoom?.roomNumber) {
+      setServerQuote(null);
+      return;
+    }
+    const count = isMonthly ? sortedSelectedMonths.length : sortedSelected.length;
+    if (count === 0) {
+      setServerQuote(null);
+      return;
+    }
+
+    let checkInISO = '';
+    let checkOutISO = '';
+    let bookedDates = [];
+    let bookedMonths = [];
+
+    if (isMonthly && upcomingMonths.length > 0) {
+      const firstM = upcomingMonths[sortedSelectedMonths[0]];
+      const lastM = upcomingMonths[sortedSelectedMonths[sortedSelectedMonths.length - 1]];
+      if (!firstM || !lastM) return;
+      const [sY, sM] = firstM.monthKey.split('-').map(Number);
+      const [eY, eM] = lastM.monthKey.split('-').map(Number);
+      checkInISO = new Date(Date.UTC(sY, sM - 1, 1, 0, 0, 0)).toISOString();
+      checkOutISO = new Date(Date.UTC(eY, eM, 0, 23, 59, 59)).toISOString();
+      bookedMonths = sortedSelectedMonths.map((idx) => upcomingMonths[idx]?.monthKey).filter(Boolean);
+    } else if (!isMonthly && allDays.length > 0) {
+      const firstS = allDays[sortedSelected[0]];
+      const lastS = allDays[sortedSelected[sortedSelected.length - 1]];
+      if (!firstS || !lastS) return;
+      checkInISO = `${firstS.fullISO}T00:00:00.000Z`;
+      const [eY, eM, eD] = lastS.fullISO.split('-').map(Number);
+      checkOutISO = new Date(Date.UTC(eY, eM - 1, eD + 1, 0, 0, 0)).toISOString();
+      bookedDates = sortedSelected.map((idx) => allDays[idx]?.fullISO).filter(Boolean);
+    }
+
+    if (!checkInISO || !checkOutISO) return;
+
+    let cancelled = false;
+    bookingsAPI
+      .getQuote({
+        stayId: stay._id,
+        roomNumber: selectedRoom.roomNumber,
+        checkIn: checkInISO,
+        checkOut: checkOutISO,
+        bookedDates,
+        bookedMonths,
+        personCount,
+        foodPlan: effectiveFoodPlanForCalc,
+      })
+      .then((res) => {
+        if (!cancelled && res?.success && res?.quote) {
+          setServerQuote(res.quote);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setServerQuote(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isHost,
+    isPendingBooking,
+    stay?._id,
+    selectedRoom?.roomNumber,
+    isMonthly,
+    sortedSelected,
+    sortedSelectedMonths,
+    upcomingMonths,
+    allDays,
+    personCount,
+    effectiveFoodPlanForCalc,
+  ]);
 
   useEffect(() => {
     if (!isHost && isOpen && !isPendingBooking && !guestAadharPhoto && user?.aadharPhoto) {
@@ -314,19 +394,44 @@ export function GuestDetailsCard({
     if (!isPersonLocked) setPersonCount?.(1);
   };
 
+  const activeGstQuote = useMemo(() => {
+    if (isPendingBooking && pendingBooking?.pricingSnapshot) {
+      const snap = pendingBooking.pricingSnapshot;
+      return {
+        isMonthly: String(snap.rateUnit || '').includes('month'),
+        isTaxable: Boolean(snap.isTaxable || Number(snap.taxes) > 0),
+        supplyType: snap.supplyType || 'INTRA_STATE',
+        roomsCount: snap.roomsCount || 1,
+        nightsCount: snap.nightsCount || snap.unitCount || 1,
+        roomRentPerNight: snap.basePrice || computedReservationDetails?.unitPrice || 0,
+        roomSubtotal: snap.baseAmount || snap.totalAmount || 0,
+        foodAmount: snap.foodAmount || 0,
+        gstRate: snap.gstRate || 0,
+        cgstRate: snap.cgstRate || 0,
+        cgstAmount: snap.cgstAmount || 0,
+        sgstRate: snap.sgstRate || 0,
+        sgstAmount: snap.sgstAmount || 0,
+        igstRate: snap.igstRate || 0,
+        igstAmount: snap.igstAmount || 0,
+        totalGst: snap.taxes || 0,
+        finalAmountPayable: snap.totalAmount || pendingBooking.totalAmount || 0,
+        quoteHash: snap.quoteHash || '',
+      };
+    }
+    return serverQuote || computedReservationDetails?.gstQuote || null;
+  }, [isPendingBooking, pendingBooking, serverQuote, computedReservationDetails]);
+
   const canEditPaidAmount = isHost && !isUserRequestSelection && typeof setPaidAmount === 'function';
   const amountCardTitle = isHost
     ? isUserRequestSelection
       ? 'Total Payable'
       : 'Total Amount'
-    : isPendingBooking
-    ? 'Total Amount'
-    : 'Total Payable';
+    : 'Total Amount';
   const rawDisplayAmount = isHost
     ? paidAmount !== '' && paidAmount !== undefined && paidAmount !== null
       ? Number(String(paidAmount).replace(/\D/g, '')) || 0
       : computedReservationDetails?.totalPrice || 0
-    : computedReservationDetails?.totalPrice || 0;
+    : activeGstQuote?.finalAmountPayable ?? computedReservationDetails?.totalPrice ?? 0;
 
   const primaryBtnDisabled = isHost
     ? !isPropertyApproved || !isRoomSavedToDb || isBusySubmitting || selectedCount === 0 || isExpiredRequest
@@ -601,6 +706,11 @@ export function GuestDetailsCard({
               paidAmount={paidAmount}
               onPaidAmountChange={setPaidAmount}
               displayAmount={rawDisplayAmount}
+              onOpenPriceBreakdown={
+                !isHost && activeGstQuote && (selectedCount > 0 || isPendingBooking)
+                  ? () => setIsPriceBreakdownOpen(true)
+                  : null
+              }
             />
           </fieldset>
 
@@ -611,7 +721,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-rose-500 hover:bg-rose-600 text-white border-rose-600/20 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.4)]"
+                    className="min-h-[44px] px-4 text-[14px] font-semibold active:scale-95 transition-all cursor-pointer bg-transparent border-0 shadow-none text-rose-600 hover:text-rose-700 underline underline-offset-4"
                   >
                     Close
                   </button>
@@ -641,7 +751,7 @@ export function GuestDetailsCard({
                   <button
                     type="button"
                     onClick={isModal ? onClose : handleClearEditableFields}
-                    className="min-h-[44px] px-6 rounded-full text-[14px] font-semibold active:scale-95 transition-all cursor-pointer border bg-rose-500 hover:bg-rose-600 text-white border-rose-600/20 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.4)]"
+                    className="min-h-[44px] px-4 text-[14px] font-semibold active:scale-95 transition-all cursor-pointer bg-transparent border-0 shadow-none text-rose-600 hover:text-rose-700 underline underline-offset-4"
                   >
                     {isModal ? 'Close' : 'Clear'}
                   </button>
@@ -652,7 +762,7 @@ export function GuestDetailsCard({
                   disabled={primaryBtnDisabled}
                   className={`w-auto shrink-0 min-h-[44px] px-7 rounded-full font-semibold text-[14px] shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     !primaryBtnDisabled || isBusySubmitting
-                      ? 'bg-[#0f766e] hover:bg-emerald-500 text-white shadow-emerald-700/25'
+                      ? 'bg-[#111318] hover:bg-black text-white shadow-slate-900/25'
                       : 'bg-slate-200 text-slate-400 border border-slate-300/40 cursor-not-allowed'
                   }`}
                 >
@@ -675,6 +785,12 @@ export function GuestDetailsCard({
         errorMessage=""
         onClose={() => setPreviewPhotoUrl('')}
         useTopLayer={isModal}
+      />
+
+      <PriceBreakdownModal
+        isOpen={isPriceBreakdownOpen}
+        onClose={() => setIsPriceBreakdownOpen(false)}
+        quote={activeGstQuote}
       />
     </section>
   );

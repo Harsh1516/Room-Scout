@@ -7,18 +7,48 @@ import { emitToHost, emitToGlobal } from './socketService.js';
 import { invalidateStayCache } from '../utils/stayCache.js';
 
 export const NIGHTLY_RATE_INR = 50;
+export const DEFAULT_NIGHTLY_COMMISSION_PERCENT = 5;
 const NIGHTLY_BILLING_TYPES = new Set(['hotel', 'homestay']);
 
-export async function getConfiguredNightlyRate() {
+export async function getConfiguredCommissionPercent() {
   try {
     const settings = await PlatformPaymentSettings.findOne({ key: 'platform' })
-      .select('nightlyBillingRate')
+      .select('nightlyCommissionPercent')
       .lean();
-    const rate = Number(settings?.nightlyBillingRate);
-    return Number.isFinite(rate) && rate >= 0 ? rate : NIGHTLY_RATE_INR;
+    const pct = Number(settings?.nightlyCommissionPercent);
+    return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : DEFAULT_NIGHTLY_COMMISSION_PERCENT;
   } catch {
-    return NIGHTLY_RATE_INR;
+    return DEFAULT_NIGHTLY_COMMISSION_PERCENT;
   }
+}
+
+export async function getConfiguredNightlyRate() {
+  return getConfiguredCommissionPercent();
+}
+
+export function resolveBookingCommissionableAmount(booking) {
+  if (!booking) return 0;
+  const snap = booking.pricingSnapshot;
+  if (snap && Number(snap.baseAmount) > 0) {
+    return Math.max(0, Number(snap.baseAmount) + Number(snap.foodAmount || 0));
+  }
+  const total = Number(booking.totalAmount || 0);
+  const taxes = Number(snap?.taxes || 0);
+  return Math.max(0, Math.round((total - taxes) * 100) / 100);
+}
+
+export function computeBookingCommissionAmount(booking, commissionPercent = DEFAULT_NIGHTLY_COMMISSION_PERCENT) {
+  const pct = Number.isFinite(Number(commissionPercent))
+    ? Math.max(0, Math.min(100, Number(commissionPercent)))
+    : DEFAULT_NIGHTLY_COMMISSION_PERCENT;
+  const bookingAmount = resolveBookingCommissionableAmount(booking);
+  const bookingPaise = Math.round(bookingAmount * 100);
+  const commissionPaise = Math.round((bookingPaise * pct) / 100);
+  return {
+    bookingAmount: bookingPaise / 100,
+    commissionPercent: pct,
+    amount: commissionPaise / 100,
+  };
 }
 
 export function isNightlyBillingPropertyType(type) {
@@ -67,8 +97,8 @@ export function computeBookingNights(booking) {
 }
 
 /**
- * Records +N nights (N * ₹50) into the host's monthly HostNightlyBilling ledger
- * when an online Hotel/HomeStay booking is approved/confirmed.
+ * Records +N nights and x% commission on the booking amount into the host's monthly
+ * HostNightlyBilling ledger when an online Hotel/HomeStay booking is approved/confirmed.
  * Idempotent: uses Booking.nightlyBilled atomic flag so a booking is never double-counted.
  */
 export async function recordOnlineBookingNightlyBilling(booking, stayDoc = null) {
@@ -85,8 +115,11 @@ export async function recordOnlineBookingNightlyBilling(booking, stayDoc = null)
     if (!stay || !isNightlyBillingPropertyType(stay.type)) return null;
 
     const nights = computeBookingNights(booking);
-    const ratePerNight = await getConfiguredNightlyRate();
-    const amount = nights * ratePerNight;
+    const configuredPct = await getConfiguredCommissionPercent();
+    const { bookingAmount, commissionPercent, amount } = computeBookingCommissionAmount(
+      booking,
+      configuredPct
+    );
 
     // Atomic guard so concurrent or repeated approvals never double-bill the same booking
     const lockedBooking = await Booking.findOneAndUpdate(
@@ -113,8 +146,10 @@ export async function recordOnlineBookingNightlyBilling(booking, stayDoc = null)
           hostName: host?.name || '',
           hostEmail: host?.email || '',
           monthKey,
-          ratePerNight,
           status: 'OPEN',
+        },
+        $set: {
+          commissionPercent,
         },
         $inc: {
           totalBookedNights: nights,
@@ -128,6 +163,8 @@ export async function recordOnlineBookingNightlyBilling(booking, stayDoc = null)
             roomNumber: booking.roomNumber || '',
             roomType: booking.roomType || '',
             nightsCount: nights,
+            bookingAmount,
+            commissionPercent,
             amount,
             recordedAt: new Date(),
           },
@@ -144,6 +181,7 @@ export async function recordOnlineBookingNightlyBilling(booking, stayDoc = null)
 
     emitToHost(hostId, 'billing:updated', {
       monthKey,
+      commissionPercent,
       totalBookedNights: updatedBill.totalBookedNights,
       totalAmountDue: updatedBill.totalAmountDue,
       amountPaid: updatedBill.amountPaid || 0,
@@ -223,10 +261,11 @@ export async function syncNightlyBillingHostActiveState(host, stay, now = new Da
     stay.isPublished !== true;
 
   if (needsActivation) {
+    const configuredPct = await getConfiguredCommissionPercent();
     const subFields = {
       'subscription.status': 'ACTIVE',
       'subscription.planCode': 'nightly_billing',
-      'subscription.planLabel': `Pay Per Night (₹${NIGHTLY_RATE_INR}/night)`,
+      'subscription.planLabel': `Booking Commission (${configuredPct}%/booking)`,
       'subscription.durationMonths': 1,
       'subscription.amountPaid': 0,
       'subscription.expiresAt': graceExpiry,

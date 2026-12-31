@@ -491,6 +491,12 @@ export const bookingsAPI = {
  body: JSON.stringify(bookingData),
  }),
 
+ getQuote: (quoteData) =>
+ request('/bookings/quote', {
+ method: 'POST',
+ body: JSON.stringify(quoteData),
+ }),
+
  createOfflineBooking: (bookingData) =>
  request('/bookings/offline', {
  method: 'POST',

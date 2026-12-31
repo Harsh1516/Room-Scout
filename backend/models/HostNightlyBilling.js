@@ -12,6 +12,8 @@ const nightlyBookingEntrySchema = new mongoose.Schema(
     roomNumber: { type: String, default: '' },
     roomType: { type: String, default: '' },
     nightsCount: { type: Number, required: true, min: 1 },
+    bookingAmount: { type: Number, default: 0, min: 0 },
+    commissionPercent: { type: Number, default: 5, min: 0, max: 100 },
     amount: { type: Number, required: true, min: 0 },
     recordedAt: { type: Date, default: Date.now },
   },
@@ -45,6 +47,12 @@ const hostNightlyBillingSchema = new mongoose.Schema(
       type: Number,
       default: 50,
       min: 0,
+    },
+    commissionPercent: {
+      type: Number,
+      default: 5,
+      min: 0,
+      max: 100,
     },
     totalBookedNights: {
       type: Number,

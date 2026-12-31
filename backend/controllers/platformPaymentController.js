@@ -26,6 +26,7 @@ export async function getPlatformPaymentSettings(req, res, next) {
       settings = await PlatformPaymentSettings.create({
         key: 'platform',
         nightlyBillingRate: 50,
+        nightlyCommissionPercent: 5,
         plans: DEFAULT_PLANS,
         propertyPricing: DEFAULT_PROPERTY_PRICING,
         discounts: DEFAULT_DISCOUNTS,
@@ -36,6 +37,11 @@ export async function getPlatformPaymentSettings(req, res, next) {
       settings.nightlyBillingRate !== undefined && settings.nightlyBillingRate !== null
         ? settings.nightlyBillingRate
         : 50
+    );
+    settings.nightlyCommissionPercent = Number(
+      settings.nightlyCommissionPercent !== undefined && settings.nightlyCommissionPercent !== null
+        ? settings.nightlyCommissionPercent
+        : 5
     );
     if (!settings.propertyPricing) {
       settings.propertyPricing = DEFAULT_PROPERTY_PRICING;
@@ -85,6 +91,7 @@ export async function updatePlatformPaymentSettings(req, res, next) {
       qrCodeUrl,
       paymentInstructions,
       nightlyBillingRate,
+      nightlyCommissionPercent,
       plans,
       propertyPricing,
       discounts,
@@ -95,6 +102,17 @@ export async function updatePlatformPaymentSettings(req, res, next) {
       Number.isFinite(Number(nightlyBillingRate)) && nightlyBillingRate !== '' && nightlyBillingRate !== null
         ? Number(nightlyBillingRate)
         : 50
+    );
+    const cleanNightlyCommissionPercent = Math.max(
+      0,
+      Math.min(
+        100,
+        Number.isFinite(Number(nightlyCommissionPercent)) &&
+          nightlyCommissionPercent !== '' &&
+          nightlyCommissionPercent !== null
+          ? Number(nightlyCommissionPercent)
+          : 5
+      )
     );
 
     const cleanPropertyPricing = {
@@ -168,6 +186,7 @@ export async function updatePlatformPaymentSettings(req, res, next) {
           qrCodeUrl: String(qrCodeUrl || '').trim(),
           paymentInstructions: String(paymentInstructions || '').trim(),
           nightlyBillingRate: cleanNightlyBillingRate,
+          nightlyCommissionPercent: cleanNightlyCommissionPercent,
           propertyPricing: cleanPropertyPricing,
           discounts: cleanDiscounts,
           plans: finalPlans,

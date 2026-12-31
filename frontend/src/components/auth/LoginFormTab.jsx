@@ -55,7 +55,13 @@ export function LoginFormTab({
     >
         {/* Header */}
         <header className="text-center pt-2 pb-4">
-          <h1 className="text-[30px] font-bold tracking-tight text-[#1f1b16] leading-none">
+          <h1 className={`text-[30px] font-bold tracking-tight leading-none ${
+            !isOtpMode && !isForgotMode
+              ? accountType === 'host'
+                ? 'text-purple-600'
+                : 'text-emerald-700'
+              : 'text-[#1f1b16]'
+          }`}>
             {isOtpMode
               ? 'Security Code'
               : isForgotMode
@@ -123,9 +129,13 @@ export function LoginFormTab({
         ) : (
           <form onSubmit={(e) => handleSubmit(e, false)} noValidate className="space-y-3">
             {/* Email Input Field */}
-            <div className="flex items-center bg-[#f7f4ee]/80 border border-slate-200/90 py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-200/60">
+            <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
+              accountType === 'host'
+                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
+            }`}>
               <svg
-                className="w-4 h-4 text-slate-400 mr-2.5 shrink-0"
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -152,9 +162,13 @@ export function LoginFormTab({
             </div>
 
             {/* Password Input Field */}
-            <div className="flex items-center bg-[#f7f4ee]/80 border border-slate-200/90 py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-200/60">
+            <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
+              accountType === 'host'
+                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
+            }`}>
               <svg
-                className="w-4 h-4 text-slate-400 mr-2.5 shrink-0"
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -225,7 +239,9 @@ export function LoginFormTab({
                   checked={rememberDevice}
                   onChange={(e) => setRememberDevice(e.target.checked)}
                   tabIndex={isRegisterMode ? -1 : 0}
-                  className="w-4.5 h-4.5 rounded border-slate-300 text-[#059669] focus:ring-0 cursor-pointer accent-[#059669]"
+                  className={`w-4.5 h-4.5 rounded border-slate-300 focus:ring-0 cursor-pointer ${
+                    accountType === 'host' ? 'text-purple-500 accent-purple-500' : 'text-[#059669] accent-[#059669]'
+                  }`}
                 />
                 <span>Remember device</span>
               </label>
@@ -238,7 +254,11 @@ export function LoginFormTab({
                   setSuccessMessage('');
                 }}
                 tabIndex={isRegisterMode ? -1 : 0}
-                className="text-[#047857] hover:text-emerald-700 font-semibold transition-colors cursor-pointer text-[13.5px] sm:text-sm"
+                className={`font-semibold transition-colors cursor-pointer text-[13.5px] sm:text-sm ${
+                  accountType === 'host'
+                    ? 'text-purple-600 hover:text-purple-700'
+                    : 'text-[#047857] hover:text-emerald-700'
+                }`}
               >
                 Forgot password?
               </button>
@@ -250,7 +270,11 @@ export function LoginFormTab({
                 type="submit"
                 disabled={isSubmitting}
                 tabIndex={isRegisterMode ? -1 : 0}
-                className="w-[280px] h-[40px] min-h-[40px] bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white font-semibold text-[15px] flex items-center justify-center space-x-2 shadow-md shadow-emerald-700/20 transition-all duration-200 rounded-full cursor-pointer disabled:opacity-50"
+                className={`w-[280px] h-[40px] min-h-[40px] active:scale-[0.98] text-white font-semibold text-[15px] flex items-center justify-center space-x-2 shadow-md transition-all duration-200 rounded-full cursor-pointer disabled:opacity-50 ${
+                  accountType === 'host'
+                    ? 'bg-purple-500 hover:bg-purple-600 shadow-purple-500/25'
+                    : 'bg-[#059669] hover:bg-[#047857] shadow-emerald-700/20'
+                }`}
               >
                 {isSubmitting ? (
                   <>
@@ -273,14 +297,13 @@ export function LoginFormTab({
           </form>
         )}
 
+        {/* Bottom Google OAuth + Switch Role Section */}
+        <div className="-mx-5 sm:-mx-7 -mb-5 sm:-mb-7 mt-7 px-5 sm:px-7 pt-0 pb-5 sm:pb-7 bg-slate-100/90 border-t border-slate-200/80 rounded-b-[28px]">
         {/* Divider with Text Pill */}
         {!isOtpMode && GOOGLE_CLIENT_ID && (
           <>
-            <div className="relative my-4 flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200/80" />
-              </div>
-              <span className="relative bg-white px-3 py-0.5 rounded-full border border-slate-100 text-[10px] font-medium text-slate-400 shadow-sm">
+            <div className="relative -top-3 mb-1 flex items-center justify-center">
+              <span className="relative bg-white px-3 py-0.5 rounded-full border border-slate-200/90 text-[10px] font-medium text-slate-500 shadow-2xs">
                 Or continue with
               </span>
             </div>
@@ -291,7 +314,7 @@ export function LoginFormTab({
                 <GoogleLogin
                   onSuccess={handleGoogleSuccess}
                   onError={handleGoogleError}
-                  theme="outline"
+                  theme="filled_black"
                   size="large"
                   width="280"
                   text="signin_with"
@@ -303,7 +326,7 @@ export function LoginFormTab({
         )}
 
         {/* Footnote: Switch between Guest and Host */}
-        <footer className="mt-4 text-center">
+        <footer className={`${!isOtpMode && GOOGLE_CLIENT_ID ? 'mt-4' : ''} text-center`}>
           <p className="text-[13.5px] sm:text-sm text-slate-500 font-medium">
             {accountType === 'host' ? (
               <>
@@ -315,7 +338,7 @@ export function LoginFormTab({
                     setErrorMessage('');
                   }}
                   tabIndex={isRegisterMode ? -1 : 0}
-                  className="text-indigo-600 hover:text-indigo-700 font-bold transition-colors cursor-pointer"
+                  className="text-emerald-600 hover:text-emerald-700 font-bold transition-colors cursor-pointer"
                 >
                   Switch to Guest
                 </button>
@@ -330,7 +353,7 @@ export function LoginFormTab({
                     setErrorMessage('');
                   }}
                   tabIndex={isRegisterMode ? -1 : 0}
-                  className="text-emerald-600 hover:text-emerald-700 font-bold transition-colors cursor-pointer"
+                  className="text-purple-600 hover:text-purple-700 font-bold transition-colors cursor-pointer"
                 >
                   Switch to Host
                 </button>
@@ -338,6 +361,7 @@ export function LoginFormTab({
             )}
           </p>
         </footer>
+        </div>
     </div>
   );
 }

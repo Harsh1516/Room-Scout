@@ -26,6 +26,7 @@ const nightlyBillPaymentSchema = new mongoose.Schema(
     monthKey: { type: String, required: true, index: true },
     nightsCount: { type: Number, default: 0, min: 0 },
     ratePerNight: { type: Number, default: 50, min: 0 },
+    commissionPercent: { type: Number, default: 5, min: 0, max: 100 },
     amount: { type: Number, required: true, min: 0 },
     utrNumber: { type: String, required: true, trim: true },
     screenshot: { type: String, default: '' },

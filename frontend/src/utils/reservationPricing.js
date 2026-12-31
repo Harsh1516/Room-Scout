@@ -1,3 +1,5 @@
+import { calculateClientGstQuote } from './gstQuote';
+
 function formatMonthLabel(monthObj) {
   if (!monthObj) return '';
   return (
@@ -159,7 +161,15 @@ export function computeReservationDetails({
       const roomTotal = unitPrice * count * (isPerPerson ? safePersons : 1);
       const foodUnitPrice = selectedFoodPlan?.times ? parsePriceAmount(selectedFoodPlan.price) : 0;
       const foodTotal = foodUnitPrice > 0 ? foodUnitPrice * count * safePersons : 0;
-      const totalPrice = roomTotal + foodTotal;
+      const gstQuote = calculateClientGstQuote({
+        stay,
+        unitRentRupees: unitPrice * (isPerPerson ? safePersons : 1),
+        roomsCount: 1,
+        nightsCount: count,
+        foodAmountRupees: foodTotal,
+        isMonthly: true,
+      });
+      const totalPrice = gstQuote.finalAmountPayable;
       const personBreakdown = isPerPerson && safePersons > 1 ? ` × ${safePersons} persons` : '';
       const foodBreakdown = foodTotal > 0 ? ` + ₹${foodTotal.toLocaleString('en-IN')} Food (${selectedFoodPlan.times})` : '';
       return {
@@ -173,6 +183,7 @@ export function computeReservationDetails({
         priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} month${count > 1 ? 's' : ''}${personBreakdown}${foodBreakdown}`,
         unitPrice,
         totalPrice,
+        gstQuote,
       };
     }
   }
@@ -191,7 +202,15 @@ export function computeReservationDetails({
       const roomTotal = unitPrice * count * (isPerPerson ? safePersons : 1);
       const foodUnitPrice = selectedFoodPlan?.times ? parsePriceAmount(selectedFoodPlan.price) : 0;
       const foodTotal = foodUnitPrice > 0 ? foodUnitPrice * safePersons : 0;
-      const totalPrice = roomTotal + foodTotal;
+      const gstQuote = calculateClientGstQuote({
+        stay,
+        unitRentRupees: unitPrice * (isPerPerson ? safePersons : 1),
+        roomsCount: 1,
+        nightsCount: count,
+        foodAmountRupees: foodTotal,
+        isMonthly: false,
+      });
+      const totalPrice = gstQuote.finalAmountPayable;
       const personBreakdown = isPerPerson && safePersons > 1 ? ` × ${safePersons} persons` : '';
       const foodBreakdown = foodTotal > 0 ? ` + ₹${foodTotal.toLocaleString('en-IN')} Food (${selectedFoodPlan.times})` : '';
 
@@ -206,6 +225,7 @@ export function computeReservationDetails({
         priceBreakdown: `₹${unitPrice.toLocaleString('en-IN')} × ${count} night${count > 1 ? 's' : ''}${personBreakdown}${foodBreakdown}`,
         unitPrice,
         totalPrice,
+        gstQuote,
       };
     }
   }

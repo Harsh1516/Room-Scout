@@ -43,6 +43,7 @@ const platformPaymentSettingsSchema = new mongoose.Schema(
     qrCodeUrl: { type: String, trim: true, default: '' },
     paymentInstructions: { type: String, trim: true, default: '' },
     nightlyBillingRate: { type: Number, default: 50, min: 0 },
+    nightlyCommissionPercent: { type: Number, default: 5, min: 0, max: 100 },
     propertyPricing: {
       type: propertyPricingSchema,
       default: () => ({
@@ -67,6 +68,22 @@ const platformPaymentSettingsSchema = new mongoose.Schema(
         { code: 'quarterly', label: '3 Months', durationMonths: 3, price: null },
         { code: 'halfYearly', label: '6 Months', durationMonths: 6, price: null },
       ],
+    },
+    gstPolicy: {
+      enabled: { type: Boolean, default: true },
+      supplyType: {
+        type: String,
+        enum: ['AUTO', 'INTRA_STATE', 'INTER_STATE'],
+        default: 'AUTO',
+      },
+      liabilityParty: {
+        type: String,
+        enum: ['HOST', 'PLATFORM_ECO', 'PENDING_CA_CONFIRMATION'],
+        default: 'PENDING_CA_CONFIRMATION',
+      },
+      effectiveFrom: { type: Date, default: null },
+      taxCollectionConfirmed: { type: Boolean, default: false },
+      ruleSetId: { type: String, trim: true, default: 'IN_ACCOMMODATION_GST_2026_V1' },
     },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   },

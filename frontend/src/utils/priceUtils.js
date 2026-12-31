@@ -1,3 +1,5 @@
+import { getGstInclusivePerNightDisplayPrice } from './gstQuote';
+
 // Helper to safely parse any price input (string, number, with/without ₹)
 export function parsePriceNumber(val) {
  if (val === null || val === undefined) return 0;
@@ -41,8 +43,10 @@ export function getStayPricing(stay) {
  String(mainUnit).toLowerCase().includes('day');
 
  if (isPerNight) {
- const rawNight = parsePriceNumber(
- stay.nightPrice || stay.price || (nightRateObj ? nightRateObj.price : 0)
+ const rawNight = getGstInclusivePerNightDisplayPrice(
+ stay,
+ parsePriceNumber(stay.nightPrice || stay.price || (nightRateObj ? nightRateObj.price : 0)),
+ true
  );
  const formattedNight =
  rawNight > 0 ? rawNight.toLocaleString('en-IN') : '0';
@@ -81,8 +85,10 @@ export function getStayPricing(stay) {
  const formattedMonth =
  rawMonth > 0 ? rawMonth.toLocaleString('en-IN') : '0';
 
- const rawNight = parsePriceNumber(
- stay.nightPrice || (nightRateObj ? nightRateObj.price : 0)
+ const rawNight = getGstInclusivePerNightDisplayPrice(
+ stay,
+ parsePriceNumber(stay.nightPrice || (nightRateObj ? nightRateObj.price : 0)),
+ true
  );
  const hasExplicitNight = rawNight > 0;
 
@@ -131,9 +137,10 @@ export function getOtherStayPrices(stay, lowestPriceNum) {
  if (Array.isArray(stay.roomRates) && stay.roomRates.length > 0) {
  for (const r of stay.roomRates) {
  if (!r) continue;
- const num = parsePriceNumber(r.price);
- if (num <= 0) continue;
  const unit = cleanUnit(r.rateUnit);
+ const isPerNight = unit === '/night' || unit === '/day';
+ const num = getGstInclusivePerNightDisplayPrice(stay, parsePriceNumber(r.price), isPerNight);
+ if (num <= 0) continue;
  const key = `${num}-${unit}`;
  if (lowest > 0 && num === lowest && unit === '/month' && !seen.has(key)) {
  seen.add(key);
@@ -154,9 +161,10 @@ export function getOtherStayPrices(stay, lowestPriceNum) {
  if (list.length === 0 && Array.isArray(stay.rooms) && stay.rooms.length > 0) {
  for (const rm of stay.rooms) {
  if (!rm) continue;
- const num = parsePriceNumber(rm.price);
- if (num <= 0) continue;
  const unit = cleanUnit(rm.rateUnit);
+ const isPerNight = unit === '/night' || unit === '/day';
+ const num = getGstInclusivePerNightDisplayPrice(stay, parsePriceNumber(rm.price), isPerNight);
+ if (num <= 0) continue;
  const key = `${num}-${unit}`;
  if (lowest > 0 && num === lowest && unit === '/month' && !seen.has(key)) {
  seen.add(key);
@@ -175,7 +183,7 @@ export function getOtherStayPrices(stay, lowestPriceNum) {
 
  // 3. Check nightPrice
  if (stay.nightPrice) {
- const nightNum = parsePriceNumber(stay.nightPrice);
+ const nightNum = getGstInclusivePerNightDisplayPrice(stay, parsePriceNumber(stay.nightPrice), true);
  if (nightNum > 0 && nightNum !== lowest) {
  const key = `${nightNum}-/night`;
  if (!seen.has(key)) {
