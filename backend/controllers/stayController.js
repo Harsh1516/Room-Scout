@@ -1137,9 +1137,14 @@ export const getPublicStats = async (req, res, next) => {
           isPublished: true,
           isApproved: true,
         };
+        // Verified Stays count includes all admin-approved stays whether live or hidden,
+        // decreasing only when a stay is permanently deleted (or un-approved).
+        const approvedStaysQuery = {
+          isApproved: true,
+        };
 
         const [totalStays, typeBuckets, onlineBookings] = await Promise.all([
-          Stay.countDocuments(liveQuery),
+          Stay.countDocuments(approvedStaysQuery),
           Stay.aggregate([
             { $match: liveQuery },
             { $group: { _id: { $toLower: { $ifNull: ['$type', ''] } }, count: { $sum: 1 } } },

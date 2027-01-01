@@ -183,8 +183,9 @@ export const stripDraftCategoriesFromFormData = (formData) => {
   };
 };
 
-export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) => {
+export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user, options = {}) => {
   if (!formData || typeof formData !== 'object') return;
+  const isDirty = options && options.isDirty !== undefined ? Boolean(options.isDirty) : true;
   try {
     const persistedFormData = stripDraftCategoriesFromFormData(formData);
     const hasAnyContent = Boolean(
@@ -209,7 +210,7 @@ export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) =>
         activeStep > 1
     );
 
-    if (!hasAnyContent) return;
+    if (!hasAnyContent && !isDirty) return;
 
     const email = (user?.email || '').trim().toLowerCase();
     const id = (user?._id || '').toString();
@@ -223,6 +224,7 @@ export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) =>
       formData: persistedFormData,
       activeStep,
       googleMapsUrl,
+      isDirty,
       userEmail: email,
       userId: id,
       updatedAt: Date.now(),
@@ -248,12 +250,16 @@ export const saveDraftToStorage = (formData, activeStep, googleMapsUrl, user) =>
           formData: safeData,
           activeStep,
           googleMapsUrl,
+          isDirty,
           userEmail: email,
           userId: id,
           updatedAt: Date.now(),
         });
         const primaryKey = getDraftStorageKey(user);
         localStorage.setItem(primaryKey, safePayload);
+        if (email) localStorage.setItem(`stayin_upload_draft_${email}`, safePayload);
+        if (id) localStorage.setItem(`stayin_upload_draft_${id}`, safePayload);
+        localStorage.setItem(CANONICAL_DRAFT_KEY, safePayload);
       } catch {
         /* ignore */
       }
@@ -270,9 +276,9 @@ export const clearDraftFromStorage = (user) => {
       localStorage.removeItem(`stayin_upload_draft_${user.email.trim().toLowerCase()}`);
     }
     localStorage.removeItem('stayin_upload_draft_guest');
-    clearImagesFromIndexedDB(user?.email || user?._id || 'guest');
+    return clearImagesFromIndexedDB(user?.email || user?._id || 'guest');
   } catch {
-    /* ignore */
+    return Promise.resolve();
   }
 };
 

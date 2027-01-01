@@ -1,6 +1,5 @@
-import { GoogleLogin } from '@react-oauth/google';
-import { ErrorBoundary } from '../common/ErrorBoundary';
 import { OtpVerificationForm } from './OtpVerificationForm';
+import { GoogleAuthButton } from './GoogleAuthButton';
 
 export function RegisterFormTab({
   tabRef,
@@ -51,7 +50,7 @@ export function RegisterFormTab({
           <h1 className={`text-[30px] font-bold tracking-tight leading-none ${
             !isOtpMode
               ? accountType === 'host'
-                ? 'text-purple-600'
+                ? 'text-blue-800'
                 : 'text-emerald-700'
               : 'text-[#1f1b16]'
           }`}>
@@ -103,11 +102,11 @@ export function RegisterFormTab({
             {/* 1. Full Name */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -135,10 +134,10 @@ export function RegisterFormTab({
             {/* 2. Mobile Number */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
-              <span className={`text-xs font-medium select-none shrink-0 mr-1.5 ${accountType === 'host' ? 'text-purple-600' : 'text-emerald-700'}`}>+91</span>
+              <span className={`text-xs font-medium select-none shrink-0 mr-1.5 ${accountType === 'host' ? 'text-blue-700' : 'text-emerald-700'}`}>+91</span>
               <div className="h-4 w-px bg-slate-300 mr-2 shrink-0" />
               <input
                 type="tel"
@@ -161,11 +160,11 @@ export function RegisterFormTab({
             {/* 3. Email Address */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -193,11 +192,11 @@ export function RegisterFormTab({
             {/* 4. Password */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -263,11 +262,11 @@ export function RegisterFormTab({
             {/* 5. Confirm Password */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -338,7 +337,7 @@ export function RegisterFormTab({
                 tabIndex={!isRegisterMode ? -1 : 0}
                 className={`w-[280px] h-[40px] min-h-[40px] active:scale-[0.98] text-white font-semibold text-[15px] flex items-center justify-center space-x-2 shadow-md transition-all duration-200 rounded-full cursor-pointer disabled:opacity-50 ${
                   accountType === 'host'
-                    ? 'bg-purple-500 hover:bg-purple-600 shadow-purple-500/25'
+                    ? 'bg-[#1d4ed8] hover:bg-[#1e40af] shadow-blue-800/25'
                     : 'bg-[#059669] hover:bg-[#047857] shadow-emerald-700/20'
                 }`}
               >
@@ -375,19 +374,11 @@ export function RegisterFormTab({
             </div>
 
             {/* Google OAuth Action for Register */}
-            <div className="flex justify-center w-full">
-              <ErrorBoundary fallback={null}>
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={handleGoogleError}
-                  theme="filled_black"
-                  size="large"
-                  width="280"
-                  text="signup_with"
-                  shape="pill"
-                />
-              </ErrorBoundary>
-            </div>
+            <GoogleAuthButton
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              text="signup_with"
+            />
           </>
         )}
 
@@ -419,7 +410,7 @@ export function RegisterFormTab({
                     setErrorMessage('');
                   }}
                   tabIndex={!isRegisterMode ? -1 : 0}
-                  className="text-purple-600 hover:text-purple-700 font-bold transition-colors cursor-pointer"
+                  className="text-blue-700 hover:text-blue-800 font-bold transition-colors cursor-pointer"
                 >
                   Switch to Host
                 </button>

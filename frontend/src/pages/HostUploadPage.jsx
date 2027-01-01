@@ -377,7 +377,7 @@ export function HostUploadPage() {
         status: safePassedProp.status || 'Pending Approval',
       };
 
-      saveDraftToStorage(hydrated, 1, '', user);
+      saveDraftToStorage(hydrated, 1, '', user, { isDirty: false });
       return hydrated;
     }
 
@@ -405,11 +405,16 @@ export function HostUploadPage() {
       if (isMounted && Array.isArray(idbImages) && idbImages.length > 0) {
         setFormData((prev) => {
           if (Array.isArray(prev.images) && prev.images.length > 0) return prev;
-          return {
+          const next = {
             ...prev,
             images: idbImages,
             image: prev.image || idbImages[0] || '',
           };
+          const existingDraft = loadDraftFromStorage(user);
+          saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user, {
+            isDirty: existingDraft?.isDirty === true,
+          });
+          return next;
         });
       }
     });
@@ -426,11 +431,21 @@ export function HostUploadPage() {
       .then((res) => {
         if (!isMounted) return;
         if (res?.success && res?.upiSettings) {
-          setFormData((prev) => ({
-            ...prev,
-            upiId: prev.upiId || res.upiSettings.upiId || '',
-            payeeName: prev.payeeName || res.upiSettings.payeeName || prev.propertyName || prev.name || user?.name || '',
-          }));
+          setFormData((prev) => {
+            const nextUpiId = prev.upiId || res.upiSettings.upiId || '';
+            const nextPayeeName = prev.payeeName || res.upiSettings.payeeName || prev.propertyName || prev.name || user?.name || '';
+            if (nextUpiId === prev.upiId && nextPayeeName === prev.payeeName) return prev;
+            const next = {
+              ...prev,
+              upiId: nextUpiId,
+              payeeName: nextPayeeName,
+            };
+            const existingDraft = loadDraftFromStorage(user);
+            saveDraftToStorage(next, activeStepRef.current, googleMapsUrl, user, {
+              isDirty: existingDraft?.isDirty === true,
+            });
+            return next;
+          });
         }
       })
       .catch(() => {});
@@ -439,9 +454,35 @@ export function HostUploadPage() {
     };
   }, [user?.email, user?._id]);
 
+  // Track initial baseline so opening or server-hydrating the form does not falsely mark the draft dirty
+  const initialDraftSaveSkippedRef = useRef(false);
+  const lastSavedSnapshotRef = useRef('');
   // Save edits immediately. Merely scrolling past a section must not rewrite photos.
   useEffect(() => {
-    saveDraftToStorage(formData, activeStepRef.current, googleMapsUrl, user);
+    const snapshot = JSON.stringify({
+      formData,
+      googleMapsUrl,
+    });
+    if (!initialDraftSaveSkippedRef.current) {
+      initialDraftSaveSkippedRef.current = true;
+      lastSavedSnapshotRef.current = snapshot;
+      return;
+    }
+    if (snapshot === lastSavedSnapshotRef.current) return;
+    // Skip flipping isDirty=true when this render matches a clean server-hydrated draft
+    const existingDraft = loadDraftFromStorage(user);
+    if (
+      existingDraft &&
+      existingDraft.isDirty === false &&
+      existingDraft.formData &&
+      JSON.stringify(existingDraft.formData) === JSON.stringify(formData) &&
+      (existingDraft.googleMapsUrl || '') === (googleMapsUrl || '')
+    ) {
+      lastSavedSnapshotRef.current = snapshot;
+      return;
+    }
+    lastSavedSnapshotRef.current = snapshot;
+    saveDraftToStorage(formData, activeStepRef.current, googleMapsUrl, user, { isDirty: true });
   }, [formData, googleMapsUrl, user]);
 
   const showToast = (msg, type = 'info') => {
@@ -637,9 +678,20 @@ export function HostUploadPage() {
         {hasUploadedProperty && (
           <Left
             showBadge={false}
-            onBack={() => {
-              saveDraftToStorage(formData, activeStepRef.current, googleMapsUrl, user);
-              navigate('/host/dashboard');
+            onBack={async () => {
+              // Explicitly allow reload/leave and clear draft so dashboard & future edits load fresh data
+              if (typeof window !== 'undefined') {
+                window.__stayinAllowUploadExit = true;
+              }
+              try {
+                await Promise.race([
+                  clearDraftFromStorage(user),
+                  new Promise((resolve) => setTimeout(resolve, 150)),
+                ]);
+              } catch {
+                /* ignore */
+              }
+              window.location.assign('/host/dashboard');
             }}
             fallbackUrl="/host/dashboard"
           />

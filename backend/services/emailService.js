@@ -304,6 +304,54 @@ async function dispatchBrandedEmail({
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatCurrencyInr(amount) {
+  return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+}
+
+function formatIstDateTime(dateInput) {
+  if (!dateInput) return '';
+  const date = new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return '';
+  const formatted = date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  });
+  return `${formatted} IST`;
+}
+
+function formatIstDate(dateInput, fallback = 'N/A') {
+  if (!dateInput) return fallback;
+  const date = new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+}
+
+function sanitizeUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '#';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return '#';
+}
+
 /**
  * Send Password Reset Email with Fresh 10-Character Password
  * @param {Object} options
@@ -315,75 +363,29 @@ async function dispatchBrandedEmail({
 export async function sendPasswordResetEmail({ to, name, tempPassword, role = 'user', clientUrl: customClientUrl }) {
   const clientUrl = customClientUrl || getPublicClientBaseUrl();
   const roleLabel = role === 'host' ? 'Host Partner' : 'Guest Member';
+  const greetingName = escapeHtml(name || 'there');
 
-  const htmlContent = `
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 32px 16px; color: #0f172a; -webkit-font-smoothing: antialiased; }
-        .container { max-width: 540px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-        .header { padding: 24px 32px; border-bottom: 1px solid #f1f5f9; }
-        .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; text-decoration: none; }
-        .brand-accent { color: #059669; }
-        .badge { float: right; background-color: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 6px; }
-        .content { padding: 32px; }
-        .greeting { font-size: 20px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; margin-bottom: 10px; }
-        .text { font-size: 14.5px; line-height: 1.65; color: #475569; margin-bottom: 22px; }
-        .password-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; text-align: center; margin: 24px 0; }
-        .pass-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; color: #64748b; letter-spacing: 0.06em; margin-bottom: 8px; }
-        .password { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 28px; font-weight: 700; color: #0f172a; letter-spacing: 4px; }
-        .btn-container { text-align: left; margin: 28px 0 20px 0; }
-        .btn { display: inline-block; background-color: #0f172a; color: #ffffff !important; padding: 13px 28px; border-radius: 8px; font-size: 13.5px; font-weight: 600; text-decoration: none; letter-spacing: -0.01em; }
-        .notice { font-size: 12px; color: #64748b; line-height: 1.55; background-color: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 14px 16px; margin-top: 24px; }
-        .footer { background-color: #fcfcfd; padding: 22px 32px; text-align: center; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; line-height: 1.6; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <span class="brand">Stay <span class="brand-accent">In</span></span>
-          <span class="badge">${roleLabel} • Password Recovery</span>
-        </div>
-        <div class="content">
-          <div class="greeting">Hello ${name || 'there'},</div>
-          <div class="text">
-            We received a request to recover your account password for <strong>${to}</strong>. Your temporary password is provided below:
-          </div>
-          
-          <div class="password-card">
-            <div class="pass-label">Temporary Access Password</div>
-            <div class="password">${tempPassword}</div>
-          </div>
-          
-          <div class="text" style="font-size: 13.5px; color: #64748b;">
-            Use this temporary password to sign in immediately. For optimal security, update your password under <strong>Account Settings &gt; Password</strong> after logging in.
-          </div>
-
-          <div class="btn-container">
-            <a href="${clientUrl}" class="btn" target="_blank">Sign In to Stay In</a>
-          </div>
-
-          <div class="notice">
-            If you did not request this password recovery, please ignore this email or reach out to our team if you have security concerns.
-          </div>
-        </div>
-        <div class="footer">
-          &copy; ${new Date().getFullYear()} Stay In Student Living & PG Portals • Direct Account Notification
-        </div>
-      </div>
-    </body>
-    </html>
-    `;
+  const htmlContent = buildBrandedEmailHtml({
+    preheader: 'Your temporary password for signing in to Stay In.',
+    badgeText: `${roleLabel} • Password Recovery`,
+    title: 'Temporary Password Issued',
+    subtitle: `Hello ${greetingName}, we received a password recovery request for <strong>${escapeHtml(to)}</strong>. Use the temporary password below to sign in, then update it under <strong>Account Settings &gt; Password</strong>.`,
+    highlightBox: {
+      label: 'Temporary Access Password',
+      code: tempPassword || '',
+      note: 'Update your password after signing in.',
+    },
+    ctaText: 'Sign In to Stay In',
+    ctaUrl: clientUrl,
+    footerNote: 'If you did not request this password reset, you can safely ignore this message or contact support if you have concerns.',
+  });
 
   return dispatchBrandedEmail({
     to,
-    subject: 'Your Stay In Temporary Password',
-    text: `Hello ${name || 'there'},\n\nYour temporary password for Stay In is: ${tempPassword}\n\nLogin at: ${clientUrl}\n\nPlease change this password after signing in.\n\nThank you,\nStay In Team`,
+    subject: 'Stay In | Temporary Password',
+    text: `Hello ${name || 'there'},\n\nWe received a password recovery request for ${to}.\n\nTemporary Password: ${tempPassword}\nSign in at: ${clientUrl}\n\nPlease change this password under Account Settings > Password after signing in.\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Password reset email to: ${to}`,
     successLog: `✅ Real Email dispatched successfully to [${to}]`,
     errorLog: `❌ Failed to dispatch password reset email to [${to}]`,
@@ -419,64 +421,27 @@ export async function testEmailConnection(testEmail = 'test@stayin.com') {
     else if (brevoKey) activeProvider = 'Brevo API';
     else if (isCustomSmtpConfigured) activeProvider = emailHost.includes('gmail') ? 'Gmail SMTP' : 'Custom SMTP';
 
+    const dispatchedAtIst = formatIstDateTime(new Date());
+    const senderAccount = process.env.EMAIL_FROM || emailUser || 'system-default';
+
+    const htmlContent = buildBrandedEmailHtml({
+      preheader: `Transactional email delivery test via ${activeProvider}.`,
+      badgeText: 'System Diagnostic',
+      title: 'Email Delivery Connected',
+      subtitle: 'Your Stay In transactional email configuration is active and able to dispatch messages.',
+      detailsRows: [
+        { label: 'Active Provider', value: activeProvider },
+        { label: 'Sender Account', value: senderAccount },
+        { label: 'Dispatched At', value: dispatchedAtIst },
+      ],
+    });
+
     const info = await sendRawMail({
-      from: resolveSenderAddress('Stay In Diagnostic'),
+      from: resolveSenderAddress('Stay In'),
       to: testEmail,
-      subject: `Stay In Delivery Diagnostic (${activeProvider})`,
-      text: `Your Stay In email delivery system is functioning properly!\n\nProvider: ${activeProvider}\nTimestamp: ${new Date().toISOString()}`,
-      html: `
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 32px 16px; color: #0f172a; -webkit-font-smoothing: antialiased; }
-            .container { max-width: 540px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; }
-            .header { padding: 24px 32px; border-bottom: 1px solid #f1f5f9; }
-            .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; text-decoration: none; }
-            .brand-accent { color: #059669; }
-            .badge { float: right; background-color: #ecfdf5; color: #047857; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 6px; }
-            .content { padding: 32px; }
-            .title { font-size: 20px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; margin: 0 0 10px 0; }
-            .subtitle { font-size: 14.5px; line-height: 1.65; color: #475569; margin: 0 0 24px 0; }
-            .card { background-color: #fcfcfd; border: 1px solid #f1f5f9; border-radius: 10px; padding: 8px 18px; margin: 20px 0; }
-            .footer { background-color: #fcfcfd; padding: 20px 32px; text-align: center; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <span class="brand">Stay <span class="brand-accent">In</span></span>
-              <span class="badge">Diagnostic Verified</span>
-            </div>
-            <div class="content">
-              <div class="title">Email System Connected</div>
-              <div class="subtitle">Your transactional email delivery pipeline is verified and delivering in real time.</div>
-              <div class="card">
-                <table style="width: 100%; border-collapse: collapse;">
-                  <tr>
-                    <td style="padding: 10px 0; font-size: 12.5px; color: #64748b; border-bottom: 1px solid #f1f5f9;">Active Provider</td>
-                    <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right; border-bottom: 1px solid #f1f5f9;">${activeProvider}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 10px 0; font-size: 12.5px; color: #64748b; border-bottom: 1px solid #f1f5f9;">Sender Account</td>
-                    <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right; border-bottom: 1px solid #f1f5f9;">${process.env.EMAIL_FROM || emailUser || 'system-default'}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 10px 0; font-size: 12.5px; color: #64748b;">Dispatched At</td>
-                    <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right;">${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' })}, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}</td>
-                  </tr>
-                </table>
-              </div>
-            </div>
-            <div class="footer">
-              &copy; ${new Date().getFullYear()} Stay In System Diagnostics
-            </div>
-          </div>
-        </body>
-        </html>
-      `,
+      subject: 'Stay In | Delivery Diagnostic',
+      text: `Stay In email delivery test succeeded.\n\nProvider: ${activeProvider}\nSender: ${senderAccount}\nDispatched At: ${dispatchedAtIst}\n\nStay In`,
+      html: htmlContent,
     });
 
     return {
@@ -500,18 +465,34 @@ export async function testEmailConnection(testEmail = 'test@stayin.com') {
 /**
  * Executive HTML email wrapper for Stay In transactional messages
  */
-function buildBrandedEmailHtml({ badgeText, title, subtitle, detailsRows = [], ctaText, ctaUrl, footerNote }) {
-  const cleanBadge = (badgeText || '').replace(/^[^\w\s]+/, '').trim();
+function buildBrandedEmailHtml({ preheader = '', badgeText, title, subtitle, highlightBox = null, detailsRows = [], ctaText, ctaUrl, footerNote }) {
+  const cleanBadge = escapeHtml((badgeText || '').replace(/^[^\w\s]+/, '').trim());
+  const safeTitle = escapeHtml(title || '');
+  const safePreheader = escapeHtml(preheader || '');
   const renderedRows = detailsRows
+    .filter((row) => row && row.label && row.value !== undefined && row.value !== null && row.value !== '')
     .map(
       (row) => `
       <tr>
-        <td style="padding: 10px 0; font-size: 12.5px; font-weight: 500; color: #64748b; border-bottom: 1px solid #f1f5f9; letter-spacing: 0.01em;">${row.label}</td>
-        <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right; border-bottom: 1px solid #f1f5f9;">${row.value}</td>
+        <td style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #64748b; border-bottom: 1px solid #f1f5f9;">${escapeHtml(row.label)}</td>
+        <td style="padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #0f172a; text-align: right; border-bottom: 1px solid #f1f5f9;">${escapeHtml(row.value)}</td>
       </tr>
     `
     )
     .join('');
+
+  const highlightMarkup =
+    highlightBox && highlightBox.code
+      ? `
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; text-align: center; margin: 20px 0;">
+          ${highlightBox.label ? `<div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; letter-spacing: 0.06em; margin-bottom: 8px;">${escapeHtml(highlightBox.label)}</div>` : ''}
+          <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 28px; font-weight: 700; color: #0f172a; letter-spacing: 6px;">${escapeHtml(highlightBox.code)}</div>
+          ${highlightBox.note ? `<div style="font-size: 12px; color: #64748b; margin-top: 8px;">${escapeHtml(highlightBox.note)}</div>` : ''}
+        </div>
+      `
+      : '';
+
+  const safeHref = sanitizeUrl(ctaUrl);
 
   return `
   <!DOCTYPE html>
@@ -519,38 +500,33 @@ function buildBrandedEmailHtml({ badgeText, title, subtitle, detailsRows = [], c
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
-      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 32px 16px; color: #0f172a; -webkit-font-smoothing: antialiased; }
-      .container { max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-      .header { padding: 24px 32px; border-bottom: 1px solid #f1f5f9; }
-      .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; text-decoration: none; }
-      .brand-accent { color: #059669; }
-      .badge { float: right; background-color: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 6px; }
-      .content { padding: 32px; }
-      .title { font-size: 21px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; line-height: 1.35; margin: 0 0 10px 0; }
-      .subtitle { font-size: 14.5px; line-height: 1.65; color: #475569; margin: 0 0 24px 0; }
-      .table-card { background-color: #fcfcfd; border: 1px solid #f1f5f9; border-radius: 10px; padding: 6px 18px; margin: 20px 0; }
-      .btn-container { text-align: left; margin: 28px 0 20px 0; }
-      .btn { display: inline-block; background-color: #0f172a; color: #ffffff !important; padding: 13px 28px; border-radius: 8px; font-size: 13.5px; font-weight: 600; text-decoration: none; letter-spacing: -0.01em; }
-      .footer-note { font-size: 12px; color: #64748b; line-height: 1.55; background-color: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 12px 16px; margin-top: 24px; }
-      .footer { background-color: #fcfcfd; padding: 22px 32px; text-align: center; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; line-height: 1.6; }
-    </style>
   </head>
-  <body>
-    <div class="container">
-      <div class="header">
-        <span class="brand">Stay <span class="brand-accent">In</span></span>
-        ${cleanBadge ? `<span class="badge">${cleanBadge}</span>` : ''}
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 28px 16px; color: #0f172a; -webkit-font-smoothing: antialiased;">
+    ${safePreheader ? `<div style="display:none;font-size:1px;color:#f8fafc;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${safePreheader}</div>` : ''}
+    <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
+      <div style="padding: 22px 28px; border-bottom: 1px solid #f1f5f9;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; text-align: left;">
+              Stay <span style="color: #059669;">In</span>
+            </td>
+            <td style="text-align: right;">
+              ${cleanBadge ? `<span style="display: inline-block; background-color: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 6px;">${cleanBadge}</span>` : ''}
+            </td>
+          </tr>
+        </table>
       </div>
-      <div class="content">
-        <div class="title">${title}</div>
-        <div class="subtitle">${subtitle}</div>
-        
+      <div style="padding: 28px;">
+        <div style="font-size: 20px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; line-height: 1.35; margin: 0 0 10px 0;">${safeTitle}</div>
+        <div style="font-size: 14.5px; line-height: 1.65; color: #475569; margin: 0 0 22px 0;">${subtitle || ''}</div>
+
+        ${highlightMarkup}
+
         ${
-          detailsRows.length > 0
+          renderedRows
             ? `
-          <div class="table-card">
-            <table style="width: 100%; border-collapse: collapse;">
+          <div style="background-color: #fcfcfd; border: 1px solid #f1f5f9; border-radius: 10px; padding: 4px 18px; margin: 20px 0;">
+            <table role="presentation" style="width: 100%; border-collapse: collapse;">
               ${renderedRows}
             </table>
           </div>
@@ -561,17 +537,17 @@ function buildBrandedEmailHtml({ badgeText, title, subtitle, detailsRows = [], c
         ${
           ctaText && ctaUrl
             ? `
-          <div class="btn-container">
-            <a href="${ctaUrl}" class="btn" target="_blank">${ctaText}</a>
+          <div style="text-align: left; margin: 24px 0 18px 0;">
+            <a href="${escapeHtml(safeHref)}" style="display: inline-block; background-color: #0f172a; color: #ffffff; padding: 12px 24px; border-radius: 8px; font-size: 13.5px; font-weight: 600; text-decoration: none;" target="_blank" rel="noopener noreferrer">${escapeHtml(ctaText)}</a>
           </div>
         `
             : ''
         }
 
-        ${footerNote ? `<div class="footer-note">${footerNote}</div>` : ''}
+        ${footerNote ? `<div style="font-size: 12px; color: #64748b; line-height: 1.55; background-color: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 12px 16px; margin-top: 20px;">${escapeHtml(footerNote)}</div>` : ''}
       </div>
-      <div class="footer">
-        &copy; ${new Date().getFullYear()} Stay In Student Living & PG Portals • Direct Verified Notification
+      <div style="background-color: #fcfcfd; padding: 18px 28px; text-align: center; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; line-height: 1.6;">
+        &copy; ${new Date().getFullYear()} Stay In &bull; Transactional Notification
       </div>
     </div>
   </body>
@@ -600,33 +576,37 @@ export async function sendBookingRequestToHostEmail({
   dashboardUrl: customDashboardUrl,
 }) {
   const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard?tab=users&subtab=requests`;
-  const formatD = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'N/A');
+  const durationValue = durationDisplay || `${formatIstDate(checkIn)} - ${formatIstDate(checkOut)}`;
+  const refValue = bookingReferenceId || bookingId;
+  const formattedAmount = formatCurrencyInr(totalAmount);
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Action Required: New Booking Request',
-    title: `Hello ${hostName}, you have a new booking request!`,
-    subtitle: `Guest <strong>${guestName}</strong> has requested to book <strong>Room ${roomNumber} (${roomType})</strong> at <strong>${stayTitle}</strong>. Please review their details and approve or decline the reservation.`,
+    preheader: `New booking request from ${guestName || 'a guest'} for Room ${roomNumber} at ${stayTitle}.`,
+    badgeText: 'Booking Request',
+    title: 'New Booking Request',
+    subtitle: `Hello ${escapeHtml(hostName)}, <strong>${escapeHtml(guestName || 'Guest')}</strong> has requested <strong>Room ${escapeHtml(roomNumber)} (${escapeHtml(roomType)})</strong> at <strong>${escapeHtml(stayTitle)}</strong>. Review the details and approve or decline the request in your dashboard.`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || bookingId },
-      { label: 'Guest Name', value: guestName },
+      { label: 'Booking Reference', value: refValue },
+      { label: 'Guest Name', value: guestName || 'Guest' },
       { label: 'Guest Phone', value: guestPhone || 'Not provided' },
       { label: 'Guest Email', value: guestEmail || 'Not provided' },
-      { label: 'Stay / Property', value: stayTitle },
+      { label: 'Property', value: stayTitle },
       { label: 'Room', value: `Room ${roomNumber} (${roomType})` },
-      { label: 'Stay Duration', value: durationDisplay || `${formatD(checkIn)} - ${formatD(checkOut)}` },
-      { label: 'Total Amount', value: `₹${Number(totalAmount || 0).toLocaleString('en-IN')}` },
+      { label: 'Stay Duration', value: durationValue },
+      { label: 'Total Amount', value: formattedAmount },
+      { label: 'Status', value: 'Pending Approval' },
     ],
-    ctaText: 'Review & Approve Request',
+    ctaText: 'Review Request',
     ctaUrl: hostDashboardUrl,
-    footerNote: 'Approving this request will notify the guest to complete payment within their allotted window.',
+    footerNote: 'Approving this request opens a 10-minute payment window for the guest to submit their UPI transaction reference (UTR).',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: `New Booking Request: Room ${roomNumber} at ${stayTitle} (${bookingReferenceId || bookingId})`,
-    text: `Hello ${hostName},\n\nYou have received a new booking request for Room ${roomNumber} at ${stayTitle} from ${guestName}.\nTotal: ₹${totalAmount}\n\nReview & Approve at: ${hostDashboardUrl}\n\nStay In Team`,
+    subject: 'Stay In | New Booking Request',
+    text: `Hello ${hostName},\n\nYou have received a new booking request.\n\nBooking Reference: ${refValue}\nGuest: ${guestName || 'Guest'}\nPhone: ${guestPhone || 'Not provided'}\nEmail: ${guestEmail || 'Not provided'}\nProperty: ${stayTitle}\nRoom: Room ${roomNumber} (${roomType})\nDuration: ${durationValue}\nTotal Amount: ${formattedAmount}\nStatus: Pending Approval\n\nNext Action: Review and approve or decline this request in your dashboard:\n${hostDashboardUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Host booking request alert dispatched to: ${hostEmail}`,
     successLog: `✅ Real Host Booking Alert dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send host booking alert to [${hostEmail}]`,
@@ -647,29 +627,32 @@ export async function sendBookingSubmittedToGuestEmail({
   bookingUrl: customBookingUrl,
 }) {
   const bookingUrl = customBookingUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
+  const refValue = bookingReferenceId || bookingId;
+  const formattedAmount = formatCurrencyInr(totalAmount);
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Request Received: Pending Host Review',
-    title: `Booking Request Submitted, ${guestName}!`,
-    subtitle: `Your booking request for <strong>Room ${roomNumber}</strong> at <strong>${stayTitle}</strong> has been sent to the property host. We will notify you by email the moment the host approves your slot so you can proceed to payment.`,
+    preheader: `Your booking request for Room ${roomNumber} at ${stayTitle} is pending host review.`,
+    badgeText: 'Request Submitted',
+    title: 'Booking Request Submitted',
+    subtitle: `Hello ${escapeHtml(guestName)}, your booking request for <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong> has been sent to the host. You will receive an email once your request is reviewed.`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || bookingId },
+      { label: 'Booking Reference', value: refValue },
       { label: 'Property', value: stayTitle },
-      { label: 'Room Number', value: `Room ${roomNumber}` },
-      { label: 'Total Amount', value: `₹${Number(totalAmount || 0).toLocaleString('en-IN')}` },
-      { label: 'Current Status', value: 'Pending Host Approval' },
+      { label: 'Room', value: `Room ${roomNumber}` },
+      { label: 'Total Amount', value: formattedAmount },
+      { label: 'Status', value: 'Pending Host Approval' },
     ],
     ctaText: 'View Booking Status',
     ctaUrl: bookingUrl,
-    footerNote: 'You will receive a direct notification link as soon as your slot is approved by the host.',
+    footerNote: 'No payment is required until the host approves your slot.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
-    subject: `Booking Request Received: ${stayTitle} (${bookingReferenceId || bookingId})`,
-    text: `Hello ${guestName},\n\nYour booking request for Room ${roomNumber} at ${stayTitle} is pending host approval.\n\nTrack status: ${bookingUrl}\n\nStay In Team`,
+    subject: 'Stay In | Booking Request Submitted',
+    text: `Hello ${guestName},\n\nYour booking request has been submitted.\n\nBooking Reference: ${refValue}\nProperty: ${stayTitle}\nRoom: Room ${roomNumber}\nTotal Amount: ${formattedAmount}\nStatus: Pending Host Approval\n\nNext Action: Wait for host approval. Track your status here:\n${bookingUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Guest booking submitted alert to: ${guestEmail}`,
     successLog: `✅ Real Guest Submission Alert dispatched to [${guestEmail}]`,
     errorLog: `❌ Failed to send guest booking submitted alert to [${guestEmail}]`,
@@ -691,35 +674,35 @@ export async function sendBookingApprovedToGuestEmail({
   bookingUrl: customBookingUrl,
 }) {
   const bookingUrl = customBookingUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
-
-  const deadlineTime = paymentDeadline
-    ? new Date(paymentDeadline).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
-    : null;
-  const deadlineText = deadlineTime ? `10 minutes (before ${deadlineTime} IST)` : '10 minutes';
+  const refValue = bookingReferenceId || bookingId;
+  const formattedAmount = formatCurrencyInr(totalAmount);
+  const istDeadline = formatIstDateTime(paymentDeadline);
+  const deadlineDisplay = istDeadline ? `${istDeadline} (10-minute window)` : 'Within 10 minutes of approval';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Slot Accepted: Payment Required',
-    title: `Slot Accepted: Complete Payment for Room ${roomNumber}`,
-    subtitle: `Great news, ${guestName}! The host has accepted your slot request for <strong>Room ${roomNumber}</strong> at <strong>${stayTitle}</strong>. Please complete your direct payment of <strong>₹${Number(totalAmount || 0).toLocaleString('en-IN')}</strong> within <strong>10 minutes</strong> (${deadlineText}) to secure your booking.`,
+    preheader: `Your booking request at ${stayTitle} was accepted. Complete payment before the expiry time.`,
+    badgeText: 'Request Accepted',
+    title: 'Booking Request Accepted',
+    subtitle: `Hello ${escapeHtml(guestName)}, the host has accepted your booking request for <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong>. Complete your UPI payment and submit the 12-digit UTR before the deadline below to hold your room.`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || bookingId },
+      { label: 'Booking Reference', value: refValue },
       { label: 'Property', value: stayTitle },
       { label: 'Room', value: `Room ${roomNumber}` },
-      { label: 'Amount Due', value: `₹${Number(totalAmount || 0).toLocaleString('en-IN')}` },
-      { label: 'Time Limit', value: '10 Minutes' },
-      { label: 'Payment Deadline', value: deadlineText },
+      { label: 'Amount Due', value: formattedAmount },
+      { label: 'Payment Deadline', value: deadlineDisplay },
+      { label: 'Status', value: 'Awaiting Payment' },
     ],
-    ctaText: 'Complete Payment via UPI QR Code',
+    ctaText: 'Complete Payment',
     ctaUrl: bookingUrl,
-    footerNote: 'Please complete payment and submit your 12-digit UPI transaction reference (UTR) within the 10-minute window before the slot expires.',
+    footerNote: 'Unpaid reservations automatically release after the payment deadline expires.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
-    subject: `Slot Accepted: Pay within 10 Minutes for ${stayTitle} (Room ${roomNumber})`,
-    text: `Hello ${guestName},\n\nYour room slot request for Room ${roomNumber} at ${stayTitle} has been accepted by the host!\nPlease complete payment (₹${totalAmount}) within 10 minutes (${deadlineText}).\n\nInstant Payment Link: ${bookingUrl}\n\nStay In Team`,
+    subject: 'Stay In | Booking Request Accepted',
+    text: `Hello ${guestName},\n\nYour booking request has been accepted by the host.\n\nBooking Reference: ${refValue}\nProperty: ${stayTitle}\nRoom: Room ${roomNumber}\nAmount Due: ${formattedAmount}\nPayment Deadline: ${deadlineDisplay}\nStatus: Awaiting Payment\n\nNext Action: Pay via UPI and submit your 12-digit UTR before the deadline:\n${bookingUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Guest booking approved alert to: ${guestEmail}`,
     successLog: `✅ Real Guest Approval Alert dispatched to [${guestEmail}]`,
     errorLog: `❌ Failed to send guest booking approved alert to [${guestEmail}]`,
@@ -738,28 +721,30 @@ export async function sendBookingRejectedToGuestEmail({
   exploreUrl: customExploreUrl,
 }) {
   const clientUrl = customExploreUrl || getPublicClientBaseUrl();
+  const refValue = bookingReferenceId || 'N/A';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Booking Declined',
-    title: 'Booking Request Declined',
-    subtitle: `Hello ${guestName}, the host was unable to accept your booking request for <strong>Room ${roomNumber}</strong> at <strong>${stayTitle}</strong> for your selected dates.`,
+    preheader: `Update on your booking request for ${stayTitle}.`,
+    badgeText: 'Booking Update',
+    title: 'Booking Request Not Accepted',
+    subtitle: `Hello ${escapeHtml(guestName)}, the host was unable to accommodate your request for <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong> for your selected dates.`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || 'N/A' },
+      { label: 'Booking Reference', value: refValue },
       { label: 'Property', value: stayTitle },
       { label: 'Room', value: `Room ${roomNumber}` },
       { label: 'Status', value: 'Declined by Host' },
     ],
-    ctaText: 'Explore Other Available Stays',
+    ctaText: 'Browse Available Stays',
     ctaUrl: clientUrl,
-    footerNote: 'You have not been charged. Browse verified student PGs and apartments on Stay In.',
+    footerNote: 'No payment was collected for this request. You can submit a request for another room or property anytime.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
-    subject: `Booking Request Declined: ${stayTitle} (${bookingReferenceId || 'Update'})`,
-    text: `Hello ${guestName},\n\nThe host was unable to accept your booking for Room ${roomNumber} at ${stayTitle}.\n\nExplore other stays: ${clientUrl}\n\nStay In Team`,
+    subject: 'Stay In | Booking Request Update',
+    text: `Hello ${guestName},\n\nThe host could not accept your booking request.\n\nBooking Reference: ${refValue}\nProperty: ${stayTitle}\nRoom: Room ${roomNumber}\nStatus: Declined by Host\n\nNext Action: No charge was made. Browse other available stays at:\n${clientUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Guest booking declined alert to: ${guestEmail}`,
     successLog: `✅ Real Guest Rejection Alert dispatched to [${guestEmail}]`,
     errorLog: `❌ Failed to send guest booking rejected alert to [${guestEmail}]`,
@@ -781,6 +766,8 @@ export async function sendBookingConfirmedEmail({
   bookingUrl: customBookingUrl,
 }) {
   const bookingUrl = customBookingUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
+  const refValue = bookingReferenceId || bookingId;
+  const formattedAmount = formatCurrencyInr(totalAmount);
 
   const cleanPassDigits = String(checkInCode || '').replace(/\s+/g, '');
   const formattedPassCode = /^\d{8}$/.test(cleanPassDigits)
@@ -788,28 +775,29 @@ export async function sendBookingConfirmedEmail({
     : (checkInCode || '');
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Booking Confirmed',
-    title: `Reservation Confirmed, ${guestName}!`,
-    subtitle: `Your payment has been verified by the host. Your reservation for <strong>Room ${roomNumber}</strong> at <strong>${stayTitle}</strong> is locked. Keep your check-in code handy upon arrival.`,
+    preheader: `Your reservation for Room ${roomNumber} at ${stayTitle} is confirmed.`,
+    badgeText: 'Confirmed',
+    title: 'Booking Confirmed',
+    subtitle: `Hello ${escapeHtml(guestName)}, your payment has been verified and your reservation for <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong> is confirmed.`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || bookingId },
-      { label: 'Check-In Pass Code', value: formattedPassCode || 'Issued on Pass' },
+      { label: 'Booking Reference', value: refValue },
       { label: 'Property', value: stayTitle },
       { label: 'Room', value: `Room ${roomNumber}` },
-      { label: 'Amount Paid', value: `₹${Number(totalAmount || 0).toLocaleString('en-IN')}` },
-      { label: 'Status', value: 'Confirmed & Active' },
+      { label: 'Amount Paid', value: formattedAmount },
+      { label: 'Check-In Pass Code', value: formattedPassCode || 'Available on Resident Pass' },
+      { label: 'Status', value: 'Confirmed' },
     ],
     ctaText: 'View Resident ID Pass',
     ctaUrl: bookingUrl,
-    footerNote: 'Present your Check-In Pass or Booking Reference when arriving at the property.',
+    footerNote: 'Present your Resident ID Pass or Check-In Pass Code when checking in at the property.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
-    subject: `Booking Confirmed: Your Stay at ${stayTitle} (Code: ${formattedPassCode || 'Verified'})`,
-    text: `Hello ${guestName},\n\nYour booking for Room ${roomNumber} at ${stayTitle} is confirmed!\nCheck-In Code: ${formattedPassCode}\n\nView Pass: ${bookingUrl}\n\nStay In Team`,
+    subject: 'Stay In | Booking Confirmed',
+    text: `Hello ${guestName},\n\nYour payment is verified and your booking is confirmed.\n\nBooking Reference: ${refValue}\nProperty: ${stayTitle}\nRoom: Room ${roomNumber}\nAmount Paid: ${formattedAmount}\nCheck-In Pass Code: ${formattedPassCode || 'Available on Resident Pass'}\nStatus: Confirmed\n\nNext Action: Present your Resident ID Pass at check-in:\n${bookingUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Guest booking confirmed alert to: ${guestEmail}`,
     successLog: `✅ Real Guest Confirmation Alert dispatched to [${guestEmail}]`,
     errorLog: `❌ Failed to send guest booking confirmed alert to [${guestEmail}]`,
@@ -827,71 +815,27 @@ export async function sendBookingConfirmedEmail({
  */
 export async function sendEmailVerificationOtp({ to, name, otp, purpose = 'Verification', role = 'user' }) {
   const roleLabel = role === 'host' ? 'Host Partner' : 'Guest Member';
+  const greetingName = escapeHtml(name || 'there');
 
-  const htmlContent = `
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 32px 16px; color: #0f172a; -webkit-font-smoothing: antialiased; }
-        .container { max-width: 520px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-        .header { padding: 24px 32px; border-bottom: 1px solid #f1f5f9; }
-        .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; text-decoration: none; }
-        .brand-accent { color: #059669; }
-        .badge { float: right; background-color: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 6px; }
-        .content { padding: 32px; }
-        .greeting { font-size: 20px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; margin-bottom: 10px; }
-        .text { font-size: 14.5px; line-height: 1.65; color: #475569; margin-bottom: 22px; }
-        .otp-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 22px; text-align: center; margin: 24px 0; }
-        .otp-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; color: #64748b; letter-spacing: 0.06em; margin-bottom: 8px; }
-        .otp-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 700; color: #0f172a; letter-spacing: 8px; }
-        .expiry-note { font-size: 12px; font-weight: 500; color: #64748b; margin-top: 8px; }
-        .security-box { background-color: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 14px 16px; font-size: 12px; color: #64748b; line-height: 1.55; margin-top: 24px; }
-        .footer { background-color: #fcfcfd; padding: 22px 32px; text-align: center; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; line-height: 1.6; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <span class="brand">Stay <span class="brand-accent">In</span></span>
-          <span class="badge">${roleLabel} • Verification</span>
-        </div>
-        <div class="content">
-          <div class="greeting">Hello ${name || 'there'},</div>
-          <div class="text">
-            Use the 6-digit verification code below to complete your <strong>${purpose}</strong> on Stay In:
-          </div>
-          
-          <div class="otp-card">
-            <div class="otp-label">Security Verification Code</div>
-            <div class="otp-code">${otp}</div>
-            <div class="expiry-note">Expires in 10 minutes</div>
-          </div>
-          
-          <div class="text" style="font-size: 13.5px; color: #64748b;">
-            Enter this code into your Stay In prompt to verify your account email address (<strong>${to}</strong>).
-          </div>
-
-          <div class="security-box">
-            Never share this verification code with anyone. Stay In staff will never ask for your code.
-          </div>
-        </div>
-        <div class="footer">
-          &copy; ${new Date().getFullYear()} Stay In Student Living & PG Portals • Direct Security Notification
-        </div>
-      </div>
-    </body>
-    </html>
-    `;
+  const htmlContent = buildBrandedEmailHtml({
+    preheader: `Your 6-digit verification code for ${purpose} on Stay In (valid for 10 minutes).`,
+    badgeText: `${roleLabel} • Verification`,
+    title: 'Account Verification Code',
+    subtitle: `Hello ${greetingName}, enter the 6-digit code below to verify <strong>${escapeHtml(to)}</strong> for <strong>${escapeHtml(purpose)}</strong> on Stay In.`,
+    highlightBox: {
+      label: 'Verification Code',
+      code: otp || '',
+      note: 'Valid for 10 minutes',
+    },
+    footerNote: 'Do not share this verification code with anyone. Stay In staff will never ask for this code.',
+  });
 
   return dispatchBrandedEmail({
     to,
-    subject: `Verification Code: ${otp}`,
-    text: `Hello ${name || 'there'},\n\nYour 6-digit verification code for Stay In ${purpose} is: ${otp}\n\nThis code expires in 10 minutes.\n\nThank you,\nStay In Team`,
+    subject: 'Stay In | Account Verification Code',
+    text: `Hello ${name || 'there'},\n\nYour 6-digit verification code for Stay In (${purpose}) is: ${otp}\n\nAccount: ${to}\nValidity: 10 minutes\n\nDo not share this code with anyone.\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Security',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Email OTP for [${to}] (${purpose}): ${otp}`,
     successLog: `✅ Real OTP Email dispatched to [${to}]`,
     errorLog: `❌ Failed to send OTP email to [${to}]`,
@@ -918,33 +862,37 @@ export async function sendSubscriptionRequestToAdminEmail({
   if (!adminEmail) return { success: false, reason: 'No admin email configured' };
 
   const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/enter`;
+  const formattedAmount = formatCurrencyInr(amount);
+  const resolvedPlan = planLabel || `${durationMonths} Month(s)`;
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'New Subscription Payment',
-    title: 'Host Subscription Payment Submitted',
-    subtitle: `Host <strong>${hostName}</strong> has submitted a UPI payment of <strong>₹${Number(amount || 0).toLocaleString('en-IN')}</strong> for property <strong>${stayTitle || 'Listing'}</strong>. Please verify the 12-digit UTR against your bank statement records.`,
+    preheader: `Host ${hostName} submitted a subscription payment for verification.`,
+    badgeText: 'Admin Action',
+    title: 'Subscription Payment Submitted',
+    subtitle: `Host <strong>${escapeHtml(hostName)}</strong> submitted a UPI subscription payment for <strong>${escapeHtml(stayTitle || 'Listing')}</strong>. Verify the 12-digit UTR in the admin panel.`,
     detailsRows: [
       { label: 'Host Name', value: hostName },
       { label: 'Host Email', value: hostEmail || 'N/A' },
       { label: 'Host Phone', value: hostPhone || 'N/A' },
       { label: 'Property / Stay', value: stayTitle || 'General Host Account' },
-      { label: 'Subscription Plan', value: planLabel || `${durationMonths} Month(s)` },
+      { label: 'Subscription Plan', value: resolvedPlan },
       { label: 'Plan Duration', value: `${durationMonths} Month(s)` },
-      { label: 'Amount Paid', value: `₹${Number(amount || 0).toLocaleString('en-IN')}` },
+      { label: 'Amount Paid', value: formattedAmount },
       { label: '12-Digit UTR', value: transactionRef },
       { label: 'Validity Schedule', value: startMonthLabel || 'Immediate' },
+      { label: 'Status', value: 'Pending Admin Verification' },
     ],
-    ctaText: 'Open Admin Subscriptions Panel',
+    ctaText: 'Review Subscription Payment',
     ctaUrl: adminUrl,
-    footerNote: 'You can verify this plan directly in Admin > Subscriptions or upload your bank statement CSV to auto-reconcile matching UTRs.',
+    footerNote: 'Verify the UTR against your bank statement in Admin > Subscriptions.',
   });
 
   return dispatchBrandedEmail({
     to: adminEmail,
-    subject: `New Subscription Payment: ${hostName} (${planLabel}, UTR: ${transactionRef})`,
-    text: `Hello Admin,\n\nHost ${hostName} has submitted a payment of ₹${amount} for plan ${planLabel}.\nUTR: ${transactionRef}\n\nVerify at: ${adminUrl}\n\nStay In Team`,
+    subject: 'Stay In | Subscription Update',
+    text: `Hello Admin,\n\nHost ${hostName} submitted a subscription payment for verification.\n\nProperty: ${stayTitle || 'General Host Account'}\nPlan: ${resolvedPlan}\nDuration: ${durationMonths} Month(s)\nAmount: ${formattedAmount}\nUTR: ${transactionRef}\nSchedule: ${startMonthLabel || 'Immediate'}\n\nNext Action: Verify the UTR in the Admin panel:\n${adminUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Admin',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Subscription request alert to admin: ${adminEmail}`,
     successLog: `✅ Real Admin Subscription Alert dispatched to [${adminEmail}]`,
     errorLog: `❌ Failed to send subscription alert to admin [${adminEmail}]`,
@@ -966,35 +914,42 @@ export async function sendSubscriptionActivatedToHostEmail({
   dashboardUrl: customDashboardUrl,
 }) {
   const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
+  const resolvedPlan = planLabel || `${durationMonths} Month(s)`;
+  const numericAmount = Number(amount || 0);
+  const formattedAmount = formatCurrencyInr(numericAmount);
+  const listingStatus = isApprovedHost ? 'Live & Accepting Bookings' : 'Active Subscription (Pending Final Review)';
+
+  const detailsRows = [
+    { label: 'Host Partner', value: hostName },
+    { label: 'Activated Plan', value: resolvedPlan },
+    { label: 'Plan Duration', value: `${durationMonths} Month(s)` },
+    ...(numericAmount > 0 ? [{ label: 'Amount Paid', value: formattedAmount }] : []),
+    { label: 'Payment Reference', value: transactionRef || 'Verified' },
+    { label: 'Valid Until', value: validUntil },
+    { label: 'Listing Status', value: listingStatus },
+  ];
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Subscription Activated',
-    title: 'Host Subscription Activated',
-    subtitle: `Your subscription payment has been verified by the Stay In administration. ${
+    preheader: `Your Stay In subscription (${resolvedPlan}) is active until ${validUntil}.`,
+    badgeText: 'Subscription Active',
+    title: 'Subscription Activated',
+    subtitle: `Hello ${escapeHtml(hostName || 'Host Partner')}, your subscription has been activated. ${
       isApprovedHost
-        ? 'Your property listing is now <strong>LIVE</strong> and actively visible to guests across the platform.'
-        : 'Your host subscription is now active! Your property listing will go live as soon as final review is completed.'
+        ? 'Your property listing is now live and visible to guests.'
+        : 'Your property listing will go live once final review is completed.'
     }`,
-    detailsRows: [
-      { label: 'Host Partner', value: hostName },
-      { label: 'Activated Plan', value: planLabel || `${durationMonths} Month(s)` },
-      { label: 'Plan Duration', value: `${durationMonths} Month(s)` },
-      { label: 'Amount Paid', value: `₹${Number(amount || 0).toLocaleString('en-IN')}` },
-      { label: 'Payment Reference', value: transactionRef || 'Verified' },
-      { label: 'Plan Active Until', value: validUntil },
-      { label: 'Listing Status', value: isApprovedHost ? 'Active & Accepting Bookings' : 'Active Subscription' },
-    ],
+    detailsRows,
     ctaText: 'Open Host Dashboard',
     ctaUrl: hostDashboardUrl,
-    footerNote: 'Please retain this email as your official digital invoice. You can manage room inventory and review incoming guest bookings anytime from your Host Dashboard.',
+    footerNote: 'Manage rooms, availability, and incoming guest requests from your Host Dashboard.',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: `Host Subscription Activated: ${planLabel} (Valid Until ${validUntil})`,
-    text: `Hello ${hostName},\n\nYour host subscription for ${planLabel} has been verified and activated!\nValid Until: ${validUntil}\n\nGo to Dashboard: ${hostDashboardUrl}\n\nStay In Team`,
+    subject: 'Stay In | Subscription Update',
+    text: `Hello ${hostName || 'Host Partner'},\n\nYour Stay In subscription is active.\n\nPlan: ${resolvedPlan}\nDuration: ${durationMonths} Month(s)${numericAmount > 0 ? `\nAmount Paid: ${formattedAmount}` : ''}\nPayment Reference: ${transactionRef || 'Verified'}\nValid Until: ${validUntil}\nStatus: ${listingStatus}\n\nNext Action: Manage your property in the Host Dashboard:\n${hostDashboardUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Billing',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Subscription activated email to: ${hostEmail}`,
     successLog: `✅ Real Host Subscription Activated email dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send subscription activated email to [${hostEmail}]`,
@@ -1020,9 +975,10 @@ export async function sendPropertySubmissionToAdminEmail({
   const adminUrl = customAdminUrl || `${getPublicClientBaseUrl()}/enter`;
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Property Approval Request',
-    title: 'New Property Submitted for Approval',
-    subtitle: `Host <strong>${hostName || 'Partner'}</strong> has submitted <strong>${propertyName || 'a new property'}</strong> for admin verification.`,
+    preheader: `New property submission from ${hostName || 'a host'} awaits review.`,
+    badgeText: 'Property Submission',
+    title: 'New Property Submitted for Review',
+    subtitle: `Host <strong>${escapeHtml(hostName || 'Partner')}</strong> submitted <strong>${escapeHtml(propertyName || 'a new property')}</strong> for admin verification.`,
     detailsRows: [
       { label: 'Host Name', value: hostName || 'N/A' },
       { label: 'Host Email', value: hostEmail || 'N/A' },
@@ -1031,18 +987,19 @@ export async function sendPropertySubmissionToAdminEmail({
       { label: 'Property Type', value: propertyType || 'Stay' },
       { label: 'Location', value: location || 'N/A' },
       { label: 'Total Rooms', value: String(roomCount || 0) },
+      { label: 'Status', value: 'Pending Approval' },
     ],
     ctaText: 'Review in Admin Panel',
     ctaUrl: adminUrl,
-    footerNote: 'Please review the property details in the Admin Dashboard to approve or reject this listing.',
+    footerNote: 'Approve or reject this property listing from the Admin Dashboard.',
   });
 
   return dispatchBrandedEmail({
     to: adminEmail,
-    subject: `New Property Approval Request: ${propertyName || 'Listing'} by ${hostName || 'Host'}`,
-    text: `Hello Admin,\n\nHost ${hostName || 'Partner'} (${hostEmail || 'N/A'}) submitted "${propertyName || 'Listing'}" (${propertyType || 'Stay'}) in ${location || 'N/A'} for approval.\n\nReview at: ${adminUrl}\n\nStay In Team`,
+    subject: 'Stay In | New Property Submission',
+    text: `Hello Admin,\n\nA new property listing has been submitted for approval.\n\nHost: ${hostName || 'Partner'} (${hostEmail || 'N/A'})\nProperty: ${propertyName || 'Listing'} (${propertyType || 'Stay'})\nLocation: ${location || 'N/A'}\nTotal Rooms: ${roomCount || 0}\nStatus: Pending Approval\n\nNext Action: Review the property in the Admin Panel:\n${adminUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Admin',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Property submission alert to admin: ${adminEmail}`,
     successLog: `✅ Real Admin Property Submission Alert dispatched to [${adminEmail}]`,
     errorLog: `❌ Failed to send property submission alert to admin [${adminEmail}]`,
@@ -1063,12 +1020,13 @@ export async function sendPropertyApprovedToHostEmail({
   const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
 
   const htmlContent = buildBrandedEmailHtml({
+    preheader: `Your property ${propertyName || 'listing'} has been approved on Stay In.`,
     badgeText: 'Property Approved',
-    title: 'Your Property Has Been Approved',
-    subtitle: `Great news <strong>${hostName || 'Host'}</strong>! Your property <strong>${propertyName || 'listing'}</strong> has been approved by the Stay In administration. ${
+    title: 'Property Approved',
+    subtitle: `Hello ${escapeHtml(hostName || 'Host')}, your property <strong>${escapeHtml(propertyName || 'listing')}</strong> has been approved by the Stay In administration. ${
       isLive
-        ? 'Your listing is now <strong>LIVE</strong> and visible to guests.'
-        : 'Purchase and verify a subscription plan from your Host Dashboard to make your listing live to guests.'
+        ? 'Your listing is now live and visible to guests.'
+        : 'Activate a subscription plan from your Host Dashboard to publish your listing to guests.'
     }`,
     detailsRows: [
       { label: 'Host Partner', value: hostName || 'N/A' },
@@ -1079,15 +1037,15 @@ export async function sendPropertyApprovedToHostEmail({
     ],
     ctaText: 'Open Host Dashboard',
     ctaUrl: hostDashboardUrl,
-    footerNote: 'You can manage your rooms, pricing, and bookings anytime from your Host Dashboard.',
+    footerNote: 'Manage your rooms, pricing, and bookings anytime from your Host Dashboard.',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: `Property Approved: ${propertyName || 'Your Listing'} is Verified`,
-    text: `Hello ${hostName || 'Host'},\n\nYour property "${propertyName || 'Listing'}" has been approved by the Stay In admin.${isLive ? ' Your listing is now LIVE.' : ' Activate a subscription plan to go live.'}\n\nOpen Dashboard: ${hostDashboardUrl}\n\nStay In Team`,
+    subject: 'Stay In | Property Approval Update',
+    text: `Hello ${hostName || 'Host'},\n\nYour property "${propertyName || 'Listing'}" has been approved.\n\nStatus: Approved\nVisibility: ${isLive ? 'Live & Accepting Bookings' : 'Awaiting Active Plan'}\n\nNext Action: ${isLive ? 'Manage bookings in your Host Dashboard' : 'Activate a subscription plan to go live'}:\n${hostDashboardUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Host',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Property approved email to host: ${hostEmail}`,
     successLog: `✅ Real Host Property Approved email dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send property approved email to host [${hostEmail}]`,
@@ -1108,9 +1066,10 @@ export async function sendPropertyRejectedToHostEmail({
   const hostDashboardUrl = customDashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Property Review Update',
-    title: 'Property Listing Verification Update',
-    subtitle: `Hello <strong>${hostName}</strong>, our administration team reviewed <strong>${propertyName}</strong> and could not approve it in its current state.`,
+    preheader: `Verification update for your property ${propertyName}.`,
+    badgeText: 'Property Review',
+    title: 'Property Review Update',
+    subtitle: `Hello ${escapeHtml(hostName)}, our review team evaluated <strong>${escapeHtml(propertyName)}</strong> and could not approve it in its current state.`,
     detailsRows: [
       { label: 'Host Partner', value: hostName },
       { label: 'Property Name', value: propertyName },
@@ -1118,17 +1077,17 @@ export async function sendPropertyRejectedToHostEmail({
       { label: 'Status', value: 'Not Approved' },
       { label: 'Reason', value: rejectionReason },
     ],
-    ctaText: 'Update & Resubmit in Dashboard',
+    ctaText: 'Update & Resubmit',
     ctaUrl: hostDashboardUrl,
-    footerNote: 'You can update your property details, photos, or verification documents from your Host Dashboard anytime.',
+    footerNote: 'Update the requested details or verification documents from your Host Dashboard and resubmit.',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: `Property Review Update: ${propertyName}`,
-    text: `Hello ${hostName},\n\nYour property "${propertyName}" could not be approved.\nReason: ${rejectionReason}\n\nUpdate details at: ${hostDashboardUrl}\n\nStay In Team`,
+    subject: 'Stay In | Property Review Update',
+    text: `Hello ${hostName},\n\nYour property "${propertyName}" could not be approved.\n\nStatus: Not Approved\nReason: ${rejectionReason}\n\nNext Action: Update and resubmit your listing in the Host Dashboard:\n${hostDashboardUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Host',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Property rejected email to host: ${hostEmail}`,
     successLog: `✅ Real Host Property Rejected email dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send property rejected email to host [${hostEmail}]`,
@@ -1148,29 +1107,33 @@ export async function sendSubscriptionRejectedToHostEmail({
   retryUrl: customRetryUrl,
 }) {
   const retryUrl = customRetryUrl || `${getPublicClientBaseUrl()}/host/subscription`;
+  const formattedAmount = formatCurrencyInr(amount);
+  const resolvedReason = rejectionReason || 'UTR did not match bank statement records';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Payment Verification Update',
-    title: 'Subscription Verification Unsuccessful',
-    subtitle: `Hello ${hostName}, the administration was unable to verify your submitted payment for the <strong>${planLabel}</strong>.`,
+    preheader: `Verification update for your ${planLabel} subscription payment.`,
+    badgeText: 'Subscription Update',
+    title: 'Subscription Payment Could Not Be Verified',
+    subtitle: `Hello ${escapeHtml(hostName || 'Host Partner')}, the administration could not verify your submitted payment for <strong>${escapeHtml(planLabel)}</strong>.`,
     detailsRows: [
-      { label: 'Host Partner', value: hostName },
-      { label: 'Plan Attempted', value: planLabel },
-      { label: 'Amount', value: `₹${Number(amount || 0).toLocaleString('en-IN')}` },
+      { label: 'Host Partner', value: hostName || 'Host Partner' },
+      { label: 'Plan', value: planLabel },
+      ...(Number(amount || 0) > 0 ? [{ label: 'Amount', value: formattedAmount }] : []),
       { label: 'Submitted UTR', value: transactionRef || 'N/A' },
-      { label: 'Reason', value: rejectionReason || 'UTR did not match bank statement records' },
+      { label: 'Status', value: 'Verification Unsuccessful' },
+      { label: 'Reason', value: resolvedReason },
     ],
-    ctaText: 'Review & Re-submit Payment',
+    ctaText: 'Resubmit Subscription Payment',
     ctaUrl: retryUrl,
-    footerNote: 'Please verify that the 12-digit UTR on your banking receipt is entered accurately without spaces or missing digits.',
+    footerNote: 'Confirm the 12-digit UTR from your UPI transaction receipt before submitting again.',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: `Subscription Payment Update: ${planLabel}`,
-    text: `Hello ${hostName},\n\nYour subscription payment for ${planLabel} could not be verified.\nReason: ${rejectionReason}\n\nRetry at: ${retryUrl}\n\nStay In Team`,
+    subject: 'Stay In | Subscription Update',
+    text: `Hello ${hostName || 'Host Partner'},\n\nYour subscription payment could not be verified.\n\nPlan: ${planLabel}${Number(amount || 0) > 0 ? `\nAmount: ${formattedAmount}` : ''}\nSubmitted UTR: ${transactionRef || 'N/A'}\nReason: ${resolvedReason}\n\nNext Action: Verify your 12-digit UTR and resubmit at:\n${retryUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Support',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Subscription rejected email to: ${hostEmail}`,
     successLog: `✅ Real Host Subscription Rejected email dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send subscription rejected email to [${hostEmail}]`,
@@ -1270,22 +1233,22 @@ export async function sendPaymentSubmittedToHostEmail({
         .map((m) => {
           if (/^\d{4}-\d{2}$/.test(m)) {
             const [y, mon] = m.split('-');
-            return new Date(Number(y), Number(mon) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+            return new Date(Number(y), Number(mon) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
           }
           return m;
         })
         .join(', ');
     } else if (checkIn && checkOut) {
-      const start = new Date(checkIn).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-      const end = new Date(checkOut).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+      const start = new Date(checkIn).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+      const end = new Date(checkOut).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
       accommodationTimingValue = start === end ? start : `${start} – ${end}`;
     } else {
       accommodationTimingValue = durationDisplay || 'Monthly Stay';
     }
   } else {
     if (checkIn && checkOut) {
-      const start = new Date(checkIn).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-      const end = new Date(checkOut).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      const start = formatIstDate(checkIn);
+      const end = formatIstDate(checkOut);
       accommodationTimingValue = `${start} to ${end}`;
     } else {
       accommodationTimingValue = durationDisplay || 'Short Stay';
@@ -1297,40 +1260,41 @@ export async function sendPaymentSubmittedToHostEmail({
   const formattedUtr = /^[a-zA-Z0-9]{12}$/.test(cleanUtr)
     ? `${cleanUtr.slice(0, 4)} ${cleanUtr.slice(4, 8)} ${cleanUtr.slice(8, 12)}`
     : (transactionRef || '');
+  const formattedAmount = formatCurrencyInr(amount);
+  const timingValue = targetMonthLabel || accommodationTimingValue;
+  const resolvedDuration = isExtension ? targetMonthLabel || 'Next Month' : (durationDisplay || (isMonthly ? '1 Month' : '1 Night'));
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: isExtension ? 'Extending Validity · Verify UTR' : 'Payment Verification Required',
+    preheader: `${guestName || 'Guest'} submitted a UPI payment for Room ${roomNumber}. Verify the UTR in your dashboard.`,
+    badgeText: isExtension ? 'Extension Payment' : 'Payment Submitted',
     title: isExtension
-      ? `Validity Extension UTR Submitted for Room ${roomNumber}`
-      : `Guest Payment Submitted for Room ${roomNumber}`,
+      ? 'Stay Extension Payment Submitted'
+      : 'Booking Payment Submitted',
     subtitle: isExtension
-      ? `Existing resident <strong>${guestName}</strong> is <strong>Extending Validity</strong>${targetMonthLabel ? ` for <strong>${targetMonthLabel}</strong>` : ''} and submitted UPI payment of <strong>₹${Number(amount || 0).toLocaleString('en-IN')}</strong> (Room ${roomNumber} · ${resolvedCategory}). Verify the 12-digit UTR in your bank app to extend their stay.`
-      : `Guest <strong>${guestName}</strong> has submitted direct UPI transfer of <strong>₹${Number(amount || 0).toLocaleString('en-IN')}</strong> for <strong>Room ${roomNumber}</strong> (${resolvedCategory}). Please check your bank account or UPI app (PhonePe, GPay, Paytm) and verify to unlock the guest pass.`,
+      ? `Hello ${escapeHtml(hostName)}, resident <strong>${escapeHtml(guestName || 'Guest')}</strong> submitted a UPI extension payment for <strong>Room ${escapeHtml(roomNumber)} (${escapeHtml(resolvedCategory)})</strong>${targetMonthLabel ? ` for <strong>${escapeHtml(targetMonthLabel)}</strong>` : ''}. Match the UTR against your bank statement to confirm the extension.`
+      : `Hello ${escapeHtml(hostName)}, guest <strong>${escapeHtml(guestName || 'Guest')}</strong> submitted a UPI payment for <strong>Room ${escapeHtml(roomNumber)} (${escapeHtml(resolvedCategory)})</strong>. Verify the UTR against your bank statement to issue their check-in pass.`,
     detailsRows: [
-      { label: 'User Name', value: guestName || 'Guest' },
-      { label: 'Room Category', value: resolvedCategory },
-      { label: 'Room No.', value: `Room ${roomNumber}` },
-      { label: 'Duration', value: isExtension ? targetMonthLabel || 'Next Month' : (durationDisplay || (isMonthly ? '1 Month' : '1 Night')) },
-      { label: accommodationTimingLabel, value: targetMonthLabel || accommodationTimingValue },
-      { label: 'Paid Amount', value: `₹${Number(amount || 0).toLocaleString('en-IN')}` },
+      { label: 'Guest Name', value: guestName || 'Guest' },
+      { label: 'Room', value: `Room ${roomNumber} (${resolvedCategory})` },
+      { label: 'Duration', value: resolvedDuration },
+      { label: accommodationTimingLabel, value: timingValue },
+      { label: 'Amount Paid', value: formattedAmount },
       { label: 'UPI Reference (UTR)', value: formattedUtr || 'N/A' },
-      { label: 'Status', value: isExtension ? 'Extending Validity (Verify UTR)' : 'Pending Your Confirmation' },
+      { label: 'Status', value: isExtension ? 'Pending Extension Verification' : 'Pending Payment Verification' },
     ],
-    ctaText: isExtension ? 'Verify Extension Payment' : 'Verify Payment & Unlock Pass',
+    ctaText: isExtension ? 'Verify Extension Payment' : 'Verify Payment',
     ctaUrl: hostDashboardUrl,
     footerNote: isExtension
-      ? 'Once you verify this UTR in Requests, the booking extends automatically for the next month and updates the Resident ID Pass.'
-      : 'Once you verify this payment in your Host Dashboard, the guest\'s official Check-In Pass Code is automatically generated and active.',
+      ? 'Verifying this UTR extends the resident pass for the next billing period.'
+      : 'Verifying this UTR confirms the booking and issues the guest check-in pass code.',
   });
 
   return dispatchBrandedEmail({
     to: hostEmail,
-    subject: isExtension
-      ? `Extending Validity: ₹${amount} UTR for Room ${roomNumber} (${targetMonthLabel || 'Next Month'}) - ${guestName}`
-      : `Payment Submitted: ₹${amount} for Room ${roomNumber} by ${guestName} (UTR: ${formattedUtr})`,
-    text: `Hello ${hostName},\n\nGuest ${guestName} has submitted UPI payment of ₹${amount} for Room ${roomNumber} (${resolvedCategory})${isExtension ? ` [Extending Validity: ${targetMonthLabel}]` : ''}.\nDuration: ${durationDisplay || ''}\n${accommodationTimingLabel}: ${targetMonthLabel || accommodationTimingValue}\nUTR: ${formattedUtr}\n\nVerify and Confirm at: ${hostDashboardUrl}\n\nStay In Team`,
+    subject: 'Stay In | Booking Payment Submitted',
+    text: `Hello ${hostName},\n\n${isExtension ? 'A stay extension payment' : 'A booking payment'} has been submitted for verification.\n\nGuest: ${guestName || 'Guest'}\nRoom: Room ${roomNumber} (${resolvedCategory})\nDuration: ${resolvedDuration}\n${accommodationTimingLabel}: ${timingValue}\nAmount Paid: ${formattedAmount}\nUPI Reference (UTR): ${formattedUtr || 'N/A'}\nStatus: ${isExtension ? 'Pending Extension Verification' : 'Pending Payment Verification'}\n\nNext Action: Verify the UTR in your Host Dashboard:\n${hostDashboardUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Payments',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Guest payment submitted alert to host: ${hostEmail}`,
     successLog: `✅ Real Host Payment Submission Alert dispatched to [${hostEmail}]`,
     errorLog: `❌ Failed to send host payment submission alert to [${hostEmail}]`,
@@ -1356,36 +1320,36 @@ export async function sendPaymentRejectedToGuestEmail({
   const bookingUrl =
     customBookingUrl ||
     `${getPublicClientBaseUrl()}/booking/${bookingId}`;
+  const refValue = bookingReferenceId || bookingId || 'N/A';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: canResubmit ? 'Payment Action Needed' : 'Payment Rejected',
-    title: isExtension
-      ? 'Extension Payment Verification Issue'
-      : (canResubmit ? 'Please Resubmit Your 12-Digit UTR' : 'Payment Reference Rejected'),
-    subtitle: `Hello <strong>${guestName}</strong>, the host for <strong>${stayTitle || 'your stay'}</strong> (Room ${roomNumber}) could not verify your submitted payment reference.${canResubmit ? ' You can resubmit the correct 12-digit UTR using the link below.' : ''}`,
+    preheader: `Payment verification update for Room ${roomNumber} at ${stayTitle || 'your stay'}.`,
+    badgeText: canResubmit ? 'Resubmission Needed' : 'Payment Update',
+    title: 'Payment Verification Update',
+    subtitle: `Hello ${escapeHtml(guestName)}, the host for <strong>${escapeHtml(stayTitle || 'your stay')}</strong> (Room ${escapeHtml(roomNumber)}) could not verify your ${isExtension ? 'extension ' : ''}payment reference.${
+      canResubmit ? ' Check your UPI receipt and resubmit the 12-digit UTR using the link below.' : ''
+    }`,
     detailsRows: [
-      { label: 'Booking Reference', value: bookingReferenceId || bookingId || 'N/A' },
+      { label: 'Booking Reference', value: refValue },
       { label: 'Property', value: stayTitle || 'Stay In Property' },
-      { label: 'Room No.', value: `Room ${roomNumber}` },
+      { label: 'Room', value: `Room ${roomNumber}` },
       { label: 'Submitted UTR', value: transactionRef || 'N/A' },
       { label: 'Reason', value: rejectionReason },
-      { label: 'Next Step', value: canResubmit ? 'Resubmit Valid 12-Digit UTR' : 'Contact Host / Support' },
+      { label: 'Next Action', value: canResubmit ? 'Resubmit 12-Digit UTR' : 'Contact Host or Support' },
     ],
-    ctaText: canResubmit ? 'Resubmit Payment Reference' : 'View Booking Details',
+    ctaText: canResubmit ? 'Resubmit Payment UTR' : 'View Booking Details',
     ctaUrl: bookingUrl,
     footerNote: canResubmit
-      ? 'Double-check your UPI app (GPay, PhonePe, Paytm) for the exact 12-digit UTR/reference number before submitting.'
-      : 'Maximum UTR attempts reached for this reservation. Contact support or explore other bookings from your account.',
+      ? 'Verify the exact 12-digit UTR in your UPI app before resubmitting.'
+      : 'Maximum UTR verification attempts reached for this reservation.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
-    subject: canResubmit
-      ? `Action Required: Resubmit Payment UTR for ${stayTitle || 'Your Stay'} (Room ${roomNumber})`
-      : `Payment Update: UTR Rejected for ${stayTitle || 'Your Stay'} (Room ${roomNumber})`,
-    text: `Hello ${guestName},\n\nThe host could not verify your payment UTR (${transactionRef || 'N/A'}) for Room ${roomNumber} at ${stayTitle}.\nReason: ${rejectionReason}\n\nOpen booking: ${bookingUrl}\n\nStay In Team`,
+    subject: 'Stay In | Payment Verification Update',
+    text: `Hello ${guestName},\n\nThe host could not verify your submitted payment UTR.\n\nBooking Reference: ${refValue}\nProperty: ${stayTitle || 'Stay In Property'}\nRoom: Room ${roomNumber}\nSubmitted UTR: ${transactionRef || 'N/A'}\nReason: ${rejectionReason}\nNext Action: ${canResubmit ? 'Resubmit your 12-digit UTR' : 'View your booking details'} at:\n${bookingUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Payments',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Payment rejected alert to guest: ${guestEmail}`,
     successLog: `✅ Real Guest Payment Rejection Alert dispatched to [${guestEmail}]`,
     errorLog: `❌ Failed to send guest payment rejection alert to [${guestEmail}]`,
@@ -1411,55 +1375,55 @@ export async function sendExtendValidityReminderEmail({
   dashboardUrl: customUrl,
 }) {
   const targetUrl = customUrl || `${getPublicClientBaseUrl()}/booking/${bookingId}`;
+  const formattedAmount = formatCurrencyInr(amount);
 
-  let badgeText = 'Extend Validity Reminder';
-  let title = `Extend Your Stay at ${stayTitle}`;
+  let badgeText = 'Renewal Reminder';
+  let title = `Stay Extension Available for ${nextMonthLabel || 'Next Month'}`;
   let subtitle = '';
-  let subject = '';
   let timeRemainingText = '';
 
   if (type === 'PRE_5_DAY') {
-    badgeText = 'Ending in 5 Days';
-    title = `Renew Your Stay for ${nextMonthLabel}`;
-    subject = `Reminder: Your stay at ${stayTitle} ends soon — Extend for ${nextMonthLabel}`;
-    timeRemainingText = daysUntilEnd <= 1 ? 'Ending tomorrow' : `${daysUntilEnd} days left in current month`;
-    subtitle = `Hi <strong>${guestName}</strong>, your monthly stay in <strong>Room ${roomNumber}</strong> (${roomType}) at <strong>${stayTitle}</strong> is ending soon. You can extend for <strong>${nextMonthLabel}</strong> in 1 tap by paying the rent &amp; submitting your UTR — no forms or Aadhaar re-upload needed.`;
+    badgeText = 'Renewal Upcoming';
+    title = `Stay Extension Reminder for ${nextMonthLabel || 'Next Month'}`;
+    timeRemainingText = daysUntilEnd <= 1 ? '1 day left in current term' : `${daysUntilEnd} days left in current term`;
+    subtitle = `Hello ${escapeHtml(guestName)}, your monthly stay in <strong>Room ${escapeHtml(roomNumber)} (${escapeHtml(roomType)})</strong> at <strong>${escapeHtml(stayTitle)}</strong> is nearing the end of its current billing period. You can extend for <strong>${escapeHtml(nextMonthLabel || 'next month')}</strong> by submitting your UPI rent payment and 12-digit UTR.`;
   } else if (type === 'LAST_DAY') {
-    badgeText = 'Last Day to Extend Validity';
-    title = `Last Day to Extend Room ${roomNumber}`;
-    subject = `Last day to extend validity — ${stayTitle} (Room ${roomNumber})`;
-    timeRemainingText = 'Last day today (expires tonight)';
-    subtitle = `Hi <strong>${guestName}</strong>, today is the <strong>last day to extend validity</strong> for <strong>Room ${roomNumber}</strong> at <strong>${stayTitle}</strong> (${nextMonthLabel}) without re-filling any booking details or uploading Aadhaar again.`;
+    badgeText = 'Final Day Window';
+    title = `Final Day of Extension Window for Room ${roomNumber}`;
+    timeRemainingText = 'Final day of current extension window';
+    subtitle = `Hello ${escapeHtml(guestName)}, today is the final day of the renewal window to extend <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong> for <strong>${escapeHtml(nextMonthLabel || 'next month')}</strong> using your existing Resident ID Pass.`;
   } else {
-    badgeText = `${daysLeft} Days Left to Extend`;
-    title = `Extend Validity — ${daysLeft} Days Left`;
-    subject = `Extend validity for ${stayTitle} (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)`;
-    timeRemainingText = `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining`;
-    subtitle = `Hi <strong>${guestName}</strong>, your booked month at <strong>${stayTitle}</strong> (Room ${roomNumber}) has ended. You still have <strong>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</strong> to extend for <strong>${nextMonthLabel}</strong> with just UPI payment + 12-digit UTR.`;
+    badgeText = 'Extension Window Open';
+    title = `Extend Your Stay at ${stayTitle}`;
+    timeRemainingText = `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining in extension window`;
+    subtitle = `Hello ${escapeHtml(guestName)}, your previous billing term in <strong>Room ${escapeHtml(roomNumber)}</strong> at <strong>${escapeHtml(stayTitle)}</strong> has ended. You can extend your stay for <strong>${escapeHtml(nextMonthLabel || 'next month')}</strong> by submitting your UPI payment and 12-digit UTR.`;
   }
 
+  const subject = 'Stay In | Monthly Billing Update';
+
   const htmlContent = buildBrandedEmailHtml({
+    preheader: `Monthly stay renewal reminder for Room ${roomNumber} at ${stayTitle}.`,
     badgeText,
     title,
     subtitle,
     detailsRows: [
       { label: 'Property', value: stayTitle || 'Stay In Property' },
-      { label: 'Room No.', value: `Room ${roomNumber} (${roomType})` },
-      { label: 'Next Month', value: nextMonthLabel || 'Next Month' },
-      { label: 'Monthly Rent', value: `₹${Number(amount || 0).toLocaleString('en-IN')}` },
-      { label: 'Window Status', value: timeRemainingText },
+      { label: 'Room', value: `Room ${roomNumber} (${roomType})` },
+      { label: 'Renewal Period', value: nextMonthLabel || 'Next Month' },
+      { label: 'Monthly Rent', value: formattedAmount },
+      { label: 'Renewal Status', value: timeRemainingText },
     ],
-    ctaText: 'Extend Validity Now',
+    ctaText: 'Extend Stay',
     ctaUrl: targetUrl,
-    footerNote: 'No personal details or Aadhaar photo re-upload needed — just scan QR and submit your 12-digit UTR.',
+    footerNote: 'Submit your UPI payment and 12-digit UTR in your booking page; no duplicate Aadhaar or form submission is needed.',
   });
 
   return dispatchBrandedEmail({
     to: guestEmail,
     subject,
-    text: `${subject}\n\nHello ${guestName},\nProperty: ${stayTitle}\nRoom: Room ${roomNumber} (${roomType})\nNext Month: ${nextMonthLabel}\nRent: ₹${amount}\nStatus: ${timeRemainingText}\n\nExtend now at: ${targetUrl}\n\nStay In Team`,
+    text: `Hello ${guestName},\n\nMonthly renewal update for your stay at ${stayTitle}.\n\nProperty: ${stayTitle || 'Stay In Property'}\nRoom: Room ${roomNumber} (${roomType})\nRenewal Period: ${nextMonthLabel || 'Next Month'}\nMonthly Rent: ${formattedAmount}\nRenewal Status: ${timeRemainingText}\n\nNext Action: Pay via UPI and submit your 12-digit UTR to extend your stay:\n${targetUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Renewals',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Extend Validity (${type}) email to: ${guestEmail} | Subject: ${subject}`,
     successLog: `✅ Extend Validity Email (${type}) sent to [${guestEmail}]`,
     errorLog: `❌ Failed to send extend validity email to [${guestEmail}]`,
@@ -1475,34 +1439,38 @@ export async function sendManagerInviteEmail({
   propertyName,
   inviteUrl,
   expiresHours = 72,
+  expiresAt = null,
 }) {
   if (!managerEmail) return null;
   const resolvedOwner = ownerName || hostName || 'Property Owner';
   const resolvedTitle = stayTitle || propertyName || 'Stay In Property';
-  const targetUrl = inviteUrl || `${getClientBaseUrl()}/?managerRequests=1`;
-  const subject = `Property Manager Invitation — ${resolvedTitle}`;
+  const targetUrl = inviteUrl || `${getPublicClientBaseUrl()}/?managerRequests=1`;
+  const istExpiry = expiresAt ? formatIstDateTime(expiresAt) : '';
+  const validityDisplay = istExpiry ? `Until ${istExpiry} (Single-use)` : `${expiresHours} Hours (Single-use)`;
+  const subject = 'Stay In | Manager Invitation';
 
   const htmlContent = buildBrandedEmailHtml({
+    preheader: `${resolvedOwner} invited you to manage ${resolvedTitle} on Stay In.`,
     badgeText: 'Manager Invitation',
-    title: `Manage ${resolvedTitle}`,
-    subtitle: `Hi <strong>${managerName || 'Partner'}</strong>, <strong>${resolvedOwner}</strong> invited you to act as the Property Manager for <strong>${resolvedTitle}</strong> on Stay In. Accept this single-use invitation within ${expiresHours} hours to activate your access.`,
+    title: `Property Manager Invitation for ${resolvedTitle}`,
+    subtitle: `Hello ${escapeHtml(managerName || 'Partner')}, <strong>${escapeHtml(resolvedOwner)}</strong> has invited you to serve as the Property Manager for <strong>${escapeHtml(resolvedTitle)}</strong> on Stay In. Open the single-use invitation link below to activate your manager access.`,
     detailsRows: [
       { label: 'Property', value: resolvedTitle },
       { label: 'Invited By', value: resolvedOwner },
-      { label: 'Assigned Role', value: 'Property Manager (Rooms, Users & Paid)' },
-      { label: 'Link Validity', value: `${expiresHours} Hours (Single-use)` },
+      { label: 'Assigned Role', value: 'Property Manager (Rooms, Guests & Payments)' },
+      { label: 'Invitation Validity', value: validityDisplay },
     ],
-    ctaText: 'Accept Invitation & Open Dashboard',
+    ctaText: 'Accept Invitation',
     ctaUrl: targetUrl,
-    footerNote: 'Do not share this invitation link. You will set or verify your own login credentials on the Stay In Host Login window.',
+    footerNote: 'Do not share this invitation link. Sign in or set your credentials in the Stay In Host portal.',
   });
 
   return dispatchBrandedEmail({
     to: managerEmail,
     subject,
-    text: `${subject}\n\nHello ${managerName || 'Partner'},\n${resolvedOwner} invited you to manage ${resolvedTitle} on Stay In.\n\nAccept invitation within ${expiresHours} hours:\n${targetUrl}\n\nStay In Team`,
+    text: `Hello ${managerName || 'Partner'},\n\n${resolvedOwner} invited you to act as the Property Manager for ${resolvedTitle} on Stay In.\n\nProperty: ${resolvedTitle}\nInvited By: ${resolvedOwner}\nAssigned Role: Property Manager (Rooms, Guests & Payments)\nInvitation Validity: ${validityDisplay}\n\nNext Action: Accept your single-use invitation:\n${targetUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Team',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Manager Invite email to: ${managerEmail} | URL: ${targetUrl}`,
     successLog: `✅ Manager Invitation email sent to [${managerEmail}]`,
     errorLog: `❌ Failed to send Manager Invitation email to [${managerEmail}]`,
@@ -1519,29 +1487,30 @@ export async function sendPropertyUpdatedToManagerEmail({
   if (!managerEmail) return null;
   const resolvedOwner = ownerName || 'Property Owner';
   const resolvedTitle = stayTitle || 'Stay In Property';
-  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/?managerRequests=1`;
-  const subject = `Property Details Updated — ${resolvedTitle}`;
+  const targetUrl = dashboardUrl || `${getPublicClientBaseUrl()}/?managerRequests=1`;
+  const subject = 'Stay In | Property Details Update';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Property Updated',
-    title: `${resolvedTitle} Updated`,
-    subtitle: `Hi <strong>${managerName || 'Partner'}</strong>, <strong>${resolvedOwner}</strong> has updated the property details for <strong>${resolvedTitle}</strong> on Stay In. Open your Property Manager dashboard to review the latest rooms, pricing, and bookings.`,
+    preheader: `${resolvedOwner} updated property details for ${resolvedTitle}.`,
+    badgeText: 'Property Update',
+    title: `Property Details Updated: ${resolvedTitle}`,
+    subtitle: `Hello ${escapeHtml(managerName || 'Partner')}, <strong>${escapeHtml(resolvedOwner)}</strong> updated the listing details for <strong>${escapeHtml(resolvedTitle)}</strong>. Open your Property Manager dashboard to review the updated rooms, pricing, and bookings.`,
     detailsRows: [
       { label: 'Property', value: resolvedTitle },
       { label: 'Updated By', value: `${resolvedOwner} (Owner)` },
-      { label: 'Your Role', value: 'Property Manager (Rooms, Users & Paid)' },
+      { label: 'Your Role', value: 'Property Manager (Rooms, Guests & Payments)' },
     ],
     ctaText: 'Open Manager Dashboard',
     ctaUrl: targetUrl,
-    footerNote: 'If you are not signed in yet, you will be prompted to verify via the Stay In Host Login window before entering the dashboard.',
+    footerNote: 'Sign in with your Stay In host credentials if prompted.',
   });
 
   return dispatchBrandedEmail({
     to: managerEmail,
     subject,
-    text: `${subject}\n\nHello ${managerName || 'Partner'},\n${resolvedOwner} updated ${resolvedTitle} on Stay In.\n\nOpen your dashboard:\n${targetUrl}\n\nStay In Team`,
+    text: `Hello ${managerName || 'Partner'},\n\n${resolvedOwner} updated property details for ${resolvedTitle} on Stay In.\n\nProperty: ${resolvedTitle}\nUpdated By: ${resolvedOwner} (Owner)\n\nNext Action: Review the updates in your Manager Dashboard:\n${targetUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Team',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Property Updated email to manager: ${managerEmail} | URL: ${targetUrl}`,
     successLog: `✅ Property Updated email sent to manager [${managerEmail}]`,
     errorLog: `❌ Failed to send Property Updated email to manager [${managerEmail}]`,
@@ -1558,30 +1527,32 @@ export async function sendManagerAssignmentAlertToOwnerEmail({
   dashboardUrl,
 }) {
   if (!ownerEmail) return null;
-  const targetUrl = dashboardUrl || `${getClientBaseUrl()}/host/dashboard`;
-  const subject = `Security Alert: Property Manager ${actionLabel} — ${stayTitle || 'Stay In'}`;
+  const resolvedTitle = stayTitle || 'Stay In Property';
+  const targetUrl = dashboardUrl || `${getPublicClientBaseUrl()}/host/dashboard`;
+  const subject = 'Stay In | Manager Access Update';
 
   const htmlContent = buildBrandedEmailHtml({
-    badgeText: 'Owner Security Alert',
-    title: `Manager ${actionLabel}`,
-    subtitle: `Hi <strong>${ownerName || 'Host Partner'}</strong>, this is an owner-only security confirmation that the Property Manager assignment for <strong>${stayTitle || 'your property'}</strong> was updated.`,
+    preheader: `Property manager assignment update for ${resolvedTitle}.`,
+    badgeText: 'Owner Security Notice',
+    title: `Property Manager ${actionLabel}`,
+    subtitle: `Hello ${escapeHtml(ownerName || 'Host Partner')}, this confirmation notifies you that the Property Manager access for <strong>${escapeHtml(resolvedTitle)}</strong> was updated.`,
     detailsRows: [
-      { label: 'Property', value: stayTitle || 'Stay In Property' },
+      { label: 'Property', value: resolvedTitle },
       { label: 'Action', value: actionLabel },
       ...(managerName ? [{ label: 'Manager Name', value: managerName }] : []),
       ...(managerEmail ? [{ label: 'Manager Email', value: managerEmail }] : []),
     ],
     ctaText: 'Open Host Dashboard',
     ctaUrl: targetUrl,
-    footerNote: 'If you did not authorize this change, remove the manager immediately from your Property tab and reset your password.',
+    footerNote: 'If you did not authorize this change, remove the manager from your Property tab and update your password.',
   });
 
   return dispatchBrandedEmail({
     to: ownerEmail,
     subject,
-    text: `${subject}\n\nProperty: ${stayTitle}\nAction: ${actionLabel}\nManager: ${managerName || 'N/A'} (${managerEmail || 'N/A'})\n\nManage at: ${targetUrl}`,
+    text: `Hello ${ownerName || 'Host Partner'},\n\nProperty Manager access for ${resolvedTitle} was updated.\n\nProperty: ${resolvedTitle}\nAction: ${actionLabel}\nManager: ${managerName || 'N/A'} (${managerEmail || 'N/A'})\n\nManage access in your Host Dashboard:\n${targetUrl}\n\nStay In`,
     html: htmlContent,
-    senderLabel: 'Stay In Security',
+    senderLabel: 'Stay In',
     simulatorLog: `[LOCAL EMAIL SIMULATOR] Owner Manager Alert (${actionLabel}) to: ${ownerEmail}`,
     successLog: `✅ Owner Manager Alert (${actionLabel}) sent to [${ownerEmail}]`,
     errorLog: `❌ Failed to send Owner Manager Alert to [${ownerEmail}]`,

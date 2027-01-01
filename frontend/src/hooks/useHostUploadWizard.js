@@ -132,8 +132,12 @@ export function useHostUploadWizard({
   showToast,
 }) {
   const loadedEmailRef = useRef(null);
+  const wizardMountTimeRef = useRef(0);
   const stopReveal = useRef(null);
-  useEffect(() => () => stopReveal.current?.(), []);
+  useEffect(() => {
+    wizardMountTimeRef.current = Date.now();
+    return () => stopReveal.current?.();
+  }, []);
   // Real-time socket sync for host approval/rejection state
   useEffect(() => {
     const socket = getSocket();
@@ -163,10 +167,20 @@ export function useHostUploadWizard({
   // Window unload listener to flush draft and prevent accidental loss on refresh
   useEffect(() => {
     const handleBeforeUnload = (e) => {
+      // Skip re-saving draft or prompting when leaving explicitly via navbar Back button
+      if (typeof window !== 'undefined' && window.__stayinAllowUploadExit) {
+        window.__stayinAllowUploadExit = false;
+        return;
+      }
+
       const activeStep = activeStepRef.current;
-      saveDraftToStorage(formData, activeStep, googleMapsUrl, user);
+      const userKey = user?.email || user?._id || 'guest';
+      const existingDraft = loadDraftFromStorage(user);
+      saveDraftToStorage(formData, activeStep, googleMapsUrl, user, {
+        isDirty: existingDraft?.isDirty !== false,
+      });
       if (Array.isArray(formData.images) && formData.images.length > 0) {
-        saveImagesToIndexedDB(formData.images);
+        saveImagesToIndexedDB(formData.images, userKey);
       }
 
       // Prompt confirmation on refresh/tab close if on photos tab or any progress made
@@ -314,6 +328,29 @@ export function useHostUploadWizard({
           setFormData((prev) => {
             const currentDraft = loadDraftFromStorage(user);
             const draftFormData = currentDraft?.formData || {};
+            const isDirtyDraft = Boolean(
+              currentDraft &&
+              currentDraft.formData &&
+              (
+                currentDraft.isDirty === true ||
+                (currentDraft.isDirty === undefined && currentDraft.updatedAt && Number(currentDraft.updatedAt) > wizardMountTimeRef.current)
+              )
+            );
+
+            // If the host has unsaved local edits (even clearing fields or deleting all
+            // rules/facilities/photos/rooms), keep their exact draft values intact.
+            if (isDirtyDraft) {
+              const patched = {
+                ...prev,
+                rating: computeStayRating(prop).rating || prev.rating || 0,
+                status: prop.status || prev.status || 'Pending Approval',
+              };
+              const preservedStep = (currentDraft?.activeStep && Number(currentDraft.activeStep) >= 1)
+                ? Number(currentDraft.activeStep)
+                : activeStepRef.current;
+              saveDraftToStorage(patched, preservedStep, googleMapsUrl, user, { isDirty: true });
+              return patched;
+            }
 
             const mergedRules = (Array.isArray(prop.rules) && prop.rules.length > 0)
               ? prop.rules
@@ -386,7 +423,7 @@ export function useHostUploadWizard({
             const preservedStep = (currentDraft?.activeStep && Number(currentDraft.activeStep) >= 1)
               ? Number(currentDraft.activeStep)
               : activeStepRef.current;
-            saveDraftToStorage(updated, preservedStep, googleMapsUrl, user);
+            saveDraftToStorage(updated, preservedStep, googleMapsUrl, user, { isDirty: false });
             return updated;
           });
         } else if (hostRes && hostRes.hasProperty === false) {

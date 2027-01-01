@@ -67,11 +67,14 @@ export function markServerAwake() {
 
 export function startServerWakeMonitor() {
   if (typeof window === 'undefined' || typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return;
+  const isHostUploadPage = window.location.pathname.startsWith('/host/upload');
   isServerSleeping = true;
   if (wakeMonitorTimer !== null) return;
 
   wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
-  emitWakeState(true, wakeSecondsLeft);
+  if (!isHostUploadPage) {
+    emitWakeState(true, wakeSecondsLeft);
+  }
 
   const pingHealth = async () => {
     if (inFlightWakePing) return;
@@ -86,7 +89,7 @@ export function startServerWakeMonitor() {
         markServerAwake();
       }
     } catch {
-      // Backend still waking up; page will reload at 0
+      // Backend still waking up; keep retrying without reloading on host upload form
     } finally {
       inFlightWakePing = false;
     }
@@ -96,15 +99,24 @@ export function startServerWakeMonitor() {
 
   wakeMonitorTimer = setInterval(() => {
     if (!isServerSleeping) return;
+    const onHostUpload = typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload');
     wakeSecondsLeft -= 1;
     if (wakeSecondsLeft <= 0) {
+      if (onHostUpload) {
+        // Never force-reload the host property form while switching apps or editing
+        wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
+        pingHealth();
+        return;
+      }
       emitWakeState(true, 0);
       clearInterval(wakeMonitorTimer);
       wakeMonitorTimer = null;
       window.location.reload();
       return;
     }
-    emitWakeState(true, wakeSecondsLeft);
+    if (!onHostUpload) {
+      emitWakeState(true, wakeSecondsLeft);
+    }
   }, 1000);
 }
 

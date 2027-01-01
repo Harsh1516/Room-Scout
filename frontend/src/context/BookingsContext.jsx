@@ -151,11 +151,13 @@ export function BookingsProvider({ children }) {
     };
 
     const handleFocus = () => {
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload')) return;
       fetchBookings(false);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        if (typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload')) return;
         fetchBookings(false);
       }
     };

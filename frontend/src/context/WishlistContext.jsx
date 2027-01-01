@@ -210,7 +210,10 @@ export function WishlistProvider({ children }) {
     if (!userKey) return;
 
     const handleForceSync = () => fetchWishlist(true);
-    const handlePassiveSync = () => fetchWishlist(false);
+    const handlePassiveSync = () => {
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload')) return;
+      fetchWishlist(false);
+    };
 
     window.addEventListener('stayhub_admin_sync', handleForceSync);
     window.addEventListener('stayhub_rooms_updated', handleForceSync);
@@ -218,7 +221,10 @@ export function WishlistProvider({ children }) {
     window.addEventListener('focus', handlePassiveSync);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') fetchWishlist(false);
+      if (document.visibilityState === 'visible') {
+        if (typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload')) return;
+        fetchWishlist(false);
+      }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 

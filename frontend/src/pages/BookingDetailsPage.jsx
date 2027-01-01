@@ -344,6 +344,15 @@ export function BookingDetailsPage({ onLoginClick }) {
               const cleanHostPhone = String(rawHostPhone).replace(/^\+?91[\s-]*/, '').trim();
               const cleanDigits = String(rawHostPhone).replace(/\D/g, '');
               const waPhone = cleanDigits.length === 10 ? `91${cleanDigits}` : cleanDigits;
+              const guestFullName = String(
+                booking.fullName || booking.guestName || user?.name || 'Guest'
+              ).trim();
+              const finalBookingAmount = totalAmount.toLocaleString('en-IN');
+              const whatsappMessage = [
+                'Hi, please check my Stay In request.',
+                `Name: ${guestFullName}`,
+                `Amount: ₹${finalBookingAmount}`,
+              ].join('\n');
 
               return (
                 <div className="space-y-4 pt-1">
@@ -359,9 +368,7 @@ export function BookingDetailsPage({ onLoginClick }) {
                     <div className="pt-1 pb-1 flex items-center justify-center gap-3">
                       {waPhone && (
                         <a
-                          href={`https://wa.me/${waPhone}?text=Hi,%20I%20have%20a%20booking%20${encodeURIComponent(
-                            booking.bookingReferenceId || ''
-                          )}%20for%20Room%20${encodeURIComponent(booking.roomNumber || '')}`}
+                          href={`https://wa.me/${waPhone}?text=${encodeURIComponent(whatsappMessage)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="min-h-[46px] px-8 py-2.5 rounded-full bg-gradient-to-b from-[#25D366] to-[#1eb755] hover:from-[#28e26d] hover:to-[#22c35b] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-[0_4px_14px_rgba(37,211,102,0.32)] hover:shadow-[0_6px_20px_rgba(37,211,102,0.42)] active:scale-95 transition-all cursor-pointer select-none"

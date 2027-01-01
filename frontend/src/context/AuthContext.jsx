@@ -414,6 +414,9 @@ export function AuthProvider({ children }) {
  };
 
  const handleFocus = () => {
+ if (typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload')) {
+ return;
+ }
  if (localStorage.getItem('stayin_token') || localStorage.getItem('stayhub_jwt_token')) {
  verifyToken();
  }

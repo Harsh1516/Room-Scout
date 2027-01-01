@@ -207,7 +207,7 @@ describe('Email OTP Authentication System Tests', () => {
         assert.equal(sentPayloads[0].body.from, 'Stay In Alerts <alerts@stayin.example>');
         assert.equal(sentPayloads[0].body.reply_to, 'support@stayin.example');
         assert.equal(sentPayloads[3].body.subject.includes('SECRET9988'), false);
-        assert.equal(sentPayloads[3].body.subject, 'Your Stay In Temporary Password');
+        assert.equal(sentPayloads[3].body.subject, 'Stay In | Temporary Password');
       } finally {
         globalThis.fetch = origFetch;
         if (prevResend === undefined) delete process.env.RESEND_API_KEY;

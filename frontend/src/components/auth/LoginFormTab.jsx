@@ -1,7 +1,6 @@
-import { GoogleLogin } from '@react-oauth/google';
-import { ErrorBoundary } from '../common/ErrorBoundary';
 import { OtpVerificationForm } from './OtpVerificationForm';
 import { ForgotPasswordForm } from './ForgotPasswordForm';
+import { GoogleAuthButton } from './GoogleAuthButton';
 
 export function LoginFormTab({
   tabRef,
@@ -58,7 +57,7 @@ export function LoginFormTab({
           <h1 className={`text-[30px] font-bold tracking-tight leading-none ${
             !isOtpMode && !isForgotMode
               ? accountType === 'host'
-                ? 'text-purple-600'
+                ? 'text-blue-800'
                 : 'text-emerald-700'
               : 'text-[#1f1b16]'
           }`}>
@@ -131,11 +130,11 @@ export function LoginFormTab({
             {/* Email Input Field */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -164,11 +163,11 @@ export function LoginFormTab({
             {/* Password Input Field */}
             <div className={`flex items-center py-2.5 sm:py-3 transition-all duration-200 rounded-full px-4 sm:px-5 border focus-within:ring-2 ${
               accountType === 'host'
-                ? 'bg-purple-50/70 border-purple-200/90 focus-within:border-purple-400 focus-within:ring-purple-200/60'
+                ? 'bg-blue-50/70 border-blue-200/90 focus-within:border-blue-600 focus-within:ring-blue-200/60'
                 : 'bg-emerald-50/60 border-emerald-200/90 focus-within:border-emerald-500 focus-within:ring-emerald-200/60'
             }`}>
               <svg
-                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-purple-400' : 'text-emerald-500'}`}
+                className={`w-4 h-4 mr-2.5 shrink-0 ${accountType === 'host' ? 'text-blue-600' : 'text-emerald-500'}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -240,7 +239,7 @@ export function LoginFormTab({
                   onChange={(e) => setRememberDevice(e.target.checked)}
                   tabIndex={isRegisterMode ? -1 : 0}
                   className={`w-4.5 h-4.5 rounded border-slate-300 focus:ring-0 cursor-pointer ${
-                    accountType === 'host' ? 'text-purple-500 accent-purple-500' : 'text-[#059669] accent-[#059669]'
+                    accountType === 'host' ? 'text-[#1d4ed8] accent-[#1d4ed8]' : 'text-[#059669] accent-[#059669]'
                   }`}
                 />
                 <span>Remember device</span>
@@ -256,7 +255,7 @@ export function LoginFormTab({
                 tabIndex={isRegisterMode ? -1 : 0}
                 className={`font-semibold transition-colors cursor-pointer text-[13.5px] sm:text-sm ${
                   accountType === 'host'
-                    ? 'text-purple-600 hover:text-purple-700'
+                    ? 'text-[#1e40af] hover:text-blue-900'
                     : 'text-[#047857] hover:text-emerald-700'
                 }`}
               >
@@ -272,7 +271,7 @@ export function LoginFormTab({
                 tabIndex={isRegisterMode ? -1 : 0}
                 className={`w-[280px] h-[40px] min-h-[40px] active:scale-[0.98] text-white font-semibold text-[15px] flex items-center justify-center space-x-2 shadow-md transition-all duration-200 rounded-full cursor-pointer disabled:opacity-50 ${
                   accountType === 'host'
-                    ? 'bg-purple-500 hover:bg-purple-600 shadow-purple-500/25'
+                    ? 'bg-[#1d4ed8] hover:bg-[#1e40af] shadow-blue-800/25'
                     : 'bg-[#059669] hover:bg-[#047857] shadow-emerald-700/20'
                 }`}
               >
@@ -309,19 +308,11 @@ export function LoginFormTab({
             </div>
 
             {/* Google OAuth Action for Login */}
-            <div className="flex justify-center w-full">
-              <ErrorBoundary fallback={null}>
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={handleGoogleError}
-                  theme="filled_black"
-                  size="large"
-                  width="280"
-                  text="signin_with"
-                  shape="pill"
-                />
-              </ErrorBoundary>
-            </div>
+            <GoogleAuthButton
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              text="signin_with"
+            />
           </>
         )}
 
@@ -353,7 +344,7 @@ export function LoginFormTab({
                     setErrorMessage('');
                   }}
                   tabIndex={isRegisterMode ? -1 : 0}
-                  className="text-purple-600 hover:text-purple-700 font-bold transition-colors cursor-pointer"
+                  className="text-blue-700 hover:text-blue-800 font-bold transition-colors cursor-pointer"
                 >
                   Switch to Host
                 </button>
