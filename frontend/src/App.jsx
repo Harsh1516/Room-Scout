@@ -19,7 +19,6 @@ import {
   triggerGlobalLoader,
   stopGlobalLoader,
 } from './components/common/DotGridWaveLoader';
-import { ServerWakeTimerOverlay } from './components/common/ServerWakeTimerOverlay';
 
 const GOOGLE_CLIENT_ID =
  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -558,7 +557,6 @@ function AppContent() {
  )}
 
       <WishlistDrawer onStayClick={handleOpenDetail} />
-      <ServerWakeTimerOverlay />
       <BookedPlacesDrawer
         onLoginClick={() => handleOpenLoginModal('user', 'Sign in to access your booked places')}
       />

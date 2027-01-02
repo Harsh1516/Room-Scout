@@ -37,29 +37,15 @@ let inFlightWarmUp = null;
 let wakeMonitorTimer = null;
 let inFlightWakePing = false;
 let isServerSleeping = false;
-let wakeSecondsLeft = 10;
-
-const WAKE_INTERVAL_SECONDS = 10;
-
-function emitWakeState(active, secondsLeft) {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(
-    new CustomEvent('stayin:wake_state', {
-      detail: { active, secondsLeft },
-    })
-  );
-}
 
 export function markServerAwake() {
   const wasSleeping = isServerSleeping;
   isServerSleeping = false;
-  wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
   if (wakeMonitorTimer !== null) {
     clearInterval(wakeMonitorTimer);
     wakeMonitorTimer = null;
   }
   if (wasSleeping && typeof window !== 'undefined') {
-    emitWakeState(false, 0);
     window.dispatchEvent(new CustomEvent('stayin:server_awake'));
     window.dispatchEvent(new CustomEvent('stayhub_rooms_updated', { detail: { sender: 'ServerWakeMonitor' } }));
   }
@@ -67,17 +53,11 @@ export function markServerAwake() {
 
 export function startServerWakeMonitor() {
   if (typeof window === 'undefined' || typeof fetch === 'undefined' || !IS_REMOTE_BACKEND) return;
-  const isHostUploadPage = window.location.pathname.startsWith('/host/upload');
   isServerSleeping = true;
   if (wakeMonitorTimer !== null) return;
 
-  wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
-  if (!isHostUploadPage) {
-    emitWakeState(true, wakeSecondsLeft);
-  }
-
   const pingHealth = async () => {
-    if (inFlightWakePing) return;
+    if (inFlightWakePing || !isServerSleeping) return;
     inFlightWakePing = true;
     try {
       const response = await fetch(`${API_BASE_URL}/health`, {
@@ -89,7 +69,7 @@ export function startServerWakeMonitor() {
         markServerAwake();
       }
     } catch {
-      // Backend still waking up; keep retrying without reloading on host upload form
+      // Backend still waking up; silently retry in background
     } finally {
       inFlightWakePing = false;
     }
@@ -99,25 +79,8 @@ export function startServerWakeMonitor() {
 
   wakeMonitorTimer = setInterval(() => {
     if (!isServerSleeping) return;
-    const onHostUpload = typeof window !== 'undefined' && window.location.pathname.startsWith('/host/upload');
-    wakeSecondsLeft -= 1;
-    if (wakeSecondsLeft <= 0) {
-      if (onHostUpload) {
-        // Never force-reload the host property form while switching apps or editing
-        wakeSecondsLeft = WAKE_INTERVAL_SECONDS;
-        pingHealth();
-        return;
-      }
-      emitWakeState(true, 0);
-      clearInterval(wakeMonitorTimer);
-      wakeMonitorTimer = null;
-      window.location.reload();
-      return;
-    }
-    if (!onHostUpload) {
-      emitWakeState(true, wakeSecondsLeft);
-    }
-  }, 1000);
+    pingHealth();
+  }, 5000);
 }
 
 export function warmUpServer() {
